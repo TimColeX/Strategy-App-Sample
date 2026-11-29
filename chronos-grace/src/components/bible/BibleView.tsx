@@ -1,14 +1,12 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { bookName, chapterCount, chapterHeading, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
+import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
 import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
 import { readChapter } from "../../lib/bibleAudio";
-import { readChapterFish } from "../../lib/bibleFishAudio";
-import { cloudEnabled } from "../../lib/supabase";
-import { getVoiceGender } from "../../lib/voice";
+import { readChapterHuman } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
@@ -45,6 +43,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   const autoplay = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [heading, setHeading] = useState<string | null>(null);
+  const [narrators, setNarrators] = useState<{ bookId: string; readers: string[] } | null>(null);
   const progress = useProgress();
   const journey = useMemo(() => summary(progress), [progress]);
   const chapterDone = !!progress[`${s.b}:${s.c}`];
@@ -83,6 +82,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     setError("");
     setHeading(null);
     chapterHeading(s.t, s.b, s.c).then((h) => alive && setHeading(h)).catch(() => {});
+    chapterNarrators(s.t, s.b, s.c).then((n) => alive && setNarrators(n)).catch(() => setNarrators(null));
     loadChapter(s.t, s.b, s.c)
       .then((v) => {
         if (!alive) return;
@@ -141,18 +141,20 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
       if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
       else { setReading(null); ambient.duck(false); }
     };
-    // The DayStarius narrator (Fish Audio, saved once for everyone) when connected; otherwise the phone's voice.
-    if (cloudEnabled && s.narrator === "daystarius" && !forcePhone) {
-      stopReading.current = readChapterFish({
-        t: s.t, b: s.b, c: s.c, verses: list, from, rate: s.rate, voice: getVoiceGender(),
+    // A human narrator (BSB) for whole chapters, free from AO Lab / openbible.com.
+    if (s.narrator === "human" && narrators && from === 1 && !forcePhone) {
+      const reader = narrators.readers.includes(s.reader) ? s.reader : narrators.readers[0];
+      stopReading.current = readChapterHuman({
+        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate,
         onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
         onDone: finished,
-        onFail: (at) => {
+        onFail: () => {
           if (!("speechSynthesis" in window)) { stop(); flash("Listening isn't available right now."); return; }
           flash("Continuing with your phone's voice");
-          start(at, list, true);
+          start(1, list, true);
         },
       });
+      setReading(0); // playing, with no verse highlighted until timings say so
       return;
     }
     if (!("speechSynthesis" in window)) { ambient.duck(false); flash("Listening isn't supported in this browser."); return; }

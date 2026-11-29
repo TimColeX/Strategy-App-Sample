@@ -1,7 +1,10 @@
 // Shared Fish Audio call. Fish bills per UTF-8 byte of input text ($15 per
 // million bytes for s2.1-pro / s2-pro / s1 at the time of writing; s1 retires
-// 31 Dec 2026). The model is configurable with the FISH_MODEL secret.
-export const FISH_MODEL = Deno.env.get("FISH_MODEL") ?? "s2.1-pro";
+// 31 Dec 2026). The default is the free model, s2.1-pro-free ($0), whose terms
+// limit it to non-commercial use: fine while DayStarius is being built and
+// tested. Before charging or launching publicly, set the FISH_MODEL secret to
+// a paid model (e.g. s2.1-pro) and re-record anything made with the free one.
+export const FISH_MODEL = Deno.env.get("FISH_MODEL") ?? "s2.1-pro-free";
 
 export function fishVoice(gender: string): string {
   return (gender === "male" ? Deno.env.get("FISH_VOICE_MALE") : Deno.env.get("FISH_VOICE_FEMALE")) ?? Deno.env.get("FISH_VOICE_ID") ?? "";

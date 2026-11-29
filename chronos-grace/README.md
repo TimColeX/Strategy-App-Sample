@@ -53,28 +53,21 @@ The Bible tab reads the **KJV (1769)** and **World English Bible**, both public 
 - Books load on demand and are cached as they're read, so anything opened once works offline.
 - Reading: paragraphs and poetry, KJV italics, optional coloured words of Jesus, text size and spacing.
 - Tap verses to highlight (five colours), bookmark, copy, share as a 9:16 image, or listen from there. Highlights and bookmarks are stored on the device and show in both translations.
-- Listening uses the phone's own voice, verse by verse with the current verse highlighted; it can carry on into the next chapter. (Fish Audio can replace it later, cached per chapter.)
+- **Listening**: the **BSB** has free human narration (Bob Souer, Barry Hays, David) from openbible.com, streamed through AO Lab's Free Use Bible API (`bible.helloao.org`) with no key or cost; verses highlight wherever AO Lab publishes timings. KJV and WEB, and "listen from this verse", use the phone's own voice, verse by verse. Either can carry on into the next chapter.
 - Search covers the whole translation; exact phrases rank first, and `"quoted phrase"` searches exactly.
 - "Read in the Bible" on the home card opens today's verse.
 - **Bible journey**: a chapter counts as read once you reach its end after a fair reading time (about a second per verse, 8–45 seconds), and as heard once it's listened to from start to end. The percentage is weighted by verses (31,102 in all), shown on the You tab and in the book picker, with finished chapters marked.
 - **Psalm titles** (WEB) appear above their psalm in small caps.
 - **Send to Circle**: send a verse card ("For Ayo") to someone in your Circle of Blessings.
-- **Narration voice**: female or male, using the phone's own voices (free, offline). With Fish Audio connected, blessings use `FISH_VOICE_FEMALE` / `FISH_VOICE_MALE`.
+- **Narration voice**: female or male, using the phone's own voices (free, offline).
 - A small **Day badge** sits on the Bible, Circle and You tabs.
 - **Journeys**: one combined percentage (a chapter counts once, read or heard, in either translation). "Start a new journey" resets to 0% and keeps past journeys. **Days in the Word** counts days with at least one finished chapter. A thin progress line sits under the Home card.
 
-#### Bible narration with Fish Audio (generated once, shared by everyone)
+#### Audio costs: zero by design
 
-The `bible-audio` function narrates one verse at a time with the female or male Fish voice and saves it in the public `bible-audio` bucket, so every later listener streams it from storage at no cost. It reads the verse from the app's own Bible files, so it can't be used to voice arbitrary text. If narration is unavailable, playback carries on with the phone's voice.
+No listen ever triggers a paid recording. The Bible uses free human recordings (BSB) or the phone's voice. Fish Audio is reserved for the blessing pieces and approved admin content, each recorded once (on Fish's free model while building) and shared by all users from Cloudflare R2.
 
-- **Cost** (Fish bills $15 per million UTF-8 bytes for s2.1-pro / s2-pro): KJV is about 4.1 M bytes (about $62 per voice) and WEB about 4.0 M (about $60). Both translations in both voices total about $243 one-time, paid only as verses are first played.
-- **Guards**: `BIBLE_BUDGET_BYTES` (default 17,000,000, about $255) caps total spend; `BIBLE_DAILY_VERSES` (default 600) limits new verses per user per day.
-- **Setup**:
-  ```bash
-  supabase db push
-  supabase secrets set FISH_VOICE_FEMALE=<id> FISH_VOICE_MALE=<id> BIBLE_DATA_URL=https://<your-domain>/bible
-  supabase functions deploy bible-audio
-  ```
+**Translations**: KJV and WEB come from npm packages. **BSB** text, Psalm titles and narrator links are downloaded from `https://bible.helloao.org/api/BSB/complete.json` at build time (cached in `node_modules/.cache/daystarius`; if the download fails, the build continues without BSB). Inside a proxied sandbox, run the build with `NODE_USE_ENV_PROXY=1`.
 
 ### Circle invites (friends add their own birthday)
 
@@ -124,11 +117,10 @@ Until those are set, Settings → Support DayStarius says payments aren't connec
 
 **Events** (`src/lib/events.ts`): `tip_modal_opened`, `tip_checkout_started`, `tip_completed`, `tip_prompt_shown`, `tip_prompt_accepted`, `tip_prompt_dismissed`. They carry no names, dates or messages. They are logged on the device and, when Supabase is connected, written to the insert-only `app_events` table (migration `20261130000000_app_events.sql`).
 
-### Cloud features (Supabase + Fish Audio)
+### Cloud features (Supabase)
 
-These switch on automatically when the Supabase settings below are present. Without them, the app runs fully on-device and blessings use the phone's built-in voice.
+These switch on automatically when the Supabase settings below are present. Without them, the app runs fully on-device.
 
-- **Fish Audio blessings**: the `tts` Edge Function calls Fish Audio with your key, which never reaches phones. It also caches each blessing (the server keeps a copy, and the device keeps one for offline replay) and caps calls per user per day. The audio feeds a Web Audio analyser, so the stars pulse with the voice.
 - **Group Audio Mosaic**: within 30 days of a milestone, a milestone card offers **Create blessing link**. Friends open `…/#/bless/<id>` in any browser with no install or login, then record a 10-second voice note or share a verse. Everything stays sealed until 6:00 am local time on the milestone date. Postgres row-level security enforces the seal, not the app.
 - **Identity**: owners are Supabase *anonymous users* tied to their device, so there's no login screen.
 
@@ -139,11 +131,6 @@ These switch on automatically when the Supabase settings below are present. With
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase db push                        # tables, security rules, storage buckets, events
-   supabase secrets set FISH_API_KEY=<your Fish Audio key>
-   supabase secrets set FISH_VOICE_ID=<Fish voice model id>   # optional; the voice to use
-   supabase secrets set FISH_MODEL=s1                          # optional; Fish model header
-   supabase secrets set TTS_DAILY_LIMIT=20                     # optional
-   supabase functions deploy tts
    ```
 3. Copy `.env.example` to `.env.local` and fill in the project URL and **anon** key (Project Settings → API). Then rebuild.
 

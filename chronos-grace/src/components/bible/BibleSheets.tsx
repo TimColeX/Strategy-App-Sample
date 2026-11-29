@@ -5,7 +5,7 @@ import { HIGHLIGHTS, updateSettings, useMarks, useReaderSettings } from "../../l
 import { Panel } from "../Panel";
 import { IconBookmark } from "../icons";
 import { VoicePicker } from "../VoicePicker";
-import { cloudEnabled } from "../../lib/supabase";
+import { NARRATOR_NAMES } from "../../lib/bibleHumanAudio";
 import { bookProgress, formatPercent, isChapterDone, summary, useProgress } from "../../lib/bibleProgress";
 import type { CircleMember } from "../../lib/storage";
 
@@ -255,23 +255,23 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <Row label="Keep listening" hint="Carry on into the next chapter automatically." on={s.continuous} onClick={() => updateSettings({ continuous: !s.continuous })} />
-        {cloudEnabled && (
-          <div>
-            <span className="label">Narrator</span>
-            <div className="grid grid-cols-2 gap-2">
-              {([["daystarius", "DayStarius voice"], ["phone", "Phone voice"]] as const).map(([k, label]) => (
-                <button key={k} onClick={() => updateSettings({ narrator: k })} aria-pressed={s.narrator === k}
-                  className={`chip justify-center py-2 ${s.narrator === k ? "chip-on" : ""}`}>{label}</button>
-              ))}
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-500">
-              {s.narrator === "daystarius" ? "A natural narrator voice, streamed. Falls back to your phone's voice when offline." : "Your phone's built-in voice: free and works offline."}
-            </p>
+        <div>
+          <span className="label">Narrator</span>
+          <div className="grid grid-cols-2 gap-2">
+            {(["souer", "hays", "david"] as const).map((r) => (
+              <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={s.narrator === "human" && s.reader === r}
+                className={`chip justify-center py-2 ${s.narrator === "human" && s.reader === r ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
+            ))}
+            <button onClick={() => updateSettings({ narrator: "phone" })} aria-pressed={s.narrator === "phone"}
+              className={`chip justify-center py-2 ${s.narrator === "phone" ? "chip-on" : ""}`}>Phone voice</button>
           </div>
-        )}
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            Human narrators read the Berean Standard Bible (BSB), streamed free from openbible.com. KJV and WEB, and listening from a chosen verse, use your phone's voice.
+          </p>
+        </div>
         <VoicePicker />
         <p className="text-xs leading-relaxed text-slate-500">
-          King James Version (1769) and World English Bible, both in the public domain.
+          King James Version (1769), World English Bible and Berean Standard Bible, all in the public domain.
         </p>
       </div>
     </Panel>

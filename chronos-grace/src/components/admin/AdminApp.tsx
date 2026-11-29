@@ -353,7 +353,7 @@ function Editor({ item, isAdmin, onCancel, onSaved, flash }: {
             </label>
             <label className="block"><span className="label">Translation</span>
               <select className="field" value={p.translation ?? "kjv"} onChange={(e) => set({ translation: e.target.value as Translation })}>
-                <option value="kjv">KJV</option><option value="web">WEB</option>
+                <option value="kjv">KJV</option><option value="web">WEB</option><option value="bsb">BSB</option>
               </select>
             </label>
           </div>

@@ -4,7 +4,7 @@ import type { BlessingSlot } from "./admin";
 
 /** Approved admin content for a day: scheduled verse, announcements, extra blessing lines. */
 export interface Published {
-  versePick: { ref: string; translation: "kjv" | "web"; credit: string | null } | null;
+  versePick: { ref: string; translation: "kjv" | "web" | "bsb"; credit: string | null } | null;
   announcements: { id: string; title: string; body: string; ref: string | null; credit: string | null }[];
   blessingLines: { id: string; slot: BlessingSlot; text: string }[];
 }
@@ -25,7 +25,7 @@ export function usePublished(dayISO: string): Published {
       const r = rows as Row[];
       const vp = r.find((x) => x.kind === "verse_pick");
       const next: Published = {
-        versePick: vp ? { ref: vp.payload.ref, translation: vp.payload.translation === "web" ? "web" : "kjv", credit: vp.credit } : null,
+        versePick: vp ? { ref: vp.payload.ref, translation: vp.payload.translation === "web" || vp.payload.translation === "bsb" ? vp.payload.translation : "kjv", credit: vp.credit } : null,
         announcements: r.filter((x) => x.kind === "announcement").map((x) => ({ id: x.id, title: x.payload.title, body: x.payload.body ?? "", ref: x.payload.ref || null, credit: x.credit })),
         blessingLines: r.filter((x) => x.kind === "blessing_line").map((x) => ({ id: x.id, slot: x.payload.slot as BlessingSlot, text: x.payload.text })),
       };

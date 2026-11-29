@@ -1,4 +1,3 @@
-import { ensureSession, functionsUrl, supabase, supabaseAnonKey } from "./supabase";
 import { getVoiceGender, pickDeviceVoice } from "./voice";
 
 /**
@@ -13,40 +12,13 @@ export type Stop = () => void;
 type Pulse = { current: number };
 
 export function speechSupported() {
-  return !!supabase || (typeof window !== "undefined" && "speechSynthesis" in window);
-}
-
-const AUDIO_CACHE = "chronos-grace-blessings-v1";
-
-async function hashKey(text: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Fetch blessing audio, reusing a copy cached on the device (works offline on replay). */
-async function fetchBlessingAudio(text: string, signal: AbortSignal): Promise<Blob> {
-  const voice = getVoiceGender();
-  const cacheUrl = `/__blessing/${await hashKey(`${voice}|${text}`)}.mp3`;
-  const cache = "caches" in window ? await caches.open(AUDIO_CACHE).catch(() => null) : null;
-  const hit = await cache?.match(cacheUrl);
-  if (hit) return hit.blob();
-
-  const token = await ensureSession();
-  const res = await fetch(`${functionsUrl}/tts`, {
-    method: "POST",
-    signal,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: supabaseAnonKey },
-    body: JSON.stringify({ text, voice }),
-  });
-  if (!res.ok) throw new Error(`tts ${res.status}`);
-  const blob = await res.blob();
-  await cache?.put(cacheUrl, new Response(blob, { headers: { "Content-Type": "audio/mpeg" } })).catch(() => {});
-  return blob;
+  return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
 let audioCtx: AudioContext | null = null;
 
-function playWithAnalyser(blob: Blob, pulse: Pulse, onEnd: () => void): Stop {
+/** Plays recorded audio with the stars pulsing to it (for the recorded clip library). */
+export function playWithAnalyser(blob: Blob, pulse: Pulse, onEnd: () => void): Stop {
   audioCtx ??= new AudioContext();
   void audioCtx.resume();
   const el = new Audio(URL.createObjectURL(blob));
@@ -115,30 +87,9 @@ function speakWithBrowser(text: string, pulse: Pulse, onEnd: () => void): Stop {
  * Returns a stop function that works at any stage.
  */
 export function speak(text: string, pulse: Pulse, handlers: { onStart: () => void; onEnd: () => void }): Stop {
-  const ctrl = new AbortController();
-  let stopInner: Stop | null = null;
-  let stopped = false;
-  const fallback = () => {
-    if (stopped) return;
-    if (!("speechSynthesis" in window)) return handlers.onEnd();
-    handlers.onStart();
-    stopInner = speakWithBrowser(text, pulse, handlers.onEnd);
-  };
-  if (supabase) {
-    fetchBlessingAudio(text, ctrl.signal)
-      .then((blob) => {
-        if (stopped) return;
-        handlers.onStart();
-        stopInner = playWithAnalyser(blob, pulse, handlers.onEnd);
-      })
-      .catch((e) => { if ((e as Error).name !== "AbortError") { console.warn("Fish TTS unavailable, using device voice", e); fallback(); } });
-  } else {
-    fallback();
-  }
-  return () => {
-    stopped = true;
-    ctrl.abort();
-    if (stopInner) stopInner();
-    else handlers.onEnd();
-  };
+  // Device voice for now. Recorded clips (Fish, recorded once and shared by all)
+  // will replace this once the clip library is in place; no listen ever triggers a paid call.
+  if (!("speechSynthesis" in window)) { handlers.onEnd(); return () => {}; }
+  handlers.onStart();
+  return speakWithBrowser(text, pulse, handlers.onEnd);
 }

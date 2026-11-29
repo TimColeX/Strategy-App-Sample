@@ -1,0 +1,42 @@
+import type { Verse } from "./bible";
+
+/**
+ * Human narration of a whole chapter (BSB, from openbible.com via AO Lab's
+ * Free Use Bible API), streamed straight from their server: no cost, no key.
+ * Verse highlighting needs per-verse timings, which AO Lab publishes for some
+ * readers; when a chapter has none, the chapter simply plays through.
+ */
+const AUDIO_BASE = "https://audio.bible.helloao.org/api/BSB";
+const API_BASE = "https://bible.helloao.org/api/BSB";
+
+export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert" };
+
+export function readChapterHuman(opts: {
+  bookId: string; c: number; reader: string; verses: Verse[]; rate: number;
+  onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
+}): () => void {
+  let stopped = false;
+  const audio = new Audio(`${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
+  audio.preload = "auto";
+  audio.playbackRate = opts.rate;
+  let starts: number[] = [];
+  // Per-verse timings, where AO Lab has them for this reader.
+  fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const list = (j?.timings ?? j?.audioTimings ?? j) as { verse?: number; start?: number }[] | null;
+      if (Array.isArray(list)) starts = list.filter((t) => t.verse && typeof t.start === "number").map((t) => t.start as number);
+    })
+    .catch(() => {});
+  let last = 0;
+  audio.ontimeupdate = () => {
+    if (!starts.length) return;
+    let n = 0;
+    while (n < starts.length && starts[n] <= audio.currentTime) n++;
+    if (n && n !== last) { last = n; opts.onVerse(n); }
+  };
+  audio.onended = () => { if (!stopped) opts.onDone(); };
+  audio.onerror = () => { if (!stopped) { stopped = true; opts.onFail(); } };
+  audio.play().catch(() => { if (!stopped) { stopped = true; opts.onFail(); } });
+  return () => { stopped = true; audio.pause(); audio.removeAttribute("src"); };
+}

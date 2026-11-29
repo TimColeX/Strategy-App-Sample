@@ -1,9 +1,10 @@
 import { BOOKS } from "../data/books";
 
-export type Translation = "kjv" | "web";
+export type Translation = "kjv" | "web" | "bsb";
 export const TRANSLATIONS: Record<Translation, { short: string; name: string }> = {
   kjv: { short: "KJV", name: "King James Version" },
   web: { short: "WEB", name: "World English Bible" },
+  bsb: { short: "BSB", name: "Berean Standard Bible" },
 };
 
 export interface Verse {
@@ -46,7 +47,7 @@ export function segments(text: string): Segment[] {
 
 // --- Loading ----------------------------------------------------------------
 type RawVerse = string | [string, number];
-type RawBook = { c: RawVerse[][]; h?: Record<string, string> };
+type RawBook = { c: RawVerse[][]; h?: Record<string, string>; a?: { id: string; readers?: string[]; r?: string[][] } };
 const cache = new Map<string, Promise<RawBook>>();
 
 function loadBook(t: Translation, b: number): Promise<RawBook> {
@@ -61,6 +62,14 @@ function loadBook(t: Translation, b: number): Promise<RawBook> {
     cache.set(key, p);
   }
   return p;
+}
+
+/** Human narrators for a chapter (BSB), with the API's book id. */
+export async function chapterNarrators(t: Translation, b: number, c: number): Promise<{ bookId: string; readers: string[] } | null> {
+  const a = (await loadBook(t, b)).a;
+  if (!a) return null;
+  const readers = a.readers ?? a.r?.[c - 1] ?? [];
+  return readers.length ? { bookId: a.id, readers } : null;
 }
 
 /** A psalm's title (WEB), e.g. "A Psalm by David." */

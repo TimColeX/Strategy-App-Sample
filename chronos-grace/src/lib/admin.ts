@@ -21,7 +21,7 @@ export interface ContentItem {
   kind: Kind;
   status: Status;
   author_email: string;
-  payload: { ref?: string; translation?: "kjv" | "web"; title?: string; body?: string; slot?: BlessingSlot; text?: string };
+  payload: { ref?: string; translation?: "kjv" | "web" | "bsb"; title?: string; body?: string; slot?: BlessingSlot; text?: string };
   starts_on: string | null;
   ends_on: string | null;
   show_credit: boolean;

@@ -3,7 +3,7 @@
 // app on demand. Only data files are read from the npm packages; no package
 // code is executed. Runs automatically before `npm run dev` / `npm run build`.
 //
-// Book file:   { "c": [ chapter, … ], "h"?: { "<chapter>": "title" } }   chapter: [ verse, … ]
+// Book file:   { "c": [ chapter, … ], "h"?: { "<chapter>": "title" }, "a"?: narrators }   chapter: [ verse, … ]
 //              "h" holds Psalm titles (WEB), shown above the psalm.
 // Verse:       "text"  or  ["text", flags]   flags: 1 = starts a paragraph, 2 = poetry
 // Inline marks in text:  ⸢…⸣ KJV translators' italics   ⸤…⸥ words of Jesus   \n poetry line break
@@ -93,15 +93,67 @@ function webBook(name) {
   return Object.keys(headings).length ? Object.assign(out, { headings }) : out;
 }
 
+// --- BSB (Berean Standard Bible, public domain) -----------------------------
+// Text and the links to its free human narration come from AO Lab's Free Use
+// Bible API. Downloaded once and kept in node_modules/.cache.
+const BSB_URL = "https://bible.helloao.org/api/BSB/complete.json";
+const cacheDir = join(dirname(new URL(import.meta.url).pathname), "..", "node_modules", ".cache", "daystarius");
+async function loadBsb() {
+  const file = join(cacheDir, "bsb-complete.json");
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const res = await fetch(BSB_URL);
+  if (!res.ok) throw new Error(`BSB download failed: ${res.status}`);
+  const text = await res.text();
+  mkdirSync(cacheDir, { recursive: true });
+  writeFileSync(file, text);
+  return JSON.parse(text);
+}
+const bsb = await loadBsb().catch((e) => { console.warn(`! BSB skipped (${e.message})`); return null; });
+
+/** BSB book: verses with poetry lines, Psalm titles, and per-chapter narrators. */
+function bsbBook(n) {
+  const book = bsb.books[n - 1];
+  const chapters = [], headings = {}, audio = { id: book.id, r: [] };
+  for (const ch of book.chapters) {
+    const c = ch.chapter.number;
+    let pendingPara = true;
+    const verses = [];
+    for (const item of ch.chapter.content) {
+      if (item.type === "line_break" || item.type === "heading") { pendingPara = true; continue; }
+      if (item.type !== "verse") continue;
+      let text = "", poetry = false, title = "";
+      for (const part of item.content) {
+        if (typeof part === "string") { text += (text ? " " : "") + part; continue; }
+        if (!part.text) continue;                       // footnote markers
+        if (part.descriptive) { title += (title ? " " : "") + part.text; continue; }
+        if (part.poem) { poetry = true; text += (text ? "\n" : "") + part.text; }
+        else text += (text ? " " : "") + part.text;
+      }
+      assertClean(text, `BSB ${n}:${c}:${item.number}`);
+      if (title && item.number === 1) headings[c] = tidy(title);
+      verses[item.number - 1] = pack(tidy(text), (pendingPara ? PARA : 0) | (poetry ? POETRY : 0));
+      pendingPara = false;
+    }
+    chapters[c - 1] = Array.from(verses, (x) => x ?? "");        // verses absent from the BSB stay empty
+    audio.r[c - 1] = Object.keys(ch.thisChapterAudioLinks ?? {});
+  }
+  // Store the narrator list once when every chapter has the same readers.
+  const same = audio.r.every((r) => r.join() === audio.r[0].join());
+  return Object.assign(chapters, { headings, audio: same ? { id: audio.id, readers: audio.r[0] } : audio });
+}
+
 // --- Write -----------------------------------------------------------------
-let total = { kjv: 0, web: 0 };
-for (const [code, build] of [["kjv", kjvBook], ["web", (n) => webBook(books[n - 1].name)]]) {
+let total = { kjv: 0, web: 0, bsb: 0 };
+const builders = [["kjv", kjvBook], ["web", (n) => webBook(books[n - 1].name)]];
+if (bsb) builders.push(["bsb", bsbBook]);
+for (const [code, build] of builders) {
   mkdirSync(join(OUT, code), { recursive: true });
   for (let n = 1; n <= 66; n++) {
     const chapters = build(n);
     total[code] += chapters.reduce((s, ch) => s + ch.length, 0);
     const file = { c: [...chapters] };
-    if (chapters.headings) file.h = chapters.headings;
+    if (chapters.headings && Object.keys(chapters.headings).length) file.h = chapters.headings;
+    if (chapters.audio) file.a = chapters.audio;
     writeFileSync(join(OUT, code, `${n}.json`), JSON.stringify(file));
   }
 }
@@ -110,4 +162,4 @@ writeFileSync(join(OUT, "books.json"), JSON.stringify(books.map((b) => [b.name, 
 const counts = [];
 for (let n = 1; n <= 66; n++) counts.push(kjvBook(n).map((ch) => ch.length));
 writeFileSync(join(dirname(new URL(import.meta.url).pathname), "..", "src", "data", "verseCounts.json"), JSON.stringify(counts));
-console.log(`Bible data written: KJV ${total.kjv} verses, WEB ${total.web} verses`);
+console.log(`Bible data written: KJV ${total.kjv} verses, WEB ${total.web} verses${bsb ? `, BSB ${total.bsb} verses` : ""}`);

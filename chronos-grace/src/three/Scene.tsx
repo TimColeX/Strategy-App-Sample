@@ -43,6 +43,8 @@ export interface SceneProps {
   viewport: { top: number; bottom: number };
   /** Bottom of the free band in the resting home layout; sets the whole-life zoom distance. */
   frameBottom: number;
+  /** Top of the free band in the resting home layout (below the day count). */
+  frameTop: number;
   handle: MutableRefObject<SceneHandle | null>;
   onSelect: (index: number) => void;
 }
@@ -169,11 +171,11 @@ function scatterLayout(n: number): Float32Array {
 
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
-  pulse, viewport, frameBottom, handle, onSelect, breathing, reducedMotion, paused,
+  pulse, viewport, frameBottom, frameTop, handle, onSelect, breathing, reducedMotion, paused,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
-  const lifetimeDist = fitDistance(clusterRadius * 1.4, frameBottom - viewport.top, size.width, size.height) * 0.9;
+  const lifetimeDist = fitDistance(clusterRadius * 1.22, frameBottom - frameTop, size.width, size.height) * 0.9;
   const lifetimeRef = useRef(lifetimeDist);
   lifetimeRef.current = lifetimeDist;
   const group = useRef<THREE.Group>(null!);

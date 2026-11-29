@@ -7,7 +7,7 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconList, IconPlay, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { IconClose, IconList, IconPlay, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
@@ -111,9 +111,11 @@ export default function App() {
   const rippleToday = !!profile && rippleDay !== todayISO && !reducedMotion;
   useEffect(() => { if (profile) writeBloomDay(todayISO); }, [todayISO, profile]);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const dayRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [viewport, setViewport] = useState(() => ({ top: 64, bottom: window.innerHeight * 0.6 }));
   const [frameBottom, setFrameBottom] = useState(() => window.innerHeight * 0.75);
+  const [frameTop, setFrameTop] = useState(64);
   useEffect(() => {
     // offsetTop gives where a card or panel *ends up*, ignoring its slide-in
     // animation, so the stars glide straight to their new centre.
@@ -121,14 +123,19 @@ export default function App() {
       const h = window.innerHeight;
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
       const sheet = sheetRef.current;
-      const top = dialog && dialog.offsetTop > 140 ? dialog.offsetTop + 10 : sheet?.offsetTop;
-      const bottom = top && top > 140 ? top - 8 : h * 0.62;
-      setViewport((v) => (Math.abs(v.bottom - bottom) < 2 ? v : { top: 64, bottom }));
+      const edge = dialog && dialog.offsetTop > 140 ? dialog.offsetTop + 10 : sheet?.offsetTop;
+      const bottom = edge && edge > 140 ? edge - 8 : h * 0.62;
+      // The stars sit between the day count at the top and the card below.
+      // The cluster may glow a little behind the day count's lower edge.
+      const dayBottom = dayRef.current ? dayRef.current.getBoundingClientRect().bottom - 14 : 64;
+      const top = expanded || dialog ? 64 : Math.max(64, Math.min(dayBottom, h * 0.3));
+      setViewport((v) => (Math.abs(v.bottom - bottom) < 2 && Math.abs(v.top - top) < 2 ? v : { top, bottom }));
       // The zoom distance follows only the resting home layout (compact card),
       // so opening the sheet or a panel never re-zooms the whole cluster.
       if (!overlay && !expanded && sheet && sheet.offsetTop > 140) {
         const restBottom = sheet.offsetTop - 8;
         setFrameBottom((b) => (Math.abs(b - restBottom) < 2 ? b : restBottom));
+        setFrameTop((t) => (Math.abs(t - top) < 2 ? t : top));
       }
     };
     measure();
@@ -331,6 +338,7 @@ export default function App() {
         pulse={pulse}
         viewport={profile ? viewport : { top: 40, bottom: window.innerHeight * 0.45 }}
         frameBottom={profile ? frameBottom : window.innerHeight * 0.45}
+        frameTop={profile ? frameTop : 40}
         handle={scene}
         onSelect={onSelectNode}
       />
@@ -350,22 +358,27 @@ export default function App() {
 
       {profile && tab === "home" && (
         <>
-          {/* Top bar */}
+          {/* Top bar: mark on the left, sound on the right, the day count centred above the stars. */}
           <motion.header
-            className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))]"
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.8 } }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]"
+            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.6 } }}
           >
-            <div className="flex items-center gap-2">
-              <Mark className="opacity-80" />
+            <div className="flex items-start justify-between">
+              <Mark className="pointer-events-auto opacity-80" />
+              <div className="pointer-events-auto flex items-center gap-1 opacity-70">
+                {sound.available && (
+                  <button className="icon-btn" aria-label={sound.enabled ? "Turn ambient sound off" : "Turn ambient sound on"} aria-pressed={sound.enabled}
+                    onClick={() => sound.setEnabled(!sound.enabled)}>
+                    {sound.enabled ? <IconSound /> : <IconSoundOff />}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-1 opacity-70">
-              {sound.available && (
-                <button className="icon-btn" aria-label={sound.enabled ? "Turn ambient sound off" : "Turn ambient sound on"} aria-pressed={sound.enabled}
-                  onClick={() => sound.setEnabled(!sound.enabled)}>
-                  {sound.enabled ? <IconSound /> : <IconSoundOff />}
-                </button>
-              )}
-            </div>
+            <motion.div ref={dayRef} className="relative -mt-5 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[150%] before:w-[min(22rem,90%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.7),transparent)]" animate={{ opacity: expanded ? 0 : 1, y: expanded ? -8 : 0 }} transition={{ duration: 0.3 }}>
+              <p className="text-[12px] font-medium uppercase tracking-[0.42em] text-[#E8D5A8]/80">Day</p>
+              <p className="mt-0.5 text-[clamp(2.5rem,13vw,3.4rem)] font-extralight leading-none tracking-[0.02em] text-[#F3E3BC] tabular-nums [text-shadow:0_0_28px_rgba(245,176,65,0.25)]">{fmt(shownDay)}</p>
+              <p className="mt-1.5 text-[12px] text-slate-400 [@media(max-height:600px)]:hidden">{formatAge(age)}</p>
+            </motion.div>
           </motion.header>
 
           {/* Bottom sanctuary sheet */}
@@ -393,48 +406,59 @@ export default function App() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                  <div className="mb-3 flex justify-end pr-1">
+                  <div className="mb-2 flex justify-end pr-1">
                     <button onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
                       className="glass-soft grid h-12 w-12 place-items-center rounded-full text-[#E8D5A8]">
                       {speaking === "idle" ? <IconPlay width={18} height={18} /> : speaking === "loading" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[#E8D5A8]" /> : <IconStop width={16} height={16} />}
                     </button>
                   </div>
-                  <button onClick={() => setExpanded(true)} aria-label="Open today's details" className="glass-soft flex w-full items-stretch rounded-[26px] px-5 py-5 text-left min-[380px]:px-6">
-                    <span className="flex shrink-0 flex-col justify-center border-r border-white/10 pr-4 min-[380px]:pr-6">
-                      <span className="text-[clamp(1.1rem,5.6vw,1.375rem)] font-light leading-tight tracking-[0.04em] text-[#E8D5A8]">DAY</span>
-                      <span className="text-[clamp(2.1rem,11.2vw,2.75rem)] font-light leading-none tracking-[0.01em] text-[#E8D5A8] tabular-nums">{fmt(shownDay)}</span>
-                    </span>
-                    <span className="flex min-w-0 flex-col justify-center pl-4 min-[380px]:pl-6">
-                      <span className="text-[13px] text-slate-400">{milestoneToday ? `Today · ${milestoneToday.title}` : "Today"}</span>
-                      <span className="mt-0.5 whitespace-nowrap font-semibold text-slate-100">{verse.ref}</span>
-                      <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-400">{verse.text}</span>
-                    </span>
-                  </button>
-                  {/* Bible journey: a thin gold line under the card */}
-                  <button onClick={() => goTab("bible")} aria-label={`Bible journey ${formatPercent(journey.percent)}. Continue reading`}
-                    className="mx-auto mt-2 flex w-[calc(100%-2.5rem)] items-center gap-3 text-[11px] text-slate-400">
-                    <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10">
-                      <span className="block h-full rounded-full bg-gold/80" style={{ width: `${Math.max(journey.percent > 0 ? 1.5 : 0, Math.min(100, journey.percent))}%` }} />
-                    </span>
-                    <span className="shrink-0 tabular-nums">Bible {formatPercent(journey.percent)}{journey.streak > 1 ? ` · ✦ ${journey.streak} days` : ""}</span>
-                  </button>
+                  {/* Today's scripture, across the full width */}
+                  <div className="glass-soft rounded-[26px] px-5 pb-3.5 pt-3.5 min-[380px]:px-6">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-slate-400">
+                      {milestoneToday ? <span className="text-gold">✦ {milestoneToday.title}</span> : "Today"}
+                    </p>
+                    <p className="mt-1 font-serif text-[18px] italic leading-snug text-star/95 line-clamp-2">“{verse.text}”</p>
+                    <p className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-gold/85">{verse.ref} <span className="text-slate-500">· KJV</span></p>
+                    <div className="mt-2.5 flex items-center gap-3 border-t border-white/[0.07] pt-2.5">
+                      <button onClick={() => goTab("bible")} aria-label={`Bible journey ${formatPercent(journey.percent)}. Continue reading`}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-[11px] text-slate-400">
+                        <span className="h-[3px] w-14 shrink-0 overflow-hidden rounded-full bg-white/10">
+                          <span className="block h-full rounded-full bg-gold/80" style={{ width: `${Math.max(journey.percent > 0 ? 4 : 0, Math.min(100, journey.percent))}%` }} />
+                        </span>
+                        <span className="truncate tabular-nums">Bible {formatPercent(journey.percent)}{journey.streak > 1 ? ` · ✦ ${journey.streak} days` : ""}</span>
+                      </button>
+                      <button onClick={() => setExpanded(true)} className="shrink-0 text-[13px] font-medium text-gold">See details ›</button>
+                    </div>
+                  </div>
+                  {/* View toggle */}
+                  <div className="mt-2.5 flex justify-center">
+                    <div role="group" aria-label="Star view" className="glass-soft flex rounded-full p-1 text-[10.5px] font-medium uppercase tracking-[0.2em]">
+                      {(["today", "lifetime"] as const).map((v) => (
+                        <button key={v} onClick={() => v !== view && toggleView()} aria-pressed={view === v}
+                          className={`rounded-full px-4 py-1.5 transition ${view === v ? "bg-gold/15 text-gold" : "text-slate-400"}`}>
+                          {v === "today" ? "My newest star" : "Whole life"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </motion.div>
               ) : (
-                <motion.div key="full" className="glass-soft max-h-[calc(100dvh-var(--tabbar)-6.5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-[28px] p-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
-                  <button onClick={() => setExpanded(false)} aria-label="Collapse" className="mx-auto -mt-2 mb-3 block h-5 w-16">
-                    <span className="mx-auto block h-1 w-10 rounded-full bg-white/20" />
-                  </button>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[34px] font-light leading-none tracking-[0.04em] text-[#E8D5A8] tabular-nums">DAY {fmt(shownDay)}</p>
-                      <p className="mt-2 text-[13px] text-slate-400">{formatAge(age)} • {formatDate(today)}</p>
-                    </div>
-                    <button onClick={() => setOverlay({ kind: "list" })} className="icon-btn -mr-1 -mt-1" aria-label="All milestones"><IconList /></button>
+                <motion.div key="full" className="glass-soft max-h-[calc(100dvh-var(--tabbar)-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-[28px] px-5 pb-5 pt-3" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <button onClick={() => setExpanded(false)} aria-label="Close details" className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-slate-300 hover:bg-white/5">
+                      <IconClose width={20} height={20} />
+                    </button>
+                    <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">Today</p>
+                    <button onClick={() => setOverlay({ kind: "list" })} className="icon-btn -mr-2" aria-label="All milestones"><IconList /></button>
+                  </div>
+                  <div className="mt-2 text-center">
+                    <p className="text-[34px] font-extralight leading-none tracking-[0.04em] text-[#E8D5A8] tabular-nums">DAY {fmt(shownDay)}</p>
+                    <p className="mt-2 text-[13px] text-slate-400">{formatAge(age)} • {formatDate(today)}</p>
                   </div>
                   {milestoneToday && (
-                    <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-sm text-gold">✦ Today is {milestoneToday.title}!</p>
+                    <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-center text-sm text-gold">✦ Today is {milestoneToday.title}!</p>
                   )}
-                  <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} compact /></div>
+                  <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} /></div>
                   <button onClick={() => openInBible(verse.ref)} className="mt-2 flex w-full items-center justify-end gap-1 px-1 text-[13px] font-medium text-gold">
                     Read in the Bible <span aria-hidden>›</span>
                   </button>
@@ -461,10 +485,6 @@ export default function App() {
                       <IconShare width={18} height={18} /> Share card
                     </button>
                   </div>
-                  <button onClick={toggleView} className="mx-auto mt-3 flex rounded-full p-1 text-[11px] font-medium uppercase tracking-[0.2em]">
-                    <span className={`rounded-full px-4 py-1.5 transition ${view === "today" ? "bg-gold/15 text-gold" : "text-slate-500"}`}>My newest star</span>
-                    <span className={`rounded-full px-4 py-1.5 transition ${view === "lifetime" ? "bg-gold/15 text-gold" : "text-slate-500"}`}>Whole life</span>
-                  </button>
                 </motion.div>
               )}
             </AnimatePresence>

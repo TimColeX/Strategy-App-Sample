@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; background: #07090F; }
+body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+
+@layer components {
+  .nebula {
+    background:
+      radial-gradient(60% 45% at 50% 34%, rgba(14, 21, 40, 0.95) 0%, rgba(14, 21, 40, 0.4) 55%, transparent 80%),
+      radial-gradient(40% 30% at 70% 20%, rgba(56, 189, 248, 0.05), transparent 70%),
+      radial-gradient(35% 30% at 25% 45%, rgba(245, 176, 65, 0.04), transparent 70%);
+  }
+  .glass {
+    background: rgba(15, 23, 42, 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .glass-solid { background: rgba(11, 16, 30, 0.94); }
+  .field {
+    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-gold/50 focus:outline-none;
+    color-scheme: dark;
+  }
+  .label { @apply mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-slate-400; }
+  .btn-primary {
+    @apply rounded-full bg-gradient-to-b from-[#F7C266] to-gold px-5 py-3 text-sm font-semibold text-obsidian shadow-[0_0_24px_rgba(245,176,65,0.25)] transition active:scale-[0.98];
+  }
+  .btn-ghost { @apply rounded-full border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-medium text-slate-100 transition active:scale-[0.98]; }
+  .icon-btn { @apply rounded-full p-2.5 text-slate-300 transition hover:bg-white/5 hover:text-star; }
+  .chip { @apply rounded-full border border-white/10 px-3 py-1.5 text-xs text-slate-300; }
+  .chip-on { @apply border-gold/40 bg-gold/10 text-gold; }
+}

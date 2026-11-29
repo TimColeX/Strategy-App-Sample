@@ -1,0 +1,423 @@
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls, Stars } from "@react-three/drei";
+import { MutableRefObject, useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { fragmentShader, vertexShader } from "./shaders";
+import { layoutFor } from "./layouts";
+import { Armillary } from "./Armillary";
+import type { Geometry } from "../lib/storage";
+import type { Milestone } from "../lib/milestones";
+
+export interface Snapshot {
+  url: string;
+  /** Square crop around the framed object, as fractions of the canvas. */
+  cx: number;
+  cy: number;
+  size: number;
+}
+
+export interface SceneHandle {
+  /** Fly the camera to a node by day index. `macro` = close-up, otherwise lifetime overview. */
+  focus: (index: number, macro: boolean) => void;
+  /** Snapshot the current canvas (for share cards). */
+  snapshot: () => Snapshot | null;
+}
+
+export interface SceneProps {
+  total: number;
+  todayIndex: number; // -1 while onboarding
+  milestones: Milestone[];
+  inclusive: boolean;
+  geometry: Geometry;
+  selectedIndex: number;
+  revealDurationMs: number;
+  pulse: MutableRefObject<number>;
+  gyro: boolean;
+  armillaryDates: { ageYears: number; month: number; day: number; dayOfYear: number; locked: boolean };
+  /** Free screen band (px from top) not covered by UI; the object is framed inside it. */
+  viewport: { top: number; bottom: number };
+  handle: MutableRefObject<SceneHandle | null>;
+  onSelect: (index: number) => void;
+}
+
+const FOV = 45;
+const RADIUS: Record<Geometry, number> = { constellation_sphere: 1.2, orbital_armillary: 1.45, golden_helix: 1.3 };
+
+/** Camera distance at which an object of radius r fits the free band. */
+function fitDistance(r: number, band: number, width: number, height: number) {
+  const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const byHeight = r / (t * Math.max(0.2, band / height));
+  const byWidth = r / (t * (width / height) * 0.9);
+  return Math.max(byHeight, byWidth, 2.2);
+}
+
+export function Scene(props: SceneProps) {
+  return (
+    <Canvas
+      dpr={[1, 2]}
+      camera={{ position: [0, 4, 14], fov: FOV, near: 0.05, far: 200 }}
+      gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+      style={{ position: "absolute", inset: 0, touchAction: "none" }}
+    >
+      <ViewOffset viewport={props.viewport} />
+      <NebulaBackground />
+      <ambientLight intensity={0.35} />
+      <pointLight position={[3, 4, 5]} intensity={40} color="#FFF8E7" />
+      <pointLight position={[-4, -2, -3]} intensity={15} color="#38BDF8" />
+      <Stars radius={60} depth={40} count={1800} factor={2.2} saturation={0} fade speed={0.4} />
+      <LifeCloud {...props} />
+    </Canvas>
+  );
+}
+
+/** Shift the render so the object sits in the upper ~65% of the screen, above the bottom sheet. */
+function ViewOffset({ viewport }: { viewport: { top: number; bottom: number } }) {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const center = (viewport.top + viewport.bottom) / 2;
+    cam.setViewOffset(size.width, size.height, 0, size.height / 2 - center, size.width, size.height);
+    cam.updateProjectionMatrix();
+  }, [camera, size, viewport.top, viewport.bottom]);
+  return null;
+}
+
+/** Opaque obsidian background with a midnight-indigo nebula, drawn into the scene so snapshots match the screen. */
+function NebulaBackground() {
+  const { scene } = useThree();
+  useEffect(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 1024;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#07090F";
+    ctx.fillRect(0, 0, 512, 1024);
+    const g = ctx.createRadialGradient(256, 330, 10, 256, 360, 560);
+    g.addColorStop(0, "rgba(22,33,63,1)");
+    g.addColorStop(0.45, "rgba(14,21,40,0.9)");
+    g.addColorStop(1, "rgba(7,9,15,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 1024);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = tex;
+    return () => { scene.background = null; tex.dispose(); };
+  }, [scene]);
+  return null;
+}
+
+function scatterLayout(n: number): Float32Array {
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 4 + Math.random() * 10;
+    const u = Math.random() * 2 - 1;
+    const t = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    out[i * 3] = Math.cos(t) * s * r;
+    out[i * 3 + 1] = u * r;
+    out[i * 3 + 2] = Math.sin(t) * s * r;
+  }
+  return out;
+}
+
+function LifeCloud({
+  total, todayIndex, milestones, inclusive, geometry, selectedIndex, revealDurationMs,
+  pulse, gyro, armillaryDates, viewport, handle, onSelect,
+}: SceneProps) {
+  const { camera, gl, size } = useThree();
+  const lifetimeDist = fitDistance(RADIUS[geometry], viewport.bottom - viewport.top, size.width, size.height);
+  const lifetimeRef = useRef(lifetimeDist);
+  lifetimeRef.current = lifetimeDist;
+  const group = useRef<THREE.Group>(null!);
+  const controls = useRef<OrbitControlsImpl>(null!);
+  const n = total + 1; // last vertex is the "today" halo
+  const milestoneIdx = useMemo(
+    () => milestones.map((m) => m.dayNumber - (inclusive ? 1 : 0)).filter((i) => i >= 0 && i < total),
+    [milestones, inclusive, total],
+  );
+
+  // --- Geometry ------------------------------------------------------------
+  const geom = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const from = scatterLayout(n);
+    const to = layoutFor(geometry, total);
+    const toN = new Float32Array(n * 3);
+    toN.set(to);
+    g.setAttribute("position", new THREE.BufferAttribute(from, 3));
+    g.setAttribute("aPosB", new THREE.BufferAttribute(toN, 3));
+    const idx = new Float32Array(n);
+    const halo = new Float32Array(n);
+    for (let i = 0; i < n; i++) idx[i] = i;
+    halo[n - 1] = 1;
+    idx[n - 1] = -10;
+    g.setAttribute("aIndex", new THREE.BufferAttribute(idx, 1));
+    g.setAttribute("aHalo", new THREE.BufferAttribute(halo, 1));
+    g.setAttribute("aMilestone", new THREE.BufferAttribute(new Float32Array(n), 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
+    return g;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+
+  useEffect(() => {
+    const attr = geom.getAttribute("aMilestone") as THREE.BufferAttribute;
+    (attr.array as Float32Array).fill(0);
+    for (const m of milestones) {
+      const i = m.dayNumber - (inclusive ? 1 : 0);
+      if (i >= 0 && i < total) attr.array[i] = m.kind === "major" ? 2 : 1;
+    }
+    attr.needsUpdate = true;
+  }, [geom, milestones, inclusive, total]);
+
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
+          uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
+          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 },
+        },
+      }),
+    [],
+  );
+
+  // --- Morphing between layouts -------------------------------------------
+  const morph = useRef({ start: performance.now(), duration: 3800 });
+  const prevGeometry = useRef(geometry);
+  const mixedPos = (i: number, out: THREE.Vector3) => {
+    const a = geom.getAttribute("position").array as Float32Array;
+    const b = geom.getAttribute("aPosB").array as Float32Array;
+    const t = material.uniforms.uMix.value as number;
+    return out.set(a[i * 3] + (b[i * 3] - a[i * 3]) * t, a[i * 3 + 1] + (b[i * 3 + 1] - a[i * 3 + 1]) * t, a[i * 3 + 2] + (b[i * 3 + 2] - a[i * 3 + 2]) * t);
+  };
+
+  useEffect(() => {
+    if (prevGeometry.current === geometry) return;
+    prevGeometry.current = geometry;
+    const a = geom.getAttribute("position") as THREE.BufferAttribute;
+    const b = geom.getAttribute("aPosB") as THREE.BufferAttribute;
+    const t = material.uniforms.uMix.value as number;
+    const A = a.array as Float32Array, B = b.array as Float32Array;
+    for (let i = 0; i < A.length; i++) A[i] = A[i] + (B[i] - A[i]) * t;
+    B.set(layoutFor(geometry, total));
+    a.needsUpdate = b.needsUpdate = true;
+    material.uniforms.uMix.value = 0;
+    morph.current = { start: performance.now(), duration: 1600 };
+    focusState.current.active = true;
+    focusState.current.dir.set(0, 0.35, 1).normalize();
+    focusState.current.dist = lifetimeRef.current;
+    group.current.rotation.set(0, 0, 0);
+  }, [geometry, geom, material, total]);
+
+  // Keep the halo vertex glued to today's node.
+  useEffect(() => {
+    if (todayIndex < 0) return;
+    const A = geom.getAttribute("position").array as Float32Array;
+    const B = geom.getAttribute("aPosB").array as Float32Array;
+    for (const arr of [A, B]) for (let k = 0; k < 3; k++) arr[(n - 1) * 3 + k] = arr[todayIndex * 3 + k];
+    geom.getAttribute("position").needsUpdate = geom.getAttribute("aPosB").needsUpdate = true;
+  }, [todayIndex, geom, n, geometry]);
+
+  // --- Count-up reveal ----------------------------------------------------
+  const reveal = useRef({ start: 0, from: -1, to: -1 });
+  useEffect(() => {
+    material.uniforms.uToday.value = todayIndex;
+    reveal.current = { start: performance.now() + 600, from: Math.max(-1, material.uniforms.uReveal.value), to: todayIndex };
+    if (todayIndex >= 0) {
+      // Fly in from the far onboarding vantage to the lifetime view.
+      focusState.current = { active: true, dir: new THREE.Vector3(0.15, 0.55, 1).normalize(), dist: lifetimeRef.current, speed: 1.6 };
+    }
+  }, [todayIndex, material]);
+
+  useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
+
+  // --- Camera focus -------------------------------------------------------
+  const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4 });
+  const autoRotate = useRef(true);
+  const tmp = useMemo(() => new THREE.Vector3(), []);
+
+  handle.current = {
+    focus(index, macro) {
+      if (index < 0 || index >= total) return;
+      const p = mixedPos(index, new THREE.Vector3()).applyMatrix4(group.current.matrixWorld);
+      const len = Math.max(p.length(), 0.3);
+      const dir = geometry === "golden_helix" ? new THREE.Vector3(p.x, p.y * 0.4, p.z).normalize() : p.clone().normalize();
+      autoRotate.current = false;
+      focusState.current = { active: true, dir, dist: macro ? len + 0.55 : lifetimeRef.current, speed: 2.4 };
+    },
+    snapshot() {
+      try {
+        const h = size.height;
+        const band = viewport.bottom - viewport.top;
+        return { url: gl.domElement.toDataURL("image/png"), cx: 0.5, cy: (viewport.top + band / 2) / h, size: Math.min(1.25 * band / h, size.width / h) };
+      } catch {
+        return null;
+      }
+    },
+  };
+
+  // Re-frame the lifetime view when the free band or geometry changes.
+  useEffect(() => {
+    if (focusState.current.active || camera.position.length() < 2) return;
+    focusState.current = { active: true, dir: camera.position.clone().normalize(), dist: lifetimeDist, speed: 2.4 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lifetimeDist]);
+
+  // --- Tap picking + haptic scrubbing --------------------------------------
+  useEffect(() => {
+    const el = gl.domElement;
+    let down: { x: number; y: number } | null = null;
+    let lastNear = -1;
+    const nearest = (cx: number, cy: number, radius: number) => {
+      const rect = el.getBoundingClientRect();
+      const center = new THREE.Vector3().applyMatrix4(group.current.matrixWorld).project(camera);
+      let best = -1, bestD = radius;
+      const candidates = todayIndex >= 0 ? [...milestoneIdx, todayIndex] : [];
+      for (const i of candidates) {
+        mixedPos(i, tmp).applyMatrix4(group.current.matrixWorld);
+        const ndc = tmp.clone().project(camera);
+        if (ndc.z > center.z + 0.002 && geometry === "constellation_sphere") continue; // far side
+        const sx = ((ndc.x + 1) / 2) * rect.width + rect.left;
+        const sy = ((1 - ndc.y) / 2) * rect.height + rect.top;
+        const d = Math.hypot(sx - cx, sy - cy);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    };
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; autoRotate.current = false; focusState.current.active = false; };
+    const onMove = (e: PointerEvent) => {
+      if (!down) return;
+      const near = nearest(e.clientX, e.clientY, 22);
+      if (near !== -1 && near !== lastNear && "vibrate" in navigator) navigator.vibrate?.(5);
+      lastNear = near;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) {
+        const hit = nearest(e.clientX, e.clientY, 34);
+        if (hit !== -1) onSelect(hit);
+      }
+      down = null;
+    };
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect]);
+
+  // --- Gyroscope parallax (helix) ----------------------------------------
+  const tilt = useRef({ x: 0, y: 0 });
+  useEffect(() => {
+    if (!gyro) return;
+    const h = (e: DeviceOrientationEvent) => {
+      tilt.current.x = THREE.MathUtils.clamp(((e.beta ?? 45) - 45) / 90, -0.5, 0.5);
+      tilt.current.y = THREE.MathUtils.clamp((e.gamma ?? 0) / 90, -0.5, 0.5);
+    };
+    window.addEventListener("deviceorientation", h);
+    return () => window.removeEventListener("deviceorientation", h);
+  }, [gyro]);
+
+  // --- Frame loop ---------------------------------------------------------
+  const spherical = useMemo(() => new THREE.Spherical(), []);
+  const targetSph = useMemo(() => new THREE.Spherical(), []);
+  useFrame((state, dt) => {
+    const now = performance.now();
+    const u = material.uniforms;
+    u.uTime.value = state.clock.elapsedTime;
+    u.uScale.value = size.height / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uPulse.value += (pulse.current - u.uPulse.value) * Math.min(1, dt * 12);
+
+    const m = Math.min(1, (now - morph.current.start) / morph.current.duration);
+    u.uMix.value = m < 1 ? 1 - Math.pow(1 - m, 3) : 1;
+
+    const r = reveal.current;
+    if (r.to >= 0) {
+      const k = Math.min(1, Math.max(0, (now - r.start) / revealDurationMs));
+      const eased = 1 - Math.pow(1 - k, 3);
+      u.uReveal.value = r.from + (r.to - r.from) * eased;
+    }
+
+    const targetOpacity = geometry === "orbital_armillary" ? 0.35 : 1;
+    u.uOpacity.value += (targetOpacity - u.uOpacity.value) * Math.min(1, dt * 3);
+    u.uFocusDepth.value = geometry === "golden_helix" ? 0.35 : 0.9;
+
+    if (autoRotate.current && !focusState.current.active) group.current.rotation.y += 0.05 * dt;
+    if (gyro && geometry === "golden_helix") {
+      group.current.rotation.x += (tilt.current.x * 0.25 - group.current.rotation.x) * dt * 3;
+      group.current.rotation.z += (-tilt.current.y * 0.25 - group.current.rotation.z) * dt * 3;
+    }
+
+    const f = focusState.current;
+    if (f.active) {
+      spherical.setFromVector3(camera.position);
+      targetSph.setFromVector3(tmp.copy(f.dir).multiplyScalar(f.dist));
+      let dTheta = targetSph.theta - spherical.theta;
+      if (dTheta > Math.PI) dTheta -= Math.PI * 2;
+      if (dTheta < -Math.PI) dTheta += Math.PI * 2;
+      const k = Math.min(1, dt * f.speed);
+      spherical.theta += dTheta * k;
+      spherical.phi += (targetSph.phi - spherical.phi) * k;
+      spherical.radius += (targetSph.radius - spherical.radius) * k;
+      camera.position.setFromSpherical(spherical);
+      camera.lookAt(0, 0, 0);
+      controls.current?.update();
+      if (Math.abs(dTheta) < 0.002 && Math.abs(targetSph.phi - spherical.phi) < 0.002 && Math.abs(targetSph.radius - spherical.radius) < 0.01) f.active = false;
+    }
+  });
+
+  return (
+    <>
+      <OrbitControls
+        ref={controls}
+        enablePan={false}
+        enableDamping
+        dampingFactor={0.06}
+        rotateSpeed={0.55}
+        zoomSpeed={0.7}
+        minDistance={1.15}
+        maxDistance={Math.max(9, lifetimeDist * 1.6)}
+      />
+      <group ref={group}>
+        <points geometry={geom} material={material} frustumCulled={false} />
+      </group>
+      <Armillary visible={geometry === "orbital_armillary"} {...armillaryDates} />
+      <HelixPlane visible={geometry === "golden_helix"} />
+    </>
+  );
+}
+
+function HelixPlane({ visible }: { visible: boolean }) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+        fragmentShader: `uniform float uOpacity; uniform float uTime; varying vec2 vUv;
+          void main(){ float d = length(vUv - 0.5) * 2.0; if (d > 1.0) discard;
+            float ring = smoothstep(0.02, 0.0, abs(fract(d * 6.0 - uTime * 0.05) - 0.5) - 0.47);
+            vec3 col = mix(vec3(0.961,0.690,0.255) * 0.35, vec3(0.03,0.04,0.07), smoothstep(0.0, 0.9, d));
+            gl_FragColor = vec4(col + ring * 0.05, (1.0 - d) * 0.9 * uOpacity); }`,
+      }),
+    [],
+  );
+  useFrame((s, dt) => {
+    material.uniforms.uTime.value = s.clock.elapsedTime;
+    material.uniforms.uOpacity.value += ((visible ? 1 : 0) - material.uniforms.uOpacity.value) * Math.min(1, dt * 3);
+  });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.2, 0]} material={material}>
+      <planeGeometry args={[4.2, 4.2]} />
+    </mesh>
+  );
+}

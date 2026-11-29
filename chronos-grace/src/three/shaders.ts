@@ -1,0 +1,86 @@
+export const vertexShader = /* glsl */ `
+uniform float uMix;
+uniform float uTime;
+uniform float uPulse;
+uniform float uScale;
+uniform float uToday;
+uniform float uReveal;
+uniform float uSelected;
+uniform float uFocusDepth;
+attribute vec3 aPosB;
+attribute float aIndex;
+attribute float aMilestone;
+attribute float aHalo;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vHalo;
+
+const vec3 PAST = vec3(0.961, 0.690, 0.255);     // #F5B041
+const vec3 TODAY = vec3(1.0, 0.973, 0.906);      // #FFF8E7
+const vec3 BEACON = vec3(0.220, 0.741, 0.973);   // #38BDF8
+const vec3 AMBER = vec3(1.0, 0.624, 0.110);      // #FF9F1C
+const vec3 FUTURE = vec3(0.333, 0.400, 0.520);   // slate, a touch lifted for additive glow
+
+void main() {
+  vec3 p = mix(position, aPosB, uMix);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  // Nodes on the far side of the object fade so the near hemisphere reads clearly.
+  float facing = clamp(0.55 + (mv.z - c.z) * uFocusDepth, 0.12, 1.0);
+
+  float lived = step(aIndex, min(uToday - 0.5, uReveal));
+  float isToday = 1.0 - step(0.5, abs(aIndex - uToday));
+  float revealedToday = isToday * step(uToday, uReveal + 0.5);
+
+  vec3 col = mix(FUTURE, PAST, lived);
+  float size = mix(0.020, 0.026, lived);
+  float alpha = mix(0.28, 0.85, lived);
+
+  if (aMilestone > 0.5) {
+    col = lived > 0.5 ? mix(PAST, TODAY, 0.35) : (aMilestone > 1.5 ? AMBER : BEACON);
+    size = lived > 0.5 ? 0.042 : 0.060;
+    alpha = 1.0;
+    size *= 1.0 + 0.14 * sin(uTime * 1.6 + aIndex);
+  }
+  if (revealedToday > 0.5) {
+    col = TODAY;
+    size = 0.085 * (1.0 + 0.22 * sin(uTime * 2.4));
+    alpha = 1.0;
+    facing = max(facing, 0.8);
+  }
+  if (aHalo > 0.5) {
+    col = mix(TODAY, PAST, 0.45);
+    size = 0.42 * (1.0 + 0.18 * sin(uTime * 1.3)) * step(uToday, uReveal + 0.5) + uPulse * 0.5;
+    alpha = 0.55 + uPulse * 0.4;
+    facing = max(facing, 0.7);
+  }
+  if (abs(aIndex - uSelected) < 0.5 && aHalo < 0.5) {
+    size *= 1.8;
+    alpha = 1.0;
+    facing = 1.0;
+  }
+
+  size *= 1.0 + uPulse * 0.55;
+  gl_PointSize = max(1.5, size * uScale / -mv.z);
+  gl_Position = projectionMatrix * mv;
+  vColor = col;
+  vAlpha = alpha * facing;
+  vHalo = aHalo;
+}
+`;
+
+export const fragmentShader = /* glsl */ `
+uniform float uOpacity;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vHalo;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  if (d > 1.0) discard;
+  float core = 1.0 - d;
+  float glow = vHalo > 0.5 ? pow(core, 2.6) : pow(core, 1.6);
+  float hot = smoothstep(0.55, 1.0, core) * (1.0 - vHalo);
+  vec3 col = vColor * (0.55 + glow) + hot * 0.35;
+  gl_FragColor = vec4(col, glow * vAlpha * uOpacity);
+}
+`;

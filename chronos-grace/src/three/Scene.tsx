@@ -30,6 +30,8 @@ export interface SceneProps {
   selectedIndex: number;
   /** Upcoming milestone day indices, drawn as distant guiding stars. */
   guideIndices: number[];
+  /** Star colour concept. */
+  palette: Palette;
   /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
   revealDurationMs: number;
   /** False while a blessing plays: the voice drives the glow instead of the breath. */
@@ -84,7 +86,15 @@ function ViewOffset({ viewport }: { viewport: { top: number; bottom: number } })
   return null;
 }
 
-/** Opaque obsidian background with a midnight-indigo nebula, drawn into the scene so snapshots match the screen. */
+/** Star colour concepts (preview): 0 = golden cluster, 1 = starlight mix, 2 = colours of a life. */
+export type Palette = 0 | 1 | 2;
+
+/**
+ * Deep space with glowing nebula clouds, drawn into the scene so snapshots
+ * match the screen: violet and magenta top-left, blue and cyan down the left,
+ * copper-orange pillars with bright rims rising on the right. The middle,
+ * where the cluster sits, is kept dark so the stars read clearly.
+ */
 function NebulaBackground() {
   const { scene } = useThree();
   useEffect(() => {
@@ -93,15 +103,7 @@ function NebulaBackground() {
     c.width = W;
     c.height = H;
     const ctx = c.getContext("2d")!;
-    // Deep obsidian-to-indigo void.
-    const g = ctx.createRadialGradient(W / 2, H * 0.38, 10, W / 2, H * 0.42, H * 0.7);
-    g.addColorStop(0, "#111a30");
-    g.addColorStop(0.5, "#0b111f");
-    g.addColorStop(1, "#06080d");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    // Wispy blue-grey gas: fractal value noise, strongest toward the sides.
-    const img = ctx.getImageData(0, 0, W, H);
+    const img = ctx.createImageData(W, H);
     const lattice = (x: number, y: number) => {
       const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
       return n - Math.floor(n);
@@ -117,19 +119,42 @@ function NebulaBackground() {
       for (let o = 0; o < 5; o++) { v += amp * noise(x * f, y * f); f *= 2.03; amp *= 0.5; }
       return v;
     };
+    const blob = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) =>
+      Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
+    // Palette taken from the reference: violet, magenta, blue, cyan, copper, ember.
+    const VIOLET = [0.42, 0.2, 0.75], MAGENTA = [0.85, 0.18, 0.58], BLUE = [0.16, 0.36, 0.85];
+    const CYAN = [0.2, 0.62, 0.86], COPPER = [0.92, 0.45, 0.2], EMBER = [1.0, 0.72, 0.38];
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const nx = x / W, ny = y / H;
-        // Domain warp makes the clouds stream like smoke rather than blobs.
-        const wx = fbm(nx * 3 + 11, ny * 3) * 1.6;
-        const v = fbm(nx * 2.6 + wx, ny * 2.2 + wx * 0.6);
-        const side = 0.35 + 0.65 * Math.min(1, Math.abs(nx - 0.5) * 2.4);
-        const band = Math.exp(-Math.pow((ny - 0.42) / 0.32, 2));
-        const k = Math.pow(Math.max(0, v - 0.5), 1.25) * 3.4 * side * (0.3 + band) * (ny < 0.85 ? 1 : 1 - (ny - 0.85) / 0.15);
+        const wx = fbm(nx * 2.4 + 7, ny * 2.4) * 1.5;
+        const d = fbm(nx * 2.2 + wx, ny * 1.8 + wx * 0.7);
+        const dust = fbm(nx * 5 + 31, ny * 5 - wx);
+        // Where each colour of gas lives.
+        const wV = blob(nx, ny, 0.12, 0.12, 0.45, 0.22);
+        const wM = blob(nx, ny, 0.3, 0.2, 0.28, 0.14) * (0.5 + fbm(nx * 4, ny * 4));
+        const wB = blob(nx, ny, 0.05, 0.5, 0.35, 0.3);
+        const wC = blob(nx, ny, 0.25, 0.62, 0.22, 0.14);
+        const wO = blob(nx, ny, 0.95, 0.55, 0.32, 0.32) + blob(nx, ny, 0.72, 0.82, 0.3, 0.16) * 0.8;
+        const wSum = wV + wM + wB + wC + wO + 1e-4;
+        let r = 0, g = 0, bl = 0;
+        for (const [w, col] of [[wV, VIOLET], [wM, MAGENTA], [wB, BLUE], [wC, CYAN], [wO, COPPER]] as [number, number[]][]) {
+          r += w * col[0]; g += w * col[1]; bl += w * col[2];
+        }
+        r /= wSum; g /= wSum; bl /= wSum;
+        // Gas brightness, carved by dark dust lanes; dimmed behind the cluster and the card.
+        const gas = Math.pow(Math.max(0, d - 0.42), 1.15) * 2.2 * Math.min(1.2, wSum) * (1 - 0.65 * smooth(Math.max(0, Math.min(1, (dust - 0.55) / 0.2))));
+        const centre = 0.25 + 0.75 * smooth(Math.min(1, Math.hypot((nx - 0.5) * 1.3, ny - 0.4) / 0.42));
+        const bottom = ny > 0.8 ? 1 - (ny - 0.8) / 0.2 * 0.75 : 1;
+        const k = gas * centre * bottom;
+        // Glowing rims on the copper pillars, like light catching a cloud's edge.
+        const rim = Math.exp(-(((d - 0.5) / 0.025) ** 2)) * wO * 0.9 * centre * bottom;
         const i = (y * W + x) * 4;
-        img.data[i] += 58 * k;
-        img.data[i + 1] += 72 * k;
-        img.data[i + 2] += 86 * k;
+        const base = [0.027, 0.035, 0.07];
+        img.data[i] = 255 * Math.min(1, base[0] + r * k + EMBER[0] * rim);
+        img.data[i + 1] = 255 * Math.min(1, base[1] + g * k + EMBER[1] * rim);
+        img.data[i + 2] = 255 * Math.min(1, base[2] + bl * k + EMBER[2] * rim);
+        img.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -156,7 +181,7 @@ function scatterLayout(n: number): Float32Array {
 }
 
 function LifeCloud({
-  total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
+  total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, palette, revealDurationMs,
   pulse, viewport, handle, onSelect, breathing, reducedMotion,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
@@ -218,7 +243,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uPalette: { value: 0 },
         },
       }),
     [],
@@ -420,6 +445,7 @@ function LifeCloud({
     breathShared.current = u.uBreath.value;
 
     u.uOpacity.value += (1 - u.uOpacity.value) * Math.min(1, dt * 3); // quiet fade-in
+    u.uPalette.value = palette;
 
     // The Bassline: ~4 minutes per turn, easing to a stop while touched and
     // resuming 4 s after the last touch; plus a very slow sway for parallax.
@@ -479,7 +505,7 @@ function LifeCloud({
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
         <GuideStars indices={guideIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} />
-        <CoreGlow radius={clusterRadius} />
+        <CoreGlow radius={clusterRadius} palette={palette} />
       </group>
     </>
   );
@@ -552,7 +578,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
 }
 
 /** Warm light pooled at the cluster's core, where the earliest days live. */
-function CoreGlow({ radius }: { radius: number }) {
+function CoreGlow({ radius, palette }: { radius: number; palette: Palette }) {
   const material = useMemo(
     () =>
       new THREE.SpriteMaterial({
@@ -561,10 +587,12 @@ function CoreGlow({ radius }: { radius: number }) {
           c.width = c.height = 256;
           const ctx = c.getContext("2d")!;
           const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-          g.addColorStop(0, "rgba(255,244,220,0.85)");
-          g.addColorStop(0.18, "rgba(245,176,65,0.38)");
-          g.addColorStop(0.5, "rgba(245,176,65,0.08)");
-          g.addColorStop(1, "rgba(245,176,65,0)");
+          // Copper-gold for the golden and life-colour concepts; rose-violet for starlight.
+          const tint = palette === 1 ? "200,120,255" : "245,150,70";
+          g.addColorStop(0, "rgba(255,244,230,0.85)");
+          g.addColorStop(0.18, `rgba(${tint},0.38)`);
+          g.addColorStop(0.5, `rgba(${tint},0.08)`);
+          g.addColorStop(1, `rgba(${tint},0)`);
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, 256, 256);
           const t = new THREE.CanvasTexture(c);
@@ -576,7 +604,7 @@ function CoreGlow({ radius }: { radius: number }) {
         transparent: true,
         opacity: 0,
       }),
-    [],
+    [palette],
   );
   useFrame((_, dt) => { material.opacity += (0.55 - material.opacity) * Math.min(1, dt * 2); });
   const s = radius * 1.1;

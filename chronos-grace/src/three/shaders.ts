@@ -19,6 +19,8 @@ uniform float uBloomWidth;
 uniform float uFlare;
 /** Max on-screen size of an ordinary star, in device pixels. */
 uniform float uPointCap;
+/** Star colour concept: 0 golden cluster, 1 starlight mix, 2 colours of a life. */
+uniform float uPalette;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -55,24 +57,39 @@ void main() {
   float alpha = 0.45 + 0.55 * pow(h, 1.5);
   vec3 col = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.84, 0.55), h2);   // deep amber → warm gold
   col = mix(col, vec3(1.0, 0.95, 0.85), step(0.93, h2) * 0.7);        // a few cream-white
+  vec3 todayCol = TODAY;
+  if (uPalette > 1.5) {
+    // Colours of a life: copper childhood at the core → rose → violet → blue → blue-white now.
+    float t = clamp(aIndex / max(uToday, 1.0), 0.0, 1.0);
+    vec3 c0 = vec3(1.0, 0.56, 0.24), c1 = vec3(1.0, 0.42, 0.58), c2 = vec3(0.74, 0.45, 1.0), c3 = vec3(0.42, 0.66, 1.0), c4 = vec3(0.86, 0.94, 1.0);
+    vec3 era = t < 0.25 ? mix(c0, c1, t / 0.25) : t < 0.5 ? mix(c1, c2, (t - 0.25) / 0.25) : t < 0.8 ? mix(c2, c3, (t - 0.5) / 0.3) : mix(c3, c4, (t - 0.8) / 0.2);
+    col = mix(era, vec3(1.0), h2 * 0.25);
+    todayCol = vec3(0.9, 0.95, 1.0);
+  } else if (uPalette > 0.5) {
+    // Starlight: mostly blue-white, some gold, some rose and violet, as in deep-sky photos.
+    if (h2 < 0.5) col = mix(vec3(0.72, 0.82, 1.0), vec3(0.95, 0.97, 1.0), h2 * 2.0);
+    else if (h2 < 0.75) col = vec3(1.0, 0.78, 0.45);
+    else col = mix(vec3(1.0, 0.45, 0.75), vec3(0.78, 0.5, 1.0), (h2 - 0.75) * 4.0);
+    todayCol = vec3(0.9, 0.95, 1.0);
+  }
   float spike = 0.0;
   if (h > 0.9965) { spike = 1.0; size = 0.12; alpha = 1.0; }
 
   // Past milestones (Day 10,000 and so on) glow a little brighter.
   if (aMilestone > 0.5) {
-    col = mix(PAST, TODAY, 0.35);
+    col = uPalette > 0.5 ? mix(col, vec3(1.0), 0.35) : mix(PAST, TODAY, 0.35);
     size = max(size, 0.042) * (0.95 + 0.05 * breathPhase);
     alpha = 1.0;
   }
   if (revealedToday > 0.5) {
-    col = TODAY;
+    col = todayCol;
     spike = 1.0;
     size = 0.3 * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
-    col = mix(TODAY, PAST, 0.45);
+    col = uPalette > 0.5 ? mix(todayCol, vec3(0.55, 0.5, 1.0), 0.45) : mix(TODAY, PAST, 0.45);
     size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
     alpha = 0.55 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);

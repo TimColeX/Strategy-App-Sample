@@ -6,6 +6,7 @@
 //
 //   node scripts/record-clips.mjs --dry-run                 # count what's missing, no calls to Fish
 //   node scripts/record-clips.mjs --limit 50                # record up to 50 missing clips
+//   node scripts/record-clips.mjs --day 18460 --age 50      # only the pieces of that day's blessing (a quick preview)
 //   node scripts/record-clips.mjs --set-voices --model s2.1-pro-free --female <id> --male <id>
 //                                                           # publish voices.json (changing voices = new recordings)
 //
@@ -34,7 +35,7 @@ const bearer = (name) => ({ Authorization: `Bearer ${process.env[name] || "proxy
 const dir = mkdtempSync(join(tmpdir(), "clips-"));
 const out = join(dir, "lib.mjs");
 await build({
-  stdin: { contents: `export * from "./src/lib/clipLibrary.ts"; export * from "./src/lib/clips.ts";`, resolveDir: ROOT, loader: "ts" },
+  stdin: { contents: `export * from "./src/lib/clipLibrary.ts"; export * from "./src/lib/clips.ts"; export { dailyBlessing } from "./src/lib/blessing.ts"; export { scriptureForDay } from "./src/lib/scripture.ts";`, resolveDir: ROOT, loader: "ts" },
   bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error",
 });
 const lib = await import(pathToFileURL(out).href);
@@ -84,7 +85,11 @@ if (!vr.ok) throw new Error("No voices.json yet. Run with --set-voices first.");
 const voices = await vr.json();
 
 // --- what's missing ----------------------------------------------------------
-const pieces = lib.libraryPieces();
+let pieces = lib.libraryPieces();
+if (opt("day")) {
+  const day = Number(opt("day"));
+  pieces = lib.dailyBlessing({ dayNumber: day, verse: lib.scriptureForDay(day, Number(opt("age", "40"))) }).pieces;
+}
 const jobs = [];
 for (const p of pieces) for (const gender of ["female", "male"]) {
   const voice = voices[gender];

@@ -217,7 +217,7 @@ export default function App() {
 
   // ------------------------------------------------------------------------
   return (
-    <main className="relative h-[100dvh] w-full overflow-hidden bg-obsidian text-slate-100">
+    <main className="relative h-full w-full overflow-hidden bg-obsidian text-slate-100">
       <Scene
         total={total}
         todayIndex={todayIndex}

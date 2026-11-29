@@ -6,7 +6,7 @@ import { MilestoneCard, MilestoneList } from "./components/MilestoneViews";
 import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
-import { IconArmillary, IconCircle, IconHelix, IconList, IconPlay, IconSettings, IconShare, IconSphere, IconStop, Mark } from "./components/icons";
+import { IconArmillary, IconGalaxy, IconCircle, IconHelix, IconList, IconPlay, IconSettings, IconShare, IconSphere, IconStop, Mark } from "./components/icons";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
 import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
@@ -16,6 +16,7 @@ import { speak, speechSupported } from "./lib/speech";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 
 const GEOMETRIES: { key: Geometry; label: string; Icon: typeof IconSphere }[] = [
+  { key: "expanding_starfield", label: "Starfield", Icon: IconGalaxy },
   { key: "constellation_sphere", label: "Sphere", Icon: IconSphere },
   { key: "orbital_armillary", label: "Armillary", Icon: IconArmillary },
   { key: "golden_helix", label: "Helix", Icon: IconHelix },
@@ -54,15 +55,19 @@ export default function App() {
   useEffect(() => {
     const measure = () => {
       const h = window.innerHeight;
-      const top = sheetRef.current?.getBoundingClientRect().top;
-      setViewport({ top: 64, bottom: top && top > 200 ? top - 8 : h * 0.62 });
+      // When a panel is open, frame the scene in the strip above it.
+      const dialog = document.querySelector('[role="dialog"]')?.getBoundingClientRect().top;
+      const top = dialog && dialog > 140 ? dialog + 10 : sheetRef.current?.getBoundingClientRect().top;
+      const bottom = top && top > 140 ? top - 8 : h * 0.62;
+      setViewport((v) => (Math.abs(v.bottom - bottom) < 2 ? v : { top: 64, bottom }));
     };
     measure();
+    const late = setTimeout(measure, 650); // after panel spring settles
     const ro = new ResizeObserver(measure);
     if (sheetRef.current) ro.observe(sheetRef.current);
     window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  });
+    return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [overlay]);
 
   const updateProfile = (p: UserProfile) => { setProfile(p); saveProfile(p); };
   const updateCircle = (c: CircleMember[]) => { setCircle(c); saveCircle(c); };
@@ -72,7 +77,7 @@ export default function App() {
   const inclusive = profile?.inclusiveCount ?? false;
   const dayNumber = birth ? daysLived(birth, today, inclusive) : 0;
   const todayIndex = birth ? diffDays(birth, today) : -1;
-  const total = Math.max(30000, Math.ceil((todayIndex + 3000) / 1000) * 1000);
+  const total = Math.max(30000, Math.ceil((todayIndex + 11000) / 1000) * 1000);
   const milestones = useMemo(() => allMilestones(total + (inclusive ? 1 : 0)), [total, inclusive]);
   const age = birth ? ageOn(birth, today) : { years: 0, days: 0 };
   const details = useMemo(
@@ -84,7 +89,14 @@ export default function App() {
   const nextMajor = birth ? nextMilestone(milestones, dayNumber, ["major", "round"]) : undefined;
   const nextDetail = nextMajor && birth ? detail(nextMajor, birth, today, inclusive) : undefined;
   const verse = scriptureForDay(dayNumber, age.years, milestoneToday);
-  const geometry = profile?.preferredGeometry ?? "constellation_sphere";
+  const geometry = profile?.preferredGeometry ?? "expanding_starfield";
+  // Starfield: the next round thousand and the next two 5,000-day marks glow as distant nebulae.
+  const nebulaIndices = useMemo(() => {
+    if (!birth) return [];
+    const picks = [nextMilestone(milestones, dayNumber, ["major", "round"]), ...milestones.filter((m) => m.kind === "major" && m.dayNumber > dayNumber).slice(0, 2)];
+    return [...new Set(picks.filter(Boolean).map((m) => m!.dayNumber - (inclusive ? 1 : 0)))].filter((i) => i < total);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [milestones, dayNumber, inclusive, total, profile?.birthDate]);
 
   const selectedIndex = overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : -100;
   const armillaryTarget = overlay?.kind === "milestone" ? overlay.m.date : today;
@@ -191,6 +203,7 @@ export default function App() {
         selectedIndex={selectedIndex}
         showFuture={profile?.showFuture ?? true}
         nextMilestoneIndex={nextMajor ? nextMajor.dayNumber - (inclusive ? 1 : 0) : -100}
+        nebulaIndices={nebulaIndices}
         revealDurationMs={justOnboarded ? REVEAL_MS : 900}
         pulse={pulse}
         gyro={!!profile?.gyroParallax}
@@ -206,7 +219,7 @@ export default function App() {
             key="onboarding"
             onDone={(name, birthDate) => {
               setJustOnboarded(true);
-              updateProfile({ name, birthDate, inclusiveCount: false, preferredGeometry: "constellation_sphere", gyroParallax: false, showFuture: true });
+              updateProfile({ name, birthDate, inclusiveCount: false, preferredGeometry: "expanding_starfield", gyroParallax: false, showFuture: true });
             }}
           />
         )}

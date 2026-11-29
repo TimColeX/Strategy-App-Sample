@@ -54,6 +54,61 @@ export function armillaryLayout(n: number): Float32Array {
   return out;
 }
 
+/** Deterministic per-day random numbers in [0,1): the same day always lands in the same place. */
+function rand(i: number, k: number): number {
+  let x = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(k + 1, 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
+  x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
+  return ((x ^ (x >>> 15)) >>> 0) / 4294967296;
+}
+
+function gauss(i: number, k: number): number {
+  const u = Math.max(1e-6, rand(i, k));
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand(i, k + 1));
+}
+
+/**
+ * Expanding Starfield. A day's distance from the core depends only on its own
+ * index, never on how many days have been lived, so the galaxy grows outward
+ * without ever moving an existing star. Day 18,000 sits at radius ~1.
+ */
+const STAR_EXP = 0.7;
+const STAR_C = 1 / Math.pow(18000, STAR_EXP);
+const ARMS = 3;
+const TWIST = 3.6; // radians of spiral per unit radius
+
+export function starRadius(i: number): number {
+  return STAR_C * Math.pow(i + 30, STAR_EXP);
+}
+
+export function starPosition(i: number, out: Float32Array, o: number) {
+  const r = starRadius(i) * (0.9 + 0.2 * rand(i, 1));
+  let theta: number;
+  if (rand(i, 2) < 0.72) {
+    // Arm star: hug one of the logarithmic spiral arms, spreading wider further out.
+    const arm = Math.floor(rand(i, 3) * ARMS);
+    theta = (arm / ARMS) * Math.PI * 2 + r * TWIST + gauss(i, 4) * (0.16 + 0.1 * r);
+  } else {
+    theta = rand(i, 6) * Math.PI * 2; // diffuse halo between the arms
+  }
+  // Thin disc, with a round (not tall) bulge at the core.
+  const bulge = 0.05 * Math.exp(-r * 6);
+  out[o] = Math.cos(theta) * r + gauss(i, 9) * bulge;
+  out[o + 1] = gauss(i, 7) * (0.016 + bulge * 0.6);
+  out[o + 2] = Math.sin(theta) * r + gauss(i, 11) * bulge;
+}
+
+export function starfieldLayout(n: number): Float32Array {
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) starPosition(i, out, i * 3);
+  return out;
+}
+
 export function layoutFor(g: Geometry, n: number): Float32Array {
-  return g === "golden_helix" ? helixLayout(n) : g === "orbital_armillary" ? armillaryLayout(n) : sphereLayout(n);
+  switch (g) {
+    case "expanding_starfield": return starfieldLayout(n);
+    case "golden_helix": return helixLayout(n);
+    case "orbital_armillary": return armillaryLayout(n);
+    default: return sphereLayout(n);
+  }
 }

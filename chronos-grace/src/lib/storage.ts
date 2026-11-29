@@ -1,4 +1,4 @@
-export type Geometry = "constellation_sphere" | "orbital_armillary" | "golden_helix";
+export type Geometry = "expanding_starfield" | "constellation_sphere" | "orbital_armillary" | "golden_helix";
 
 export interface UserProfile {
   name: string;

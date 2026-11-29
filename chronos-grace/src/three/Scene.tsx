@@ -4,7 +4,7 @@ import { MutableRefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { fragmentShader, vertexShader } from "./shaders";
-import { layoutFor } from "./layouts";
+import { layoutFor, starPosition, starRadius } from "./layouts";
 import { Armillary } from "./Armillary";
 import type { Geometry } from "../lib/storage";
 import type { Milestone } from "../lib/milestones";
@@ -33,6 +33,8 @@ export interface SceneProps {
   selectedIndex: number;
   showFuture: boolean;
   nextMilestoneIndex: number;
+  /** Upcoming milestone day indices drawn as distant nebulae (starfield mode). */
+  nebulaIndices: number[];
   revealDurationMs: number;
   pulse: MutableRefObject<number>;
   gyro: boolean;
@@ -44,7 +46,11 @@ export interface SceneProps {
 }
 
 const FOV = 45;
-const RADIUS: Record<Geometry, number> = { constellation_sphere: 1.2, orbital_armillary: 1.45, golden_helix: 1.3 };
+const RADIUS: Record<Geometry, number> = { expanding_starfield: 1.2, constellation_sphere: 1.2, orbital_armillary: 1.45, golden_helix: 1.3 };
+/** Direction the lifetime camera looks from: the starfield is viewed from above its disc. */
+const VIEW_DIR: Record<Geometry, [number, number, number]> = {
+  expanding_starfield: [0.1, 0.95, 1], constellation_sphere: [0.15, 0.55, 1], orbital_armillary: [0, 0.35, 1], golden_helix: [0, 0.35, 1],
+};
 
 /** Camera distance at which an object of radius r fits the free band. */
 function fitDistance(r: number, band: number, width: number, height: number) {
@@ -124,11 +130,18 @@ function scatterLayout(n: number): Float32Array {
 }
 
 function LifeCloud({
-  total, todayIndex, milestones, inclusive, geometry, selectedIndex, showFuture, nextMilestoneIndex, revealDurationMs,
+  total, todayIndex, milestones, inclusive, geometry, selectedIndex, showFuture: showFutureProp, nextMilestoneIndex: nextProp, nebulaIndices, revealDurationMs,
   pulse, gyro, armillaryDates, viewport, handle, onSelect,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
-  const lifetimeDist = fitDistance(RADIUS[geometry], viewport.bottom - viewport.top, size.width, size.height);
+  const starfield = geometry === "expanding_starfield";
+  // The starfield never shows unlived days; upcoming milestones are nebulae instead.
+  const showFuture = starfield ? false : showFutureProp;
+  const nextMilestoneIndex = starfield ? -100 : nextProp;
+  const frameRadius = starfield
+    ? Math.max(starRadius(Math.max(todayIndex, 400)), ...nebulaIndices.map((i) => starRadius(i))) * 1.08 + 0.08
+    : RADIUS[geometry];
+  const lifetimeDist = fitDistance(frameRadius, viewport.bottom - viewport.top, size.width, size.height) * (starfield ? 0.66 : 1);
   const lifetimeRef = useRef(lifetimeDist);
   lifetimeRef.current = lifetimeDist;
   const group = useRef<THREE.Group>(null!);
@@ -182,7 +195,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 }, uShowFuture: { value: 1 }, uNextMilestone: { value: -100 },
+          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 }, uShowFuture: { value: 1 }, uNextMilestone: { value: -100 }, uSizeScale: { value: 1 },
         },
       }),
     [],
@@ -211,8 +224,9 @@ function LifeCloud({
     material.uniforms.uMix.value = 0;
     morph.current = { start: performance.now(), duration: 1600 };
     focusState.current.active = true;
-    focusState.current.dir.set(0, 0.35, 1).normalize();
+    focusState.current.dir.set(...VIEW_DIR[geometry]).normalize();
     focusState.current.dist = lifetimeRef.current;
+    focusState.current.target.set(0, 0, 0);
     group.current.rotation.set(0, 0, 0);
   }, [geometry, geom, material, total]);
 
@@ -232,7 +246,7 @@ function LifeCloud({
     reveal.current = { start: performance.now() + 600, from: Math.max(-1, material.uniforms.uReveal.value), to: todayIndex };
     if (todayIndex >= 0) {
       // Fly in from the far onboarding vantage to the lifetime view.
-      focusState.current = { active: true, dir: new THREE.Vector3(0.15, 0.55, 1).normalize(), dist: lifetimeRef.current, speed: 1.6 };
+      focusState.current = { active: true, dir: new THREE.Vector3(...VIEW_DIR[geometry]).normalize(), dist: lifetimeRef.current, speed: 1.6, target: new THREE.Vector3() };
     }
   }, [todayIndex, material]);
 
@@ -240,7 +254,7 @@ function LifeCloud({
   useEffect(() => { material.uniforms.uNextMilestone.value = nextMilestoneIndex; }, [nextMilestoneIndex, material]);
 
   // --- Camera focus -------------------------------------------------------
-  const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4 });
+  const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4, target: new THREE.Vector3() });
   const autoRotate = useRef(true);
   const tmp = useMemo(() => new THREE.Vector3(), []);
 
@@ -249,9 +263,24 @@ function LifeCloud({
       if (index < 0 || index >= total) return;
       const p = mixedPos(index, new THREE.Vector3()).applyMatrix4(group.current.matrixWorld);
       const len = Math.max(p.length(), 0.3);
+      autoRotate.current = !macro;
+      if (starfield) {
+        // Fly through the field and hover above the chosen star, looking down at it
+        // from just outside the galaxy's rim.
+        if (!macro) {
+          focusState.current = { active: true, dir: new THREE.Vector3(...VIEW_DIR[geometry]).normalize(), dist: lifetimeRef.current, speed: 2.2, target: new THREE.Vector3() };
+          return;
+        }
+        const out = new THREE.Vector3(p.x, 0, p.z).normalize();
+        const dir = out.multiplyScalar(0.7).add(new THREE.Vector3(0, 1, 0)).normalize();
+        const r = Math.max(starRadius(Math.max(todayIndex, 400)), 0.2);
+        // Future milestones are whole nebulae: stand further back to see the cloud.
+        const dist = index > todayIndex ? 0.75 * Math.max(0.35, r) + 0.15 : 0.32 * r + 0.12;
+        focusState.current = { active: true, dir, dist, speed: 2.2, target: p.clone() };
+        return;
+      }
       const dir = geometry === "golden_helix" ? new THREE.Vector3(p.x, p.y * 0.4, p.z).normalize() : p.clone().normalize();
-      autoRotate.current = false;
-      focusState.current = { active: true, dir, dist: macro ? len + 0.55 : lifetimeRef.current, speed: 2.4 };
+      focusState.current = { active: true, dir, dist: macro ? len + 0.55 : lifetimeRef.current, speed: 2.4, target: new THREE.Vector3() };
     },
     snapshot() {
       try {
@@ -267,7 +296,7 @@ function LifeCloud({
   // Re-frame the lifetime view when the free band or geometry changes.
   useEffect(() => {
     if (focusState.current.active || camera.position.length() < 2) return;
-    focusState.current = { active: true, dir: camera.position.clone().normalize(), dist: lifetimeDist, speed: 2.4 };
+    focusState.current = { active: true, dir: camera.position.clone().normalize(), dist: lifetimeDist, speed: 2.4, target: new THREE.Vector3() };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifetimeDist]);
 
@@ -280,7 +309,9 @@ function LifeCloud({
       const rect = el.getBoundingClientRect();
       const center = new THREE.Vector3().applyMatrix4(group.current.matrixWorld).project(camera);
       let best = -1, bestD = radius;
-      const visible = showFuture ? milestoneIdx : milestoneIdx.filter((i) => i < todayIndex || i === nextMilestoneIndex);
+      const visible = starfield
+        ? [...milestoneIdx.filter((i) => i < todayIndex), ...nebulaIndices]
+        : showFuture ? milestoneIdx : milestoneIdx.filter((i) => i < todayIndex || i === nextMilestoneIndex);
       const candidates = todayIndex >= 0 ? [...visible, todayIndex] : [];
       for (const i of candidates) {
         mixedPos(i, tmp).applyMatrix4(group.current.matrixWorld);
@@ -316,7 +347,7 @@ function LifeCloud({
       el.removeEventListener("pointerup", onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect, showFuture, nextMilestoneIndex]);
+  }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect, showFuture, nextMilestoneIndex, nebulaIndices, starfield]);
 
   // --- Gyroscope parallax (helix) ----------------------------------------
   const tilt = useRef({ x: 0, y: 0 });
@@ -352,7 +383,8 @@ function LifeCloud({
 
     const targetOpacity = geometry === "orbital_armillary" ? 0.35 : 1;
     u.uOpacity.value += (targetOpacity - u.uOpacity.value) * Math.min(1, dt * 3);
-    u.uFocusDepth.value = geometry === "golden_helix" ? 0.35 : 0.9;
+    u.uFocusDepth.value = geometry === "golden_helix" ? 0.35 : starfield ? 0.12 : 0.9;
+    u.uSizeScale.value += ((starfield ? 1.0 : 1) - u.uSizeScale.value) * Math.min(1, dt * 3);
     u.uShowFuture.value += ((showFuture ? 1 : 0) - u.uShowFuture.value) * Math.min(1, dt * 2.5);
 
     if (autoRotate.current && !focusState.current.active) group.current.rotation.y += 0.05 * dt;
@@ -362,8 +394,11 @@ function LifeCloud({
     }
 
     const f = focusState.current;
-    if (f.active) {
-      spherical.setFromVector3(camera.position);
+    if (f.active && controls.current) {
+      const ctr = controls.current.target;
+      const tk = Math.min(1, dt * f.speed);
+      ctr.lerp(f.target, tk);
+      spherical.setFromVector3(tmp.copy(camera.position).sub(ctr));
       targetSph.setFromVector3(tmp.copy(f.dir).multiplyScalar(f.dist));
       let dTheta = targetSph.theta - spherical.theta;
       if (dTheta > Math.PI) dTheta -= Math.PI * 2;
@@ -372,10 +407,10 @@ function LifeCloud({
       spherical.theta += dTheta * k;
       spherical.phi += (targetSph.phi - spherical.phi) * k;
       spherical.radius += (targetSph.radius - spherical.radius) * k;
-      camera.position.setFromSpherical(spherical);
-      camera.lookAt(0, 0, 0);
-      controls.current?.update();
-      if (Math.abs(dTheta) < 0.002 && Math.abs(targetSph.phi - spherical.phi) < 0.002 && Math.abs(targetSph.radius - spherical.radius) < 0.01) f.active = false;
+      camera.position.setFromSpherical(spherical).add(ctr);
+      camera.lookAt(ctr);
+      controls.current.update();
+      if (Math.abs(dTheta) < 0.002 && Math.abs(targetSph.phi - spherical.phi) < 0.002 && Math.abs(targetSph.radius - spherical.radius) < 0.003 && ctr.distanceTo(f.target) < 0.002) f.active = false;
     }
   });
 
@@ -388,11 +423,13 @@ function LifeCloud({
         dampingFactor={0.06}
         rotateSpeed={0.55}
         zoomSpeed={0.7}
-        minDistance={1.15}
+        minDistance={starfield ? 0.25 : 1.15}
         maxDistance={Math.max(9, lifetimeDist * 1.6)}
       />
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
+        <Nebulae visible={starfield} indices={nebulaIndices} selectedIndex={selectedIndex} scale={Math.max(0.35, starRadius(Math.max(todayIndex, 400)))} />
+        <CoreGlow visible={starfield} radius={starRadius(Math.max(todayIndex, 400))} />
       </group>
       <Armillary visible={geometry === "orbital_armillary"} {...armillaryDates} />
       <HelixPlane visible={geometry === "golden_helix"} />
@@ -425,4 +462,124 @@ function HelixPlane({ visible }: { visible: boolean }) {
       <planeGeometry args={[4.2, 4.2]} />
     </mesh>
   );
+}
+
+const NEBULA_PARTICLES = 160;
+
+/**
+ * Upcoming milestones as distant cyan-gold nebulae, each sitting exactly where
+ * that day's star will be born, so the growing galaxy reaches and absorbs it.
+ */
+function Nebulae({ visible, indices, selectedIndex, scale }: { visible: boolean; indices: number[]; selectedIndex: number; scale: number }) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 } },
+        vertexShader: /* glsl */ `
+          uniform float uTime; uniform float uScale; uniform float uSelected;
+          attribute vec3 aCenter; attribute float aSize; attribute float aMix; attribute float aCore; attribute float aId;
+          varying vec3 vColor; varying float vAlpha; varying float vCore;
+          void main() {
+            vec3 off = position;
+            float a = uTime * (0.05 + 0.04 * aMix) * (aCore > 0.5 ? 0.0 : 1.0);
+            off.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * off.xz;
+            vec4 mv = modelViewMatrix * vec4(aCenter + off, 1.0);
+            float sel = 1.0 - step(0.5, abs(aId - uSelected));
+            float size = aSize * (aCore > 0.5 ? (1.0 + 0.25 * sin(uTime * 1.8 + aId)) * (1.0 + sel * 0.6) : 1.0);
+            gl_PointSize = max(1.0, size * uScale / -mv.z);
+            gl_Position = projectionMatrix * mv;
+            vColor = mix(vec3(0.22, 0.74, 0.97), vec3(1.0, 0.78, 0.42), aMix);
+            if (aCore > 0.5) vColor = vec3(1.0, 0.97, 0.9);
+            vAlpha = aCore > 0.5 ? 1.0 : 0.075 + 0.08 * sel;
+            vCore = aCore;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform float uOpacity; varying vec3 vColor; varying float vAlpha; varying float vCore;
+          void main() {
+            float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
+            float g = pow(1.0 - d, vCore > 0.5 ? 2.2 : 2.8);
+            gl_FragColor = vec4(vColor * (0.6 + g), g * vAlpha * uOpacity);
+          }`,
+      }),
+    [],
+  );
+
+  const geom = useMemo(() => {
+    const n = indices.length * (NEBULA_PARTICLES + 1);
+    const pos = new Float32Array(n * 3), center = new Float32Array(n * 3);
+    const size = new Float32Array(n), mix = new Float32Array(n), core = new Float32Array(n), id = new Float32Array(n);
+    const c = new Float32Array(3);
+    let k = 0;
+    indices.forEach((dayIdx, j) => {
+      starPosition(dayIdx, c, 0);
+      for (let p = 0; p <= NEBULA_PARTICLES; p++, k++) {
+        center.set(c, k * 3);
+        id[k] = dayIdx;
+        if (p === NEBULA_PARTICLES) { core[k] = 1; size[k] = 0.07 * scale; mix[k] = 1; continue; }
+        // Two lobes of gas with a little swirl: a soft, irregular cloud.
+        const r = Math.pow(Math.random(), 0.8) * 0.12 * scale;
+        const t = Math.random() * Math.PI * 2;
+        const lobe = p % 2 ? 1 : -1;
+        pos[k * 3] = Math.cos(t) * r + lobe * 0.025 * scale;
+        pos[k * 3 + 1] = (Math.random() - 0.5) * 0.04 * scale;
+        pos[k * 3 + 2] = Math.sin(t) * r * 0.75 + (j % 2 ? 0.015 : -0.015) * scale;
+        size[k] = (0.12 + Math.random() * 0.22) * scale;
+        mix[k] = Math.random() < 0.55 ? Math.random() * 0.35 : 0.6 + Math.random() * 0.4;
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aCenter", new THREE.BufferAttribute(center, 3));
+    g.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+    g.setAttribute("aMix", new THREE.BufferAttribute(mix, 1));
+    g.setAttribute("aCore", new THREE.BufferAttribute(core, 1));
+    g.setAttribute("aId", new THREE.BufferAttribute(id, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
+    return g;
+  }, [indices, scale]);
+
+  const { size: viewSize, camera } = useThree();
+  useFrame((s, dt) => {
+    const u = material.uniforms;
+    u.uTime.value = s.clock.elapsedTime;
+    u.uOpacity.value += ((visible ? 1 : 0) - u.uOpacity.value) * Math.min(1, dt * 2);
+    u.uScale.value = viewSize.height / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uSelected.value = selectedIndex;
+  });
+  return <points geometry={geom} material={material} frustumCulled={false} />;
+}
+
+/** Warm light pooled at the galaxy's core, where the earliest days live. */
+function CoreGlow({ visible, radius }: { visible: boolean; radius: number }) {
+  const material = useMemo(
+    () =>
+      new THREE.SpriteMaterial({
+        map: (() => {
+          const c = document.createElement("canvas");
+          c.width = c.height = 256;
+          const ctx = c.getContext("2d")!;
+          const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+          g.addColorStop(0, "rgba(255,244,220,0.85)");
+          g.addColorStop(0.18, "rgba(245,176,65,0.38)");
+          g.addColorStop(0.5, "rgba(245,176,65,0.08)");
+          g.addColorStop(1, "rgba(245,176,65,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 256, 256);
+          const t = new THREE.CanvasTexture(c);
+          t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        })(),
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      }),
+    [],
+  );
+  useFrame((_, dt) => { material.opacity += ((visible ? 0.9 : 0) - material.opacity) * Math.min(1, dt * 2); });
+  const s = radius * 1.3;
+  return <sprite material={material} scale={[s, s, s]} />;
 }

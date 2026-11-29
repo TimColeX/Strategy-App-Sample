@@ -8,6 +8,9 @@ const base = (p: SVGProps<SVGSVGElement>) => ({
 export const IconSphere = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><ellipse cx="12" cy="12" rx="8.5" ry="3.2" /><ellipse cx="12" cy="12" rx="3.2" ry="8.5" /></svg>
 );
+export const IconGalaxy = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M12 12c0-2 2-3.5 4-3s3.5 3 2.5 5.5S14 19 11 18.5 5.5 15 5.5 11.5 8.5 4.5 13 4.5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19.5" cy="5" r=".8" fill="currentColor" /></svg>
+);
 export const IconArmillary = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><ellipse cx="12" cy="12" rx="8.5" ry="3.5" transform="rotate(-30 12 12)" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>
 );

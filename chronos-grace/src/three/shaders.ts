@@ -9,6 +9,7 @@ uniform float uSelected;
 uniform float uFocusDepth;
 uniform float uShowFuture;
 uniform float uNextMilestone;
+uniform float uSizeScale;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -67,7 +68,7 @@ void main() {
   float keep = max(max(lived, isToday), max(aHalo, max(1.0 - step(0.5, abs(aIndex - uNextMilestone)), 1.0 - step(0.5, abs(aIndex - uSelected)))));
   alpha *= mix(uShowFuture, 1.0, keep);
 
-  size *= 1.0 + uPulse * 0.55;
+  size *= (1.0 + uPulse * 0.55) * (aHalo > 0.5 ? 1.0 : uSizeScale);
   gl_PointSize = max(1.5, size * uScale / -mv.z);
   gl_Position = projectionMatrix * mv;
   vColor = col;

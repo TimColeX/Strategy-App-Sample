@@ -1,5 +1,5 @@
 /** Brand constants, shared by the app, the share card and the install manifest. */
-export const APP_NAME = "DayStar";
+export const APP_NAME = "DayStarius";
 
 /**
  * The app's anchor verse, 2 Peter 1:19 (KJV), shown as the quiet footer and as

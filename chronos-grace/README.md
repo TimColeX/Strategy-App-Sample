@@ -1,4 +1,4 @@
-# DayStar
+# DayStarius
 
 (Code folder and storage keys keep the earlier working name, `chronos-grace`, so saved data carries over.)
 

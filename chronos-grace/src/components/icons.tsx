@@ -30,7 +30,7 @@ export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 );
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStar" {...p}>
+  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStarius" {...p}>
     <defs>
       <radialGradient id="ds-glow" cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="#FFF3D6" stopOpacity=".9" />

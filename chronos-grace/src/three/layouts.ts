@@ -68,34 +68,53 @@ function gauss(i: number, k: number): number {
 }
 
 /**
- * Expanding Starfield. A day's distance from the core depends only on its own
- * index, never on how many days have been lived, so the galaxy grows outward
- * without ever moving an existing star. Day 18,000 sits at radius ~1.
+ * Expanding Starfield: a round, organic star cluster. A day's distance from
+ * the core depends only on its own index, never on how many days have been
+ * lived, so the cluster grows outward without ever moving an existing star.
+ * An exponent below 1/3 concentrates stars toward the core (dense centre,
+ * sparse halo). Day 18,000 sits at radius ~1.
  */
-const STAR_EXP = 0.7;
+const STAR_EXP = 0.42;
 const STAR_C = 1 / Math.pow(18000, STAR_EXP);
-const ARMS = 3;
-const TWIST = 3.6; // radians of spiral per unit radius
+// Loose sub-clusters give the cloud an irregular, organic outline.
+const CLUMPS: [number, number, number][] = Array.from({ length: 9 }, (_, k) => {
+  const x = gauss(9001, k * 3), y = gauss(9001, k * 3 + 1) * 0.8, z = gauss(9001, k * 3 + 2);
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l, y / l, z / l];
+});
 
 export function starRadius(i: number): number {
   return STAR_C * Math.pow(i + 30, STAR_EXP);
 }
 
 export function starPosition(i: number, out: Float32Array, o: number) {
-  const r = starRadius(i) * (0.9 + 0.2 * rand(i, 1));
-  let theta: number;
-  if (rand(i, 2) < 0.72) {
-    // Arm star: hug one of the logarithmic spiral arms, spreading wider further out.
-    const arm = Math.floor(rand(i, 3) * ARMS);
-    theta = (arm / ARMS) * Math.PI * 2 + r * TWIST + gauss(i, 4) * (0.16 + 0.1 * r);
-  } else {
-    theta = rand(i, 6) * Math.PI * 2; // diffuse halo between the arms
+  let x = gauss(i, 1), y = gauss(i, 2), z = gauss(i, 3);
+  let l = Math.hypot(x, y, z) || 1;
+  x /= l; y /= l; z /= l;
+  if (rand(i, 4) < 0.38) {
+    const c = CLUMPS[Math.floor(rand(i, 5) * CLUMPS.length)];
+    x = x * 0.6 + c[0]; y = y * 0.6 + c[1]; z = z * 0.6 + c[2];
+    l = Math.hypot(x, y, z) || 1;
+    x /= l; y /= l; z /= l;
   }
-  // Thin disc, with a round (not tall) bulge at the core.
-  const bulge = 0.05 * Math.exp(-r * 6);
-  out[o] = Math.cos(theta) * r + gauss(i, 9) * bulge;
-  out[o + 1] = gauss(i, 7) * (0.016 + bulge * 0.6);
-  out[o + 2] = Math.sin(theta) * r + gauss(i, 11) * bulge;
+  // A thick, fuzzy shell around the day's radius softens the edge.
+  const r = starRadius(i) * (0.72 + 0.5 * Math.pow(rand(i, 6), 0.7));
+  out[o] = x * r;
+  out[o + 1] = y * r * 0.88;
+  out[o + 2] = z * r;
+}
+
+/** Where a future milestone's guiding star hangs: out in the void in the
+ * direction its day-star will be born, drifting in as the day approaches. */
+export function guidePosition(dayIndex: number, todayIndex: number, out: Float32Array, o = 0) {
+  starPosition(dayIndex, out, o);
+  const l = Math.hypot(out[o], out[o + 1], out[o + 2]) || 1;
+  const rToday = starRadius(Math.max(todayIndex, 400));
+  const daysAway = Math.max(0, dayIndex - todayIndex);
+  const d = rToday * (1.08 + 0.55 * Math.sqrt(Math.min(1, daysAway / 3650)));
+  out[o] = (out[o] / l) * d;
+  out[o + 1] = (out[o + 1] / l) * d;
+  out[o + 2] = (out[o + 2] / l) * d;
 }
 
 export function starfieldLayout(n: number): Float32Array {

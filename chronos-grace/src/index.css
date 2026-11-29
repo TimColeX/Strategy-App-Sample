@@ -19,6 +19,13 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
+  .glass-soft {
+    background: rgba(34, 40, 52, 0.62);
+    -webkit-backdrop-filter: blur(18px) saturate(120%);
+    backdrop-filter: blur(18px) saturate(120%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
   .glass-solid { background: rgba(11, 16, 30, 0.94); }
   .field {
     @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-gold/50 focus:outline-none;

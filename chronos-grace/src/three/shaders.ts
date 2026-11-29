@@ -10,6 +10,8 @@ uniform float uFocusDepth;
 uniform float uShowFuture;
 uniform float uNextMilestone;
 uniform float uSizeScale;
+/** 1 = starfield look: varied magnitudes, warm colour variety, sparkle spikes. */
+uniform float uVariety;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -17,6 +19,9 @@ attribute float aHalo;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
+varying float vSpike;
+
+float hash(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 
 const vec3 PAST = vec3(0.961, 0.690, 0.255);     // #F5B041
 const vec3 TODAY = vec3(1.0, 0.973, 0.906);      // #FFF8E7
@@ -38,6 +43,20 @@ void main() {
   vec3 col = mix(FUTURE, PAST, lived);
   float size = mix(0.020, 0.026, lived);
   float alpha = mix(0.28, 0.85, lived);
+  float spike = 0.0;
+
+  if (uVariety > 0.5) {
+    // Star magnitudes follow a steep power law: mostly faint dust, a few beacons.
+    float h = hash(aIndex);
+    float h2 = hash(aIndex + 71.3);
+    float mag = pow(h, 5.0);
+    size = 0.013 + 0.075 * mag;
+    alpha = 0.45 + 0.55 * pow(h, 1.5);
+    col = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.84, 0.55), h2);   // deep amber → warm gold
+    col = mix(col, vec3(1.0, 0.95, 0.85), step(0.93, h2) * 0.7);    // a few cream-white
+    if (h > 0.9965) { spike = 1.0; size = 0.12; alpha = 1.0; }
+    size *= 1.0 + 0.18 * sin(uTime * (0.6 + h2 * 1.6) + aIndex) * mag;   // gentle twinkle on bright stars
+  }
 
   if (aMilestone > 0.5) {
     col = lived > 0.5 ? mix(PAST, TODAY, 0.35) : (aMilestone > 1.5 ? AMBER : BEACON);
@@ -47,7 +66,8 @@ void main() {
   }
   if (revealedToday > 0.5) {
     col = TODAY;
-    size = 0.085 * (1.0 + 0.22 * sin(uTime * 2.4));
+    spike = uVariety;
+    size = mix(0.085, 0.3, uVariety) * (1.0 + 0.22 * sin(uTime * 2.4));
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
@@ -61,6 +81,8 @@ void main() {
     size *= 1.8;
     alpha = 1.0;
     facing = 1.0;
+    spike = uVariety;
+    size = max(size, 0.14 * uVariety);
   }
 
   // "Hide unlived days": fade the future, but keep today, the next milestone
@@ -74,6 +96,7 @@ void main() {
   vColor = col;
   vAlpha = alpha * facing;
   vHalo = aHalo;
+  vSpike = spike;
 }
 `;
 
@@ -82,12 +105,19 @@ uniform float uOpacity;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
+varying float vSpike;
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0;
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c) * 2.0;
   if (d > 1.0) discard;
   float core = 1.0 - d;
   float glow = vHalo > 0.5 ? pow(core, 2.6) : pow(core, 1.6);
-  float hot = smoothstep(0.55, 1.0, core) * (1.0 - vHalo);
+  if (vSpike > 0.5) {
+    // Soft core + halo + four-point diffraction sparkle.
+    float spikes = (exp(-abs(c.y) * 110.0) * exp(-abs(c.x) * 4.5) + exp(-abs(c.x) * 110.0) * exp(-abs(c.y) * 4.5));
+    glow = exp(-d * d * 60.0) + exp(-d * 7.0) * 0.35 + spikes * 0.9 * (1.0 - d);
+  }
+  float hot = smoothstep(0.55, 1.0, core) * (1.0 - vHalo) * (1.0 - vSpike);
   vec3 col = vColor * (0.55 + glow) + hot * 0.35;
   gl_FragColor = vec4(col, glow * vAlpha * uOpacity);
 }

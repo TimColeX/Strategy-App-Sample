@@ -35,7 +35,12 @@ export interface SceneProps {
   nextMilestoneIndex: number;
   /** Upcoming milestone day indices drawn as distant nebulae (starfield mode). */
   nebulaIndices: number[];
+  /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
   revealDurationMs: number;
+  /** False while a blessing plays: the voice drives the glow instead of the breath. */
+  breathing: boolean;
+  /** Honour the OS "Reduce Motion" setting: no drift, sway or ripple, faint breath. */
+  reducedMotion: boolean;
   pulse: MutableRefObject<number>;
   gyro: boolean;
   armillaryDates: { ageYears: number; month: number; day: number; dayOfYear: number; locked: boolean };
@@ -63,6 +68,7 @@ function fitDistance(r: number, band: number, width: number, height: number) {
 export function Scene(props: SceneProps) {
   return (
     <Canvas
+      frameloop="demand"
       dpr={[1, 2]}
       camera={{ position: [0, 4, 14], fov: FOV, near: 0.05, far: 200 }}
       gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
@@ -164,7 +170,7 @@ function scatterLayout(n: number): Float32Array {
 
 function LifeCloud({
   total, todayIndex, milestones, inclusive, geometry, selectedIndex, showFuture: showFutureProp, nextMilestoneIndex: nextProp, nebulaIndices, revealDurationMs,
-  pulse, gyro, armillaryDates, viewport, handle, onSelect,
+  pulse, gyro, armillaryDates, viewport, handle, onSelect, breathing, reducedMotion,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const starfield = geometry === "expanding_starfield";
@@ -186,10 +192,13 @@ function LifeCloud({
   );
 
   // --- Geometry ------------------------------------------------------------
+  // Stars gather from scattered space only during onboarding; returning users
+  // see their cluster in place immediately.
+  const openedWithProfile = useRef(todayIndex >= 0);
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry();
-    const from = scatterLayout(n);
     const to = layoutFor(geometry, total);
+    const from = openedWithProfile.current ? (() => { const f = new Float32Array(n * 3); f.set(to); return f; })() : scatterLayout(n);
     const toN = new Float32Array(n * 3);
     toN.set(to);
     g.setAttribute("position", new THREE.BufferAttribute(from, 3));
@@ -228,7 +237,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 }, uShowFuture: { value: 1 }, uNextMilestone: { value: -100 }, uSizeScale: { value: 1 }, uVariety: { value: 0 },
+          uOpacity: { value: 0 }, uFocusDepth: { value: 0.9 }, uShowFuture: { value: 1 }, uNextMilestone: { value: -100 }, uSizeScale: { value: 1 }, uVariety: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 },
         },
       }),
     [],
@@ -282,11 +291,29 @@ function LifeCloud({
   }, [todayIndex, geom, n, geometry]);
 
   // --- Count-up reveal ----------------------------------------------------
-  const reveal = useRef({ start: 0, from: -1, to: -1 });
+  const snapped = useRef(false);
+  const reveal = useRef({ start: 0, from: -1, to: -1, duration: 0, width: 1, flareAt: 0 });
   useEffect(() => {
-    material.uniforms.uToday.value = todayIndex;
-    reveal.current = { start: performance.now() + 600, from: Math.max(-1, material.uniforms.uReveal.value), to: todayIndex };
-    if (todayIndex >= 0) {
+    const u = material.uniforms;
+    u.uToday.value = todayIndex;
+    const from = Math.max(-1, u.uReveal.value);
+    const duration = revealDurationMs;
+    if (duration > 0 && todayIndex > from) {
+      // A star warms up over ~1.5 s of the wave's travel.
+      const width = Math.max(1, ((todayIndex - from) * 1500) / duration);
+      reveal.current = { start: performance.now() + 500, from, to: todayIndex + width, duration, width, flareAt: 0 };
+      u.uBloomWidth.value = width;
+    } else {
+      reveal.current = { start: 0, from: todayIndex, to: todayIndex, duration: 0, width: 1, flareAt: 0 };
+      u.uReveal.value = todayIndex;
+      u.uBloomWidth.value = 1;
+    }
+    if (todayIndex >= 0 && openedWithProfile.current && !snapped.current) {
+      // Returning user: start already framed, no fly-in.
+      snapped.current = true;
+      camera.position.copy(new THREE.Vector3(...VIEW_DIR[geometry]).normalize().multiplyScalar(lifetimeRef.current));
+      camera.lookAt(0, 0, 0);
+    } else if (todayIndex >= 0) {
       // Fly in from the far onboarding vantage to the lifetime view.
       focusState.current = { active: true, dir: new THREE.Vector3(...VIEW_DIR[geometry]).normalize(), dist: lifetimeRef.current, speed: 1.6, target: new THREE.Vector3() };
     }
@@ -298,11 +325,18 @@ function LifeCloud({
   // --- Camera focus -------------------------------------------------------
   const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4, target: new THREE.Vector3() });
   const autoRotate = useRef(true);
+  const breathAmp = useRef(1);
+  const breathShared = useRef(1);
+  const interaction = useRef({ down: false, last: 0 });
+  const drift = useRef({ speed: 0, sway: 0 });
+  /** Until when to render at full frame rate (touches, flights, ripples). */
+  const hotUntil = useRef(performance.now() + 3000);
   const tmp = useMemo(() => new THREE.Vector3(), []);
 
   handle.current = {
     focus(index, macro) {
       if (index < 0 || index >= total) return;
+      hotUntil.current = performance.now() + 4000;
       const p = pickPos(index, new THREE.Vector3()).applyMatrix4(group.current.matrixWorld);
       const len = Math.max(p.length(), 0.3);
       autoRotate.current = !macro;
@@ -366,14 +400,22 @@ function LifeCloud({
       }
       return best;
     };
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; autoRotate.current = false; focusState.current.active = false; };
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      focusState.current.active = false;
+      interaction.current.down = true;
+      hotUntil.current = performance.now() + 2500;
+    };
     const onMove = (e: PointerEvent) => {
       if (!down) return;
+      hotUntil.current = performance.now() + 2500;
       const near = nearest(e.clientX, e.clientY, 22);
       if (near !== -1 && near !== lastNear && "vibrate" in navigator) navigator.vibrate?.(5);
       lastNear = near;
     };
     const onUp = (e: PointerEvent) => {
+      interaction.current = { down: false, last: performance.now() };
+      hotUntil.current = performance.now() + 2500;
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) {
         const hit = nearest(e.clientX, e.clientY, 34);
         if (hit !== -1) onSelect(hit);
@@ -383,10 +425,13 @@ function LifeCloud({
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
+    const onWheel = () => { hotUntil.current = performance.now() + 2000; interaction.current.last = performance.now(); };
+    el.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("wheel", onWheel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect, showFuture, nextMilestoneIndex, nebulaIndices, starfield]);
@@ -410,18 +455,33 @@ function LifeCloud({
     const now = performance.now();
     const u = material.uniforms;
     u.uTime.value = state.clock.elapsedTime;
-    u.uScale.value = size.height / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uScale.value = (size.height * gl.getPixelRatio() * 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uPointCap.value = 22 * gl.getPixelRatio() * 0.5;
     u.uPulse.value += (pulse.current - u.uPulse.value) * Math.min(1, dt * 12);
 
     const m = Math.min(1, (now - morph.current.start) / morph.current.duration);
     u.uMix.value = m < 1 ? 1 - Math.pow(1 - m, 3) : 1;
+    if (m < 1 || focusState.current.active || pulse.current > 0.01) hotUntil.current = Math.max(hotUntil.current, now + 300);
 
     const r = reveal.current;
-    if (r.to >= 0) {
-      const k = Math.min(1, Math.max(0, (now - r.start) / revealDurationMs));
-      const eased = 1 - Math.pow(1 - k, 3);
+    if (r.duration > 0) {
+      const k = Math.min(1, Math.max(0, (now - r.start) / r.duration));
+      const eased = k * k * (3 - 2 * k); // smooth in and out
       u.uReveal.value = r.from + (r.to - r.from) * eased;
+      if (!r.flareAt && u.uReveal.value >= todayIndex) r.flareAt = now; // the wave reaches Today
+      if (k < 1) hotUntil.current = Math.max(hotUntil.current, now + 200);
+      else { u.uBloomWidth.value = 1; u.uReveal.value = todayIndex; r.duration = 0; }
     }
+    u.uFlare.value = r.flareAt ? Math.exp(-(now - r.flareAt) / 900) : 0;
+    if (u.uFlare.value > 0.01) hotUntil.current = Math.max(hotUntil.current, now + 200);
+
+    // The Melody: one shared breath, 92–100% brightness over 6 seconds.
+    // It yields to the voice while a blessing plays, and is faint under Reduce Motion.
+    const breathTarget = !breathing ? 0 : reducedMotion ? 0.25 : 1;
+    breathAmp.current += (breathTarget - breathAmp.current) * Math.min(1, dt * 1.5);
+    const t = state.clock.elapsedTime;
+    u.uBreath.value = 1 - 0.08 * breathAmp.current * (0.5 - 0.5 * Math.cos((t * Math.PI * 2) / 6));
+    breathShared.current = u.uBreath.value;
 
     const targetOpacity = geometry === "orbital_armillary" ? 0.35 : 1;
     u.uOpacity.value += (targetOpacity - u.uOpacity.value) * Math.min(1, dt * 3);
@@ -429,7 +489,17 @@ function LifeCloud({
     u.uVariety.value = starfield ? 1 : 0;
     u.uShowFuture.value += ((showFuture ? 1 : 0) - u.uShowFuture.value) * Math.min(1, dt * 2.5);
 
-    if (autoRotate.current && !focusState.current.active) group.current.rotation.y += 0.05 * dt;
+    // The Bassline: ~4 minutes per turn, easing to a stop while touched and
+    // resuming 4 s after the last touch; plus a very slow sway for parallax.
+    const idle = !interaction.current.down && now - interaction.current.last > 4000;
+    const driftOn = autoRotate.current && idle && !focusState.current.active && !reducedMotion;
+    drift.current.speed += ((driftOn ? 0.025 : 0) - drift.current.speed) * Math.min(1, dt * 0.6);
+    drift.current.sway += ((driftOn ? 1 : 0) - drift.current.sway) * Math.min(1, dt * 0.4);
+    group.current.rotation.y += drift.current.speed * dt;
+    if (!(gyro && geometry === "golden_helix")) {
+      group.current.rotation.x = 0.035 * drift.current.sway * Math.sin((t * Math.PI * 2) / 47);
+      group.current.rotation.z = 0.02 * drift.current.sway * Math.sin((t * Math.PI * 2) / 61);
+    }
     if (gyro && geometry === "golden_helix") {
       group.current.rotation.x += (tilt.current.x * 0.25 - group.current.rotation.x) * dt * 3;
       group.current.rotation.z += (-tilt.current.y * 0.25 - group.current.rotation.z) * dt * 3;
@@ -456,6 +526,18 @@ function LifeCloud({
     }
   });
 
+  // Battery: render at full rate only while something is happening; ~30 fps for idle drift and breath.
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    let raf = 0, last = 0;
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      if (ts < hotUntil.current || ts - last >= 32) { last = ts; invalidate(); }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [invalidate]);
+
   return (
     <>
       <OrbitControls
@@ -470,7 +552,7 @@ function LifeCloud({
       />
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
-        <GuideStars visible={starfield} indices={nebulaIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} />
+        <GuideStars visible={starfield} indices={nebulaIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} />
         <CoreGlow visible={starfield} radius={starRadius(Math.max(todayIndex, 400))} />
       </group>
       <Armillary visible={geometry === "orbital_armillary"} {...armillaryDates} />
@@ -511,22 +593,22 @@ function HelixPlane({ visible }: { visible: boolean }) {
  * diffraction sparkle, hanging in the void in the direction where that day's
  * star will be born. They drift inward as the day approaches.
  */
-function GuideStars({ visible, indices, todayIndex, selectedIndex }: { visible: boolean; indices: number[]; todayIndex: number; selectedIndex: number }) {
+function GuideStars({ visible, indices, todayIndex, selectedIndex, breath }: { visible: boolean; indices: number[]; todayIndex: number; selectedIndex: number; breath: MutableRefObject<number> }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 } },
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 } },
         vertexShader: /* glsl */ `
-          uniform float uTime; uniform float uScale; uniform float uSelected;
+          uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath;
           attribute float aId; attribute float aSize;
           varying float vSel;
           void main() {
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vSel = 1.0 - step(0.5, abs(aId - uSelected));
-            float s = aSize * (1.0 + 0.12 * sin(uTime * 1.3 + aId)) * (1.0 + vSel * 0.5);
+            float s = aSize * (0.95 + 0.05 * clamp((uBreath - 0.92) / 0.08, 0.0, 1.0)) * (1.0 + vSel * 0.5);
             gl_PointSize = max(2.0, s * uScale / -mv.z);
             gl_Position = projectionMatrix * mv;
           }`,
@@ -560,13 +642,14 @@ function GuideStars({ visible, indices, todayIndex, selectedIndex }: { visible: 
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
     return g;
   }, [indices, todayIndex]);
-  const { size: viewSize, camera } = useThree();
+  const { size: viewSize, camera, gl } = useThree();
   useFrame((s, dt) => {
     const u = material.uniforms;
     u.uTime.value = s.clock.elapsedTime;
     u.uOpacity.value += ((visible ? 1 : 0) - u.uOpacity.value) * Math.min(1, dt * 2);
-    u.uScale.value = viewSize.height / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uScale.value = (viewSize.height * gl.getPixelRatio() * 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
     u.uSelected.value = selectedIndex;
+    u.uBreath.value = breath.current;
   });
   return <points geometry={geom} material={material} frustumCulled={false} />;
 }

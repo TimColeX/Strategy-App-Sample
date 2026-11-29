@@ -12,6 +12,14 @@ uniform float uNextMilestone;
 uniform float uSizeScale;
 /** 1 = starfield look: varied magnitudes, warm colour variety, sparkle spikes. */
 uniform float uVariety;
+/** Shared "breath": a brightness factor between 0.92 and 1.0 (6-second cycle). */
+uniform float uBreath;
+/** Ripple bloom: how many day-indices behind the wavefront a star takes to warm up. */
+uniform float uBloomWidth;
+/** One-shot flare on the Today star when the ripple reaches it (1 → 0). */
+uniform float uFlare;
+/** Max on-screen size of an ordinary star, in device pixels. */
+uniform float uPointCap;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -36,7 +44,10 @@ void main() {
   // Nodes on the far side of the object fade so the near hemisphere reads clearly.
   float facing = clamp(0.55 + (mv.z - c.z) * uFocusDepth, 0.12, 1.0);
 
-  float lived = step(aIndex, min(uToday - 0.5, uReveal));
+  float breathPhase = clamp((uBreath - 0.92) / 0.08, 0.0, 1.0);
+  // Bloom: stars warm up in a wave from the core (Day 1) outward to Today.
+  float bloom = clamp((uReveal - aIndex) / max(uBloomWidth, 1.0) + 1.0 / max(uBloomWidth, 1.0), 0.0, 1.0);
+  float lived = step(aIndex, uToday - 0.5) * step(0.0001, bloom);
   float isToday = 1.0 - step(0.5, abs(aIndex - uToday));
   float revealedToday = isToday * step(uToday, uReveal + 0.5);
 
@@ -55,26 +66,25 @@ void main() {
     col = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.84, 0.55), h2);   // deep amber → warm gold
     col = mix(col, vec3(1.0, 0.95, 0.85), step(0.93, h2) * 0.7);    // a few cream-white
     if (h > 0.9965) { spike = 1.0; size = 0.12; alpha = 1.0; }
-    size *= 1.0 + 0.18 * sin(uTime * (0.6 + h2 * 1.6) + aIndex) * mag;   // gentle twinkle on bright stars
   }
 
   if (aMilestone > 0.5) {
     col = lived > 0.5 ? mix(PAST, TODAY, 0.35) : (aMilestone > 1.5 ? AMBER : BEACON);
     size = lived > 0.5 ? 0.042 : 0.060;
     alpha = 1.0;
-    size *= 1.0 + 0.14 * sin(uTime * 1.6 + aIndex);
+    size *= 0.95 + 0.05 * breathPhase;
   }
   if (revealedToday > 0.5) {
     col = TODAY;
     spike = uVariety;
-    size = mix(0.085, 0.3, uVariety) * (1.0 + 0.22 * sin(uTime * 2.4));
+    size = mix(0.085, 0.3, uVariety) * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
     col = mix(TODAY, PAST, 0.45);
-    size = 0.42 * (1.0 + 0.18 * sin(uTime * 1.3)) * step(uToday, uReveal + 0.5) + uPulse * 0.5;
-    alpha = 0.55 + uPulse * 0.4;
+    size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
+    alpha = 0.55 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);
   }
   if (abs(aIndex - uSelected) < 0.5 && aHalo < 0.5) {
@@ -85,6 +95,14 @@ void main() {
     size = max(size, 0.14 * uVariety);
   }
 
+  // Warm-up: a lived star fades in with a brief warm swell as the wave passes.
+  if (lived > 0.5 && isToday < 0.5) {
+    float swell = sin(3.14159 * bloom) * (1.0 - step(0.999, bloom));
+    alpha *= smoothstep(0.0, 0.35, bloom);
+    size *= 1.0 + 0.3 * swell;
+    col = mix(col, TODAY, 0.2 * swell);
+  }
+
   // "Hide unlived days": fade the future, but keep today, the next milestone
   // beacon and whatever node is selected.
   float keep = max(max(lived, isToday), max(aHalo, max(1.0 - step(0.5, abs(aIndex - uNextMilestone)), 1.0 - step(0.5, abs(aIndex - uSelected)))));
@@ -93,10 +111,10 @@ void main() {
   size *= (1.0 + uPulse * 0.55) * (aHalo > 0.5 ? 1.0 : uSizeScale);
   gl_PointSize = max(1.5, size * uScale / -mv.z);
   // Close up, ordinary stars stay crisp points; only Today and sparkle stars may grow large.
-  if (uVariety > 0.5 && spike < 0.5 && aHalo < 0.5) gl_PointSize = min(gl_PointSize, 22.0);
+  if (uVariety > 0.5 && spike < 0.5 && aHalo < 0.5) gl_PointSize = min(gl_PointSize, uPointCap);
   gl_Position = projectionMatrix * mv;
   vColor = col;
-  vAlpha = alpha * facing;
+  vAlpha = alpha * facing * uBreath;
   vHalo = aHalo;
   vSpike = spike;
 }

@@ -36,6 +36,23 @@ function useToday(): YMD {
   return useMemo(() => parseISODate(iso)!, [iso]);
 }
 
+/** True when the OS asks for reduced motion (accessibility setting). */
+function useReducedMotion(): boolean {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [reduced, setReduced] = useState(() => typeof matchMedia !== "undefined" && matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setReduced(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return reduced;
+}
+
+const BLOOM_KEY = "chronos-grace:last-bloom";
+const readBloomDay = () => { try { return localStorage.getItem(BLOOM_KEY); } catch { return null; } };
+const writeBloomDay = (iso: string) => { try { localStorage.setItem(BLOOM_KEY, iso); } catch { /* ignore */ } };
+
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
   const [circle, setCircle] = useState<CircleMember[]>(() => loadCircle());
@@ -49,6 +66,13 @@ export default function App() {
   const pulse = useRef(0);
   const scene = useRef<SceneHandle | null>(null);
   const today = useToday();
+  const reducedMotion = useReducedMotion();
+  // The Crescendo: the full bloom ripple plays once per day, on the first open
+  // after a new star is born (or when the day turns while the app is open).
+  const todayISO = toISO(today);
+  const [rippleDay] = useState(() => readBloomDay());
+  const rippleToday = !!profile && rippleDay !== todayISO && !reducedMotion;
+  useEffect(() => { if (profile) writeBloomDay(todayISO); }, [todayISO, profile]);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [viewport, setViewport] = useState(() => ({ top: 64, bottom: window.innerHeight * 0.6 }));
@@ -204,7 +228,9 @@ export default function App() {
         showFuture={profile?.showFuture ?? true}
         nextMilestoneIndex={nextMajor ? nextMajor.dayNumber - (inclusive ? 1 : 0) : -100}
         nebulaIndices={nebulaIndices}
-        revealDurationMs={justOnboarded ? REVEAL_MS : 900}
+        revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
+        breathing={speaking !== "playing"}
+        reducedMotion={reducedMotion}
         pulse={pulse}
         gyro={!!profile?.gyroParallax}
         armillaryDates={armillaryDates}

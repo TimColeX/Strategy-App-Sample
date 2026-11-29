@@ -3,7 +3,11 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; background: #07090F; }
-:root { --tabbar: calc(4.6rem + max(0.6rem, env(safe-area-inset-bottom))); }
+:root {
+  /* Top safe area (notch). A host that already keeps the page clear of it (e.g. a preview viewer) sets this to 0. */
+  --sat: env(safe-area-inset-top, 0px);
+  --tabbar: calc(4.6rem + max(0.6rem, env(safe-area-inset-bottom)));
+}
 body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 @layer components {

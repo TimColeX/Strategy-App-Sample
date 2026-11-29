@@ -68,6 +68,17 @@ export const IconCopy = (p: SVGProps<SVGSVGElement>) => (
 export const IconHeadphones = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3.5" y="14" width="4" height="6.5" rx="1.5" /><rect x="16.5" y="14" width="4" height="6.5" rx="1.5" /></svg>
 );
+/** One star, close up: the "my newest star" view. */
+export const IconViewStar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M12 3.5c.5 5 1.6 6.6 6.5 8.5-4.9 1.9-6 3.5-6.5 8.5-.5-5-1.6-6.6-6.5-8.5 4.9-1.9 6-3.5 6.5-8.5z" /></svg>
+);
+/** A whole cluster: the "whole life" view. */
+export const IconViewCluster = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" strokeDasharray="1.2 2.6" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /><circle cx="8" cy="9.5" r=".8" fill="currentColor" /><circle cx="15.5" cy="9" r=".8" fill="currentColor" /><circle cx="14.5" cy="15.5" r=".8" fill="currentColor" /><circle cx="8.8" cy="14.8" r=".8" fill="currentColor" /></svg>
+);
+export const IconChevronUp = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M6 14.5 12 9l6 5.5" /></svg>
+);
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStarius" {...p}>
     <defs>

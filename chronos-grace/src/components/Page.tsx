@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function Page({ title, eyebrow, children, actions, badge }: { title: string; eyebrow?: string; children: ReactNode; actions?: ReactNode; badge?: ReactNode }) {
   return (
     <section className="tab-page absolute inset-0 z-20 overflow-y-auto overscroll-contain">
-      <div className="mx-auto w-full max-w-xl px-5 pb-[calc(var(--tabbar)+1.5rem)] pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <div className="mx-auto w-full max-w-xl px-5 pb-[calc(var(--tabbar)+1.5rem)] pt-[max(1.25rem,var(--sat))]">
         {badge && <div className="mt-2 flex justify-end">{badge}</div>}
         <header className="mb-6 mt-4 flex items-end justify-between gap-3">
           <div>

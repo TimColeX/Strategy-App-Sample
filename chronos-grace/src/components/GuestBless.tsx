@@ -46,7 +46,7 @@ export function GuestBless({ id }: { id: string }) {
   };
 
   const shell = (children: React.ReactNode) => (
-    <main className="relative min-h-[100dvh] overflow-y-auto bg-obsidian px-5 pb-12 pt-[max(1.5rem,env(safe-area-inset-top))] text-slate-100">
+    <main className="relative min-h-[100dvh] overflow-y-auto bg-obsidian px-5 pb-12 pt-[max(1.5rem,var(--sat))] text-slate-100">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(22,33,63,0.95),transparent_75%)]" />
       <div className="pointer-events-none absolute left-1/2 top-28 h-40 w-40 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,248,231,0.9)_0%,rgba(245,176,65,0.35)_30%,transparent_70%)] blur-sm" />
       <div className="relative mx-auto max-w-md">

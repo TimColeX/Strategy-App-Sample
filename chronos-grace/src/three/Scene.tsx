@@ -175,7 +175,7 @@ function LifeCloud({
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
-  const lifetimeDist = fitDistance(clusterRadius * 1.22, frameBottom - frameTop, size.width, size.height) * 0.9;
+  const lifetimeDist = fitDistance(clusterRadius * 1.08, frameBottom - frameTop, size.width, size.height) * 0.9;
   const lifetimeRef = useRef(lifetimeDist);
   lifetimeRef.current = lifetimeDist;
   const group = useRef<THREE.Group>(null!);

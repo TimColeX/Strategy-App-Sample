@@ -212,7 +212,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   return (
     <section aria-label="Bible" className="tab-page absolute inset-0 z-20 flex flex-col overflow-hidden" style={{ display: active ? undefined : "none" }}>
       {/* Top bar */}
-      <header className="glass-soft z-10 mx-3 mt-[max(0.6rem,env(safe-area-inset-top))] flex items-center gap-1 rounded-[22px] px-2 py-1.5">
+      <header className="glass-soft z-10 mx-3 mt-[max(0.6rem,var(--sat))] flex items-center gap-1 rounded-[22px] px-2 py-1.5">
         <div role="group" aria-label="Translation" className="flex shrink-0 rounded-full bg-white/[0.05] p-0.5 text-[11px] font-semibold tracking-[0.08em]">
           {(Object.keys(TRANSLATIONS) as Translation[]).map((t) => (
             <button key={t} onClick={() => { stop(); updateSettings({ t }); }} aria-pressed={s.t === t}

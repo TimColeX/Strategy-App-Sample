@@ -56,6 +56,11 @@ The Bible tab reads the **KJV (1769)** and **World English Bible**, both public 
 - Listening uses the phone's own voice, verse by verse with the current verse highlighted; it can carry on into the next chapter. (Fish Audio can replace it later, cached per chapter.)
 - Search covers the whole translation; exact phrases rank first, and `"quoted phrase"` searches exactly.
 - "Read in the Bible" on the home card opens today's verse.
+- **Bible journey**: a chapter counts as read once you reach its end after a fair reading time (about a second per verse, 8–45 seconds), and as heard once it's listened to from start to end. The percentage is weighted by verses (31,102 in all), shown on the You tab and in the book picker, with finished chapters marked.
+- **Psalm titles** (WEB) appear above their psalm in small caps.
+- **Send to Circle**: send a verse card ("For Ayo") to someone in your Circle of Blessings.
+- **Narration voice**: female or male, using the phone's own voices (free, offline). With Fish Audio connected, blessings use `FISH_VOICE_FEMALE` / `FISH_VOICE_MALE`.
+- A small **Day badge** sits on the Bible, Circle and You tabs.
 
 ### Ambient sound
 

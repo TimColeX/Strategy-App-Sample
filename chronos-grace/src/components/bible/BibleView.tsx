@@ -1,21 +1,28 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { bookName, chapterCount, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
+import { bookName, chapterCount, chapterHeading, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
+import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
+import type { CircleMember } from "../../lib/storage";
+import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
 import { readChapter } from "../../lib/bibleAudio";
 import { ambient } from "../../lib/ambient";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
-  IconPlay, IconSearch, IconShare, IconStop, IconText,
+  IconCircle, IconPlay, IconSearch, IconShare, IconStop, IconText,
 } from "../icons";
-import { BookPicker, SavedSheet, SearchSheet, TextSettingsSheet } from "./BibleSheets";
+import { BookPicker, SavedSheet, SearchSheet, SendSheet, TextSettingsSheet } from "./BibleSheets";
 
 const SIZES = [17, 18.5, 20, 21.5, 23, 25];
 
-type Sheet = "books" | "search" | "saved" | "text" | null;
+type Sheet = "books" | "search" | "saved" | "text" | "send" | null;
 
-export function BibleView({ active, nav, onShareImage, flash }: {
+export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNumber, circle }: {
   active: boolean;
+  dayNumber: number;
+  circle: CircleMember[];
+  /** Send a verse card to someone in the Circle of Blessings (null = choose in the share sheet). */
+  onSendVerse: (member: CircleMember | null, text: string, reference: string, translation: string) => void;
   /** Open a passage (e.g. from the home card). The nonce makes repeat taps work. */
   nav: { ref: Ref; nonce: number } | null;
   onShareImage: (text: string, reference: string, translation: string) => void;
@@ -34,6 +41,12 @@ export function BibleView({ active, nav, onShareImage, flash }: {
   const pendingVerse = useRef<number | null>(null);
   const autoplay = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [heading, setHeading] = useState<string | null>(null);
+  const progress = useProgress();
+  const journey = useMemo(() => summary(progress), [progress]);
+  const chapterDone = !!progress[`${s.b}:${s.c}`];
+  const endRef = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
   /** Scroll the text area (never the whole screen) so a verse sits in the middle. */
   const scrollToVerse = (n: number, smooth = false) => {
     const box = scroller.current;
@@ -65,10 +78,13 @@ export function BibleView({ active, nav, onShareImage, flash }: {
     let alive = true;
     setVerses(null);
     setError("");
+    setHeading(null);
+    chapterHeading(s.t, s.b, s.c).then((h) => alive && setHeading(h)).catch(() => {});
     loadChapter(s.t, s.b, s.c)
       .then((v) => {
         if (!alive) return;
         setVerses(v);
+        openedAt.current = performance.now();
         requestAnimationFrame(() => {
           const target = pendingVerse.current;
           pendingVerse.current = null;
@@ -80,6 +96,23 @@ export function BibleView({ active, nav, onShareImage, flash }: {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.t, s.b, s.c, reloadKey]);
+
+  // A chapter counts as read once its end has been reached after a fair reading
+  // time (about a second per verse, between 8 and 45 seconds).
+  useEffect(() => {
+    const el = endRef.current, box = scroller.current;
+    if (!el || !box || !verses || !active || isChapterDone(s.b, s.c)) return;
+    const need = Math.min(45, Math.max(8, chapterVerseCount(s.b, s.c))) * 1000;
+    let timer = 0;
+    const io = new IntersectionObserver(([e]) => {
+      clearTimeout(timer);
+      if (!e.isIntersecting) return;
+      const wait = Math.max(0, need - (performance.now() - openedAt.current));
+      timer = window.setTimeout(() => markChapter(s.b, s.c, "read"), wait);
+    }, { root: box, threshold: 0.6 });
+    io.observe(el);
+    return () => { clearTimeout(timer); io.disconnect(); };
+  }, [verses, active, s.b, s.c]);
 
   useEffect(() => {
     if (!glow) return;
@@ -99,6 +132,7 @@ export function BibleView({ active, nav, onShareImage, flash }: {
     if (!("speechSynthesis" in window)) { flash("Listening isn't supported in this browser."); return; }
     stopReading.current?.();
     ambient.duck(true);
+    const at = { b: s.b, c: s.c };
     stopReading.current = readChapter(list, from, s.rate, {
       onVerse: (n) => {
         setReading(n);
@@ -112,6 +146,7 @@ export function BibleView({ active, nav, onShareImage, flash }: {
       },
       onDone: () => {
         stopReading.current = null;
+        if (from === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
         if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
         else { setReading(null); ambient.duck(false); }
       },
@@ -141,6 +176,7 @@ export function BibleView({ active, nav, onShareImage, flash }: {
   };
   const share = () => { onShareImage(selectionText(), selectionRef, TRANSLATIONS[s.t].short); setSelected([]); };
   const listenFrom = () => { const first = Math.min(...selected); setSelected([]); start(first); };
+  const send = () => setSheet("send");
 
   // --- Layout blocks: prose paragraphs and poetry stanzas --------------------------
   const blocks = useMemo(() => {
@@ -180,8 +216,12 @@ export function BibleView({ active, nav, onShareImage, flash }: {
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <article className="mx-auto max-w-[38rem] px-6 pb-[calc(var(--tabbar)+7rem)] pt-8"
           style={{ fontSize: size, lineHeight: s.spacious ? 1.95 : 1.72 }}>
+          <div className="mb-6 flex justify-center"><DayBadge day={dayNumber} /></div>
           <p className="text-center text-[11px] font-medium uppercase tracking-[0.32em] text-gold/80">{bookName(s.b)}</p>
-          <p className="mb-6 text-center font-serif text-[56px] font-medium leading-none text-star/90 [font-variant-numeric:lining-nums]">{s.c}</p>
+          <p className={`${heading ? "mb-3" : "mb-6"} text-center font-serif text-[56px] font-medium leading-none text-star/90 [font-variant-numeric:lining-nums]`}>{s.c}</p>
+          {heading && (
+            <p className="mx-auto mb-6 max-w-[28rem] text-center font-sans text-[12px] uppercase leading-relaxed tracking-[0.14em] text-slate-400">{heading}</p>
+          )}
 
           {error && (
             <div className="rounded-2xl bg-white/[0.04] p-5 text-center text-[15px] text-slate-300">
@@ -220,8 +260,12 @@ export function BibleView({ active, nav, onShareImage, flash }: {
             ))}
           </div>
 
+          <div ref={endRef} aria-hidden className="h-px" />
           {verses && (
             <div className="mt-10 space-y-4 text-center">
+              <p className={`font-sans text-[12px] transition-opacity duration-700 ${chapterDone ? "text-gold/90 opacity-100" : "opacity-0"}`}>
+                ✦ Chapter complete · {formatPercent(journey.percent)} of the Bible
+              </p>
               {next && (
                 <button onClick={() => go(next.b, next.c)} className="btn-ghost w-full">
                   Continue to {bookName(next.b)} {next.c}
@@ -269,10 +313,11 @@ export function BibleView({ active, nav, onShareImage, flash }: {
                 <button onClick={() => highlight(null)} aria-label="Remove highlight"
                   className="grid h-8 w-8 place-items-center rounded-full border border-white/20 text-slate-400"><IconClose width={14} height={14} /></button>
               </div>
-              <div className="mt-3 grid grid-cols-4 gap-1 text-[11px] text-slate-300">
+              <div className="mt-3 grid grid-cols-5 gap-1 text-[11px] text-slate-300">
                 <Action label={allBookmarked ? "Unmark" : "Bookmark"} onClick={bookmark}><IconBookmark width={20} height={20} /></Action>
                 <Action label="Copy" onClick={copy}><IconCopy width={20} height={20} /></Action>
                 <Action label="Share" onClick={share}><IconShare width={20} height={20} /></Action>
+                <Action label="Send" onClick={send}><IconCircle width={20} height={20} /></Action>
                 <Action label="Listen" onClick={listenFrom}><IconHeadphones width={20} height={20} /></Action>
               </div>
             </motion.div>
@@ -285,6 +330,11 @@ export function BibleView({ active, nav, onShareImage, flash }: {
         {sheet === "search" && <SearchSheet key="s" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
         {sheet === "saved" && <SavedSheet key="m" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
         {sheet === "text" && <TextSettingsSheet key="t" onClose={() => setSheet(null)} />}
+        {sheet === "send" && (
+          <SendSheet key="send" members={circle} reference={selectionRef}
+            onPick={(member) => { onSendVerse(member, selectionText(), selectionRef, TRANSLATIONS[s.t].short); setSheet(null); setSelected([]); }}
+            onClose={() => setSheet(null)} />
+        )}
       </AnimatePresence>
     </section>
   );

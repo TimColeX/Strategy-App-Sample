@@ -1,4 +1,5 @@
 import { ensureSession, functionsUrl, supabase, supabaseAnonKey } from "./supabase";
+import { getVoiceGender, pickDeviceVoice } from "./voice";
 
 /**
  * Spoken blessings.
@@ -24,7 +25,8 @@ async function hashKey(text: string) {
 
 /** Fetch blessing audio, reusing a copy cached on the device (works offline on replay). */
 async function fetchBlessingAudio(text: string, signal: AbortSignal): Promise<Blob> {
-  const cacheUrl = `/__blessing/${await hashKey(text)}.mp3`;
+  const voice = getVoiceGender();
+  const cacheUrl = `/__blessing/${await hashKey(`${voice}|${text}`)}.mp3`;
   const cache = "caches" in window ? await caches.open(AUDIO_CACHE).catch(() => null) : null;
   const hit = await cache?.match(cacheUrl);
   if (hit) return hit.blob();
@@ -34,7 +36,7 @@ async function fetchBlessingAudio(text: string, signal: AbortSignal): Promise<Bl
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: supabaseAnonKey },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, voice }),
   });
   if (!res.ok) throw new Error(`tts ${res.status}`);
   const blob = await res.blob();
@@ -81,11 +83,8 @@ function playWithAnalyser(blob: Blob, pulse: Pulse, onEnd: () => void): Stop {
   return finish;
 }
 
-/** The most natural-sounding English voice the device offers. */
-export function pickVoice(): SpeechSynthesisVoice | undefined {
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
-  return [/natural/i, /neural/i, /premium/i, /enhanced/i, /samantha/i, /daniel/i, /google/i].map((p) => voices.find((v) => p.test(v.name))).find(Boolean) ?? voices[0];
-}
+/** The device voice for the chosen narration gender. */
+export const pickVoice = () => pickDeviceVoice(getVoiceGender());
 
 function speakWithBrowser(text: string, pulse: Pulse, onEnd: () => void): Stop {
   speechSynthesis.cancel();

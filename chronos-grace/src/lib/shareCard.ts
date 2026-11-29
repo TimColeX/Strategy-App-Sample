@@ -148,9 +148,9 @@ export async function renderShareCard(opts: {
 }
 
 /** A 9:16 card for one or more Bible verses, with the user's stars faintly behind. */
-export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null }): Promise<Blob> {
+export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication?: string }): Promise<Blob> {
   await Promise.all(
-    ["500 30px Inter", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter", "500 64px 'Cormorant Garamond'", "500 40px 'Cormorant Garamond'"]
+    ["500 30px Inter", "italic 500 34px 'Cormorant Garamond'", "italic 500 52px 'Cormorant Garamond'", "500 22px Inter", "500 64px 'Cormorant Garamond'", "500 40px 'Cormorant Garamond'"]
       .map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const c = document.createElement("canvas");
@@ -188,6 +188,12 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
   ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "10px";
   ctx.fillText(APP_NAME.toUpperCase(), W / 2, 150);
+  if (opts.dedication) {
+    ctx.letterSpacing = "0px";
+    ctx.fillStyle = "rgba(232,213,168,0.9)";
+    ctx.font = "italic 500 52px 'Cormorant Garamond', Georgia, serif";
+    ctx.fillText(opts.dedication, W / 2, 260);
+  }
 
   // Fit the verse: largest size whose lines fit the middle of the card.
   ctx.letterSpacing = "0px";

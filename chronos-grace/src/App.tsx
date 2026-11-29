@@ -258,6 +258,23 @@ export default function App() {
     else setToast("");
   };
 
+  /** Send a verse card to someone in the Circle (or to anyone, via the share sheet). */
+  const sendVerse = async (member: CircleMember | null, text: string, reference: string, translation: string) => {
+    flash("Preparing your card…");
+    const blob = await renderVerseCard({ text, reference, translation, sceneSnapshot: scene.current?.snapshot() ?? null, dedication: member ? `For ${member.name}` : undefined });
+    const message = member
+      ? `${member.name}, a verse for you today:\n\n“${text}” ${reference} (${translation})\n\nSent with love through ${APP_NAME} 🙏`
+      : `“${text}” ${reference} (${translation})\n\n${APP_NAME}`;
+    const file = new File([blob], `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`, { type: "image/png" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.canShare?.({ files: [file] })) {
+      try { await nav.share({ files: [file], text: message }); setToast(""); return; } catch (e) { if ((e as Error).name === "AbortError") { setToast(""); return; } }
+    }
+    if (member) { setToast(""); window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener"); return; }
+    const result = await shareOrDownload(blob, message, file.name);
+    if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
+  };
+
   const blessMember = async (member: CircleMember, m: MilestoneDetail) => {
     const v = scriptureForMilestone(m);
     const text = shareMessage(member.name, m, v, false) + `\n\nPraying a blessing over you, ${member.name}! 🙏`;
@@ -420,17 +437,18 @@ export default function App() {
       )}
 
       {profile && tab === "circle" && (
-        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} />
+        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} />
       )}
       {profile && tab === "you" && (
         <SettingsView profile={profile} onSave={updateProfile}
           onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}
-          ambient={sound} />
+          ambient={sound} dayNumber={dayNumber}
+          onOpenBible={() => goTab("bible")} />
       )}
       {profile && bibleVisited && (
-        <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} flash={flash} />
+        <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
       {profile && <TabBar tab={tab} onChange={goTab} />}
 

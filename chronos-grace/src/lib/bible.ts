@@ -46,15 +46,16 @@ export function segments(text: string): Segment[] {
 
 // --- Loading ----------------------------------------------------------------
 type RawVerse = string | [string, number];
-const cache = new Map<string, Promise<RawVerse[][]>>();
+type RawBook = { c: RawVerse[][]; h?: Record<string, string> };
+const cache = new Map<string, Promise<RawBook>>();
 
-function loadBook(t: Translation, b: number): Promise<RawVerse[][]> {
+function loadBook(t: Translation, b: number): Promise<RawBook> {
   const key = `${t}/${b}`;
   let p = cache.get(key);
   if (!p) {
     p = fetch(`./bible/${t}/${b}.json`).then((r) => {
       if (!r.ok) throw new Error(`Couldn't load ${bookName(b)} (${r.status})`);
-      return r.json().then((j: { c: RawVerse[][] }) => j.c);
+      return r.json() as Promise<RawBook>;
     });
     p.catch(() => cache.delete(key)); // allow a retry after going back online
     cache.set(key, p);
@@ -62,8 +63,13 @@ function loadBook(t: Translation, b: number): Promise<RawVerse[][]> {
   return p;
 }
 
+/** A psalm's title (WEB), e.g. "A Psalm by David." */
+export async function chapterHeading(t: Translation, b: number, c: number): Promise<string | null> {
+  return (await loadBook(t, b)).h?.[String(c)] ?? null;
+}
+
 export async function loadChapter(t: Translation, b: number, c: number): Promise<Verse[]> {
-  const chapters = await loadBook(t, b);
+  const chapters = (await loadBook(t, b)).c;
   return (chapters[c - 1] ?? []).map((raw, i) => {
     const [text, flags] = typeof raw === "string" ? [raw, 0] : raw;
     return { n: i + 1, text, para: (flags & 1) === 1, poetry: (flags & 2) === 2 };
@@ -73,7 +79,7 @@ export async function loadChapter(t: Translation, b: number, c: number): Promise
 /** Every verse of a translation, book by book, for search. Reports progress 0–1. */
 export async function* allVerses(t: Translation, onProgress?: (p: number) => void) {
   for (let b = 1; b <= 66; b++) {
-    const chapters = await loadBook(t, b);
+    const chapters = (await loadBook(t, b)).c;
     onProgress?.(b / 66);
     for (let c = 0; c < chapters.length; c++) {
       for (let v = 0; v < chapters[c].length; v++) {

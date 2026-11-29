@@ -3,6 +3,7 @@ import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
 import { Page } from "./Page";
+import { DayBadge } from "./DayBadge";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
@@ -14,12 +15,13 @@ interface Row {
 }
 
 export function CircleView({
-  members, inclusive, onChange, onBless,
+  members, inclusive, onChange, onBless, dayNumber,
 }: {
   members: CircleMember[];
   inclusive: boolean;
   onChange: (m: CircleMember[]) => void;
   onBless: (member: CircleMember, m: MilestoneDetail) => void;
+  dayNumber: number;
 }) {
   const [adding, setAdding] = useState(members.length === 0);
   const today = localToday();
@@ -37,7 +39,7 @@ export function CircleView({
   }, [members, inclusive]);
 
   return (
-    <Page eyebrow="Circle" title="Circle of Blessings">
+    <Page eyebrow="Circle" title="Circle of Blessings" badge={<DayBadge day={dayNumber} />}>
       <p className="mb-4 text-sm text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
       <ul className="space-y-3">
         {rows.map(({ member, dayNumber, next }) => (

@@ -4,6 +4,9 @@ import { allVerses, loadChapter, plain, refLabel, TRANSLATIONS, type Ref, type T
 import { HIGHLIGHTS, updateSettings, useMarks, useReaderSettings } from "../../lib/bibleStore";
 import { Panel } from "../Panel";
 import { IconBookmark } from "../icons";
+import { VoicePicker } from "../VoicePicker";
+import { bookProgress, formatPercent, isChapterDone, summary, useProgress } from "../../lib/bibleProgress";
+import type { CircleMember } from "../../lib/storage";
 
 // --- Book & chapter picker ------------------------------------------------------
 export function BookPicker({ current, onPick, onClose }: { current: { b: number; c: number }; onPick: (b: number, c: number) => void; onClose: () => void }) {
@@ -11,9 +14,19 @@ export function BookPicker({ current, onPick, onClose }: { current: { b: number;
   const [testament, setTestament] = useState<"old" | "new">(current.b >= 40 ? "new" : "old");
   const list = BOOKS.map((bk, i) => ({ n: i + 1, name: bk[0], chapters: bk[2] })).filter((bk) => (testament === "old" ? bk.n < 40 : bk.n >= 40));
   const openRef = useRef<HTMLLIElement>(null);
+  const progress = useProgress();
+  const journey = summary(progress);
   useEffect(() => { openRef.current?.scrollIntoView({ block: "center" }); }, []);
   return (
     <Panel title="Books" onClose={onClose}>
+      <div className="mb-4 rounded-2xl border border-gold/15 bg-gold/[0.04] px-4 py-3">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm text-slate-300">Your Bible journey</span>
+          <span className="font-serif text-2xl text-[#E8D5A8] [font-variant-numeric:lining-nums]">{formatPercent(journey.percent)}</span>
+        </div>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gold/80" style={{ width: `${Math.min(100, journey.percent)}%` }} /></div>
+        <p className="mt-1.5 text-xs text-slate-500">{journey.chapters} of 1,189 chapters read or heard</p>
+      </div>
       <div className="mb-4 flex gap-2">
         {(["old", "new"] as const).map((t) => (
           <button key={t} onClick={() => setTestament(t)} className={`chip ${testament === t ? "chip-on" : ""}`}>
@@ -27,14 +40,19 @@ export function BookPicker({ current, onPick, onClose }: { current: { b: number;
             <button onClick={() => setOpen(open === bk.n ? null : bk.n)} aria-expanded={open === bk.n}
               className={`flex w-full items-center justify-between py-3 text-left ${bk.n === current.b ? "text-gold" : "text-slate-100"}`}>
               <span>{bk.name}</span>
-              <span className="text-xs text-slate-500">{bk.chapters}</span>
+              {(() => { const p = bookProgress(bk.n, progress); return (
+                <span className={`text-xs tabular-nums ${p.done === p.total ? "text-gold" : "text-slate-500"}`}>
+                  {p.done > 0 ? `${p.done}/${p.total}${p.done === p.total ? " ✦" : ""}` : p.total}
+                </span>
+              ); })()}
             </button>
             {open === bk.n && (
               <div className="grid grid-cols-6 gap-2 pb-4">
                 {Array.from({ length: bk.chapters }, (_, i) => i + 1).map((c) => (
-                  <button key={c} onClick={() => onPick(bk.n, c)}
-                    className={`rounded-xl py-2.5 text-sm tabular-nums ${bk.n === current.b && c === current.c ? "bg-gold/20 text-gold" : "bg-white/[0.04] text-slate-200"}`}>
+                  <button key={c} onClick={() => onPick(bk.n, c)} aria-label={`Chapter ${c}${isChapterDone(bk.n, c) ? ", completed" : ""}`}
+                    className={`relative rounded-xl py-2.5 text-sm tabular-nums ${bk.n === current.b && c === current.c ? "bg-gold/20 text-gold" : isChapterDone(bk.n, c) ? "bg-gold/[0.08] text-[#E8D5A8]" : "bg-white/[0.04] text-slate-200"}`}>
                     {c}
+                    {isChapterDone(bk.n, c) && <span aria-hidden className="absolute right-1.5 top-1 h-1 w-1 rounded-full bg-gold" />}
                   </button>
                 ))}
               </div>
@@ -236,8 +254,9 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <Row label="Keep listening" hint="Carry on into the next chapter automatically." on={s.continuous} onClick={() => updateSettings({ continuous: !s.continuous })} />
+        <VoicePicker />
         <p className="text-xs leading-relaxed text-slate-500">
-          King James Version (1769) and World English Bible, both in the public domain. Listening uses your phone's own voice.
+          King James Version (1769) and World English Bible, both in the public domain.
         </p>
       </div>
     </Panel>
@@ -255,5 +274,33 @@ function Row({ label, hint, on, onClick }: { label: string; hint: string; on: bo
         <span className={`absolute top-1 h-5 w-5 rounded-full bg-star transition-all ${on ? "left-6" : "left-1"}`} />
       </span>
     </button>
+  );
+}
+
+// --- Send a verse to someone in the Circle of Blessings ---------------------------------
+export function SendSheet({ members, reference, onPick, onClose }: {
+  members: CircleMember[]; reference: string; onPick: (m: CircleMember | null) => void; onClose: () => void;
+}) {
+  return (
+    <Panel title="Send this verse" onClose={onClose}>
+      <p className="mb-4 text-sm text-slate-400">Send {reference} as a card with your stars behind it.</p>
+      <ul className="space-y-2">
+        {members.map((m) => (
+          <li key={m.id}>
+            <button onClick={() => onPick(m)} className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left">
+              <span className="min-w-0">
+                <span className="block truncate text-slate-100">{m.name}</span>
+                {m.relation && <span className="block text-xs text-slate-500">{m.relation}</span>}
+              </span>
+              <span aria-hidden className="text-gold">›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {members.length === 0 && (
+        <p className="rounded-2xl bg-white/[0.03] px-4 py-3 text-sm text-slate-400">Add family and friends in the Circle tab to send them verses by name.</p>
+      )}
+      <button onClick={() => onPick(null)} className="btn-ghost mt-3 w-full">Someone else</button>
+    </Panel>
   );
 }

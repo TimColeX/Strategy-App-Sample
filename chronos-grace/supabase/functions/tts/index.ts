@@ -10,9 +10,10 @@
 //   FISH_VOICE_FEMALE optional — Fish voice model id for the female narrator
 //   FISH_VOICE_MALE   optional — Fish voice model id for the male narrator
 //   FISH_VOICE_ID     optional — fallback voice when the above aren't set
-//   FISH_MODEL        optional — Fish model header, default "s1"
+//   FISH_MODEL        optional — Fish model header, default "s2.1-pro" (s1 retires 31 Dec 2026)
 //   TTS_DAILY_LIMIT   optional — calls per user per day, default 20
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { FISH_MODEL, fishSpeak, fishVoice } from "../_shared/fish.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -52,8 +53,8 @@ Deno.serve(async (req) => {
   text = String(text ?? "").trim();
   if (!text || text.length > 1500) return json(400, { error: "text_length" });
 
-  const voice = (gender === "male" ? Deno.env.get("FISH_VOICE_MALE") : Deno.env.get("FISH_VOICE_FEMALE")) ?? Deno.env.get("FISH_VOICE_ID") ?? "";
-  const model = Deno.env.get("FISH_MODEL") ?? "s1";
+  const voice = fishVoice(gender);
+  const model = FISH_MODEL;
   const key = `${await sha256(`${model}|${voice}|${text}`)}.mp3`;
 
   // Cache hit: no quota spent.
@@ -67,20 +68,8 @@ Deno.serve(async (req) => {
   if (quotaErr) return json(500, { error: "quota_check_failed" });
   if (!allowed) return json(429, { error: "daily_limit" });
 
-  const body: Record<string, unknown> = { text, format: "mp3", mp3_bitrate: 128, normalize: true, latency: "normal" };
-  if (voice) body.reference_id = voice;
-
-  const fish = await fetch("https://api.fish.audio/v1/tts", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", model },
-    body: JSON.stringify(body),
-  });
-  if (!fish.ok) {
-    const detail = (await fish.text()).slice(0, 300);
-    console.error("fish_audio_error", fish.status, detail);
-    return json(502, { error: "upstream", status: fish.status });
-  }
-  const audio = new Uint8Array(await fish.arrayBuffer());
+  let audio: Uint8Array;
+  try { audio = await fishSpeak(text, gender); } catch (e) { return json(502, { error: (e as Error).message }); }
   await admin.storage.from("tts-cache").upload(key, audio, { contentType: "audio/mpeg", upsert: true });
   return new Response(audio, { headers: { ...CORS, "Content-Type": "audio/mpeg", "X-Cache": "miss" } });
 });

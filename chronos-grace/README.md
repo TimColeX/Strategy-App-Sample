@@ -61,6 +61,20 @@ The Bible tab reads the **KJV (1769)** and **World English Bible**, both public 
 - **Send to Circle**: send a verse card ("For Ayo") to someone in your Circle of Blessings.
 - **Narration voice**: female or male, using the phone's own voices (free, offline). With Fish Audio connected, blessings use `FISH_VOICE_FEMALE` / `FISH_VOICE_MALE`.
 - A small **Day badge** sits on the Bible, Circle and You tabs.
+- **Journeys**: one combined percentage (a chapter counts once, read or heard, in either translation). "Start a new journey" resets to 0% and keeps past journeys. **Days in the Word** counts days with at least one finished chapter. A thin progress line sits under the Home card.
+
+#### Bible narration with Fish Audio (generated once, shared by everyone)
+
+The `bible-audio` function narrates one verse at a time with the female or male Fish voice and saves it in the public `bible-audio` bucket, so every later listener streams it from storage at no cost. It reads the verse from the app's own Bible files, so it can't be used to voice arbitrary text. If narration is unavailable, playback carries on with the phone's voice.
+
+- **Cost** (Fish bills $15 per million UTF-8 bytes for s2.1-pro / s2-pro): KJV is about 4.1 M bytes (about $62 per voice) and WEB about 4.0 M (about $60). Both translations in both voices total about $243 one-time, paid only as verses are first played.
+- **Guards**: `BIBLE_BUDGET_BYTES` (default 17,000,000, about $255) caps total spend; `BIBLE_DAILY_VERSES` (default 600) limits new verses per user per day.
+- **Setup**:
+  ```bash
+  supabase db push
+  supabase secrets set FISH_VOICE_FEMALE=<id> FISH_VOICE_MALE=<id> BIBLE_DATA_URL=https://<your-domain>/bible
+  supabase functions deploy bible-audio
+  ```
 
 ### Ambient sound
 

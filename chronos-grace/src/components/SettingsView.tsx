@@ -2,7 +2,9 @@ import { useState } from "react";
 import { DateField } from "./DateField";
 import { DayBadge } from "./DayBadge";
 import { VoicePicker } from "./VoicePicker";
-import { formatPercent, summary, useProgress } from "../lib/bibleProgress";
+import { formatPercent, streak, summary, useJourney } from "../lib/bibleProgress";
+import { JourneySheet } from "./JourneySheet";
+import { AnimatePresence } from "framer-motion";
 import { APP_NAME } from "../lib/brand";
 import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
@@ -87,11 +89,14 @@ function Toggle({ label, hint, on, onClick }: { label: string; hint: string; on:
 
 /** "Your Bible journey": how much of the Bible has been read or heard, verse-weighted. */
 function BibleJourney({ onOpen }: { onOpen: () => void }) {
-  const progress = useProgress();
-  const j = summary(progress);
+  const state = useJourney();
+  const j = summary(state.done);
+  const st = streak(state.days);
+  const [open, setOpen] = useState(false);
   const r = 26, C = 2 * Math.PI * r;
   return (
-    <button onClick={onOpen} className="flex w-full items-center gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
+    <>
+    <button onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
       <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0 -rotate-90" aria-hidden>
         <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="4" />
         <circle cx="32" cy="32" r={r} fill="none" stroke="#F5B041" strokeWidth="4" strokeLinecap="round"
@@ -100,9 +105,13 @@ function BibleJourney({ onOpen }: { onOpen: () => void }) {
       <span className="min-w-0 flex-1">
         <span className="block text-slate-100">Your Bible journey</span>
         <span className="block font-serif text-2xl leading-tight text-[#E8D5A8] [font-variant-numeric:lining-nums]">{formatPercent(j.percent)}</span>
-        <span className="block text-xs text-slate-500">{j.chapters} of 1,189 chapters · {j.read} read · {j.listened} heard</span>
+        <span className="block text-xs text-slate-500">{j.chapters} of 1,189 chapters{st.current > 1 ? ` · ✦ ${st.current} days in the Word` : ""}</span>
       </span>
       <span aria-hidden className="text-gold">›</span>
     </button>
+    <AnimatePresence>
+      {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} />}
+    </AnimatePresence>
+    </>
   );
 }

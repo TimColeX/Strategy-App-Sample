@@ -20,3 +20,13 @@ describe("bible progress", () => {
     expect(formatPercent(100)).toBe("100%");
   });
 });
+
+describe("days in the Word", () => {
+  it("counts a streak ending today or yesterday, and the best run", async () => {
+    const { streak } = await import("./bibleProgress");
+    const now = new Date("2026-11-29T10:00:00");
+    expect(streak(["2026-11-27", "2026-11-28", "2026-11-29"], now)).toEqual({ current: 3, best: 3, today: true });
+    expect(streak(["2026-11-27", "2026-11-28"], now)).toEqual({ current: 2, best: 2, today: false }); // still alive
+    expect(streak(["2026-11-20", "2026-11-21", "2026-11-22", "2026-11-26"], now)).toEqual({ current: 0, best: 3, today: false });
+  });
+});

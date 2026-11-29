@@ -24,6 +24,9 @@ import { TabBar, type Tab } from "./components/TabBar";
 import { BibleView } from "./components/bible/BibleView";
 import { parseRef, type Ref } from "./lib/bible";
 import { renderVerseCard } from "./lib/shareCard";
+import { formatPercent, streak, summary, useJourney } from "./lib/bibleProgress";
+import { bookName } from "./lib/bible";
+import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 
 
@@ -76,6 +79,9 @@ export default function App() {
   const scene = useRef<SceneHandle | null>(null);
   const today = useToday();
   const sound = useAmbient();
+  const journeyState = useJourney();
+  const journey = useMemo(() => ({ ...summary(journeyState.done), streak: streak(journeyState.days).current }), [journeyState]);
+  const readingAt = useReaderSettings();
   // Test hook, only with the hidden debug flag.
   useEffect(() => { try { if (localStorage.getItem("chronos-grace:debug")) (window as unknown as { __ambient: unknown }).__ambient = ambient; } catch { /* ignore */ } }, []);
   // Monetization (gentle, rare): the support card after a blessing or on a milestone day.
@@ -387,9 +393,17 @@ export default function App() {
                       <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-400">{verse.text}</span>
                     </span>
                   </button>
+                  {/* Bible journey: a thin gold line under the card */}
+                  <button onClick={() => goTab("bible")} aria-label={`Bible journey ${formatPercent(journey.percent)}. Continue reading`}
+                    className="mx-auto mt-2 flex w-[calc(100%-2.5rem)] items-center gap-3 text-[11px] text-slate-400">
+                    <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10">
+                      <span className="block h-full rounded-full bg-gold/80" style={{ width: `${Math.max(journey.percent > 0 ? 1.5 : 0, Math.min(100, journey.percent))}%` }} />
+                    </span>
+                    <span className="shrink-0 tabular-nums">Bible {formatPercent(journey.percent)}{journey.streak > 1 ? ` · ✦ ${journey.streak} days` : ""}</span>
+                  </button>
                 </motion.div>
               ) : (
-                <motion.div key="full" className="glass-soft rounded-[28px] p-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
+                <motion.div key="full" className="glass-soft max-h-[calc(100dvh-var(--tabbar)-6.5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-[28px] p-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
                   <button onClick={() => setExpanded(false)} aria-label="Collapse" className="mx-auto -mt-2 mb-3 block h-5 w-16">
                     <span className="mx-auto block h-1 w-10 rounded-full bg-white/20" />
                   </button>
@@ -406,6 +420,12 @@ export default function App() {
                   <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} compact /></div>
                   <button onClick={() => openInBible(verse.ref)} className="mt-2 flex w-full items-center justify-end gap-1 px-1 text-[13px] font-medium text-gold">
                     Read in the Bible <span aria-hidden>›</span>
+                  </button>
+                  <button onClick={() => goTab("bible")} className="mt-2 flex w-full items-center gap-3 rounded-2xl border border-gold/15 bg-gold/[0.04] px-4 py-2.5 text-left">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-slate-200">
+                      Bible <span className="text-gold">{formatPercent(journey.percent)}</span>{journey.streak > 1 ? <span className="text-slate-400"> · ✦ {journey.streak} days</span> : null}
+                    </span>
+                    <span className="shrink-0 text-[13px] font-medium text-gold">Continue {bookName(readingAt.b)} {readingAt.c} ›</span>
                   </button>
                   {nextDetail && (
                     <button onClick={() => openMilestone(nextDetail)} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-[#9ff0dc]/20 bg-[#9ff0dc]/[0.05] px-4 py-3 text-left">

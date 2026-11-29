@@ -6,6 +6,9 @@ import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
 import { readChapter } from "../../lib/bibleAudio";
+import { readChapterFish } from "../../lib/bibleFishAudio";
+import { cloudEnabled } from "../../lib/supabase";
+import { getVoiceGender } from "../../lib/voice";
 import { ambient } from "../../lib/ambient";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
@@ -127,12 +130,32 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     setReading(null);
     ambient.duck(false);
   }
-  function start(from: number, list = verses) {
+  function start(from: number, list = verses, forcePhone = false) {
     if (!list?.length) return;
-    if (!("speechSynthesis" in window)) { flash("Listening isn't supported in this browser."); return; }
     stopReading.current?.();
     ambient.duck(true);
     const at = { b: s.b, c: s.c };
+    const finished = () => {
+      stopReading.current = null;
+      if (from === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
+      if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
+      else { setReading(null); ambient.duck(false); }
+    };
+    // The DayStarius narrator (Fish Audio, saved once for everyone) when connected; otherwise the phone's voice.
+    if (cloudEnabled && s.narrator === "daystarius" && !forcePhone) {
+      stopReading.current = readChapterFish({
+        t: s.t, b: s.b, c: s.c, verses: list, from, rate: s.rate, voice: getVoiceGender(),
+        onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
+        onDone: finished,
+        onFail: (at) => {
+          if (!("speechSynthesis" in window)) { stop(); flash("Listening isn't available right now."); return; }
+          flash("Continuing with your phone's voice");
+          start(at, list, true);
+        },
+      });
+      return;
+    }
+    if (!("speechSynthesis" in window)) { ambient.duck(false); flash("Listening isn't supported in this browser."); return; }
     stopReading.current = readChapter(list, from, s.rate, {
       onVerse: (n) => {
         setReading(n);
@@ -144,12 +167,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
         ambient.duck(false);
         flash("Listening isn't available on this device right now.");
       },
-      onDone: () => {
-        stopReading.current = null;
-        if (from === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
-        if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
-        else { setReading(null); ambient.duck(false); }
-      },
+      onDone: finished,
     });
   }
   useEffect(() => () => stopReading.current?.(), []);

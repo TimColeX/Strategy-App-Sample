@@ -90,3 +90,20 @@ do $$ begin
 end $$;
 reset role;
 \echo EVENT TESTS PASSED
+
+-- Bible audio budget: stops at the cap; per-user daily limit.
+do $$ begin
+  if not tts_take_budget('bible', 600, 1000) then raise exception 'budget 1'; end if;
+  if tts_take_budget('bible', 500, 1000) then raise exception 'budget should refuse past the cap'; end if;
+  if not tts_take_budget('bible', 400, 1000) then raise exception 'budget up to the cap'; end if;
+  if not bible_audio_take_quota('11111111-1111-1111-1111-111111111111', 2) then raise exception 'bq1'; end if;
+  if not bible_audio_take_quota('11111111-1111-1111-1111-111111111111', 2) then raise exception 'bq2'; end if;
+  if bible_audio_take_quota('11111111-1111-1111-1111-111111111111', 2) then raise exception 'bq3 should refuse'; end if;
+end $$;
+set role anon;
+do $$ begin
+  begin perform tts_take_budget('bible', 1, 10); raise exception 'anon must not spend budget';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+\echo BIBLE AUDIO TESTS PASSED

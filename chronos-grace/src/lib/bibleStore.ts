@@ -25,11 +25,12 @@ export interface ReaderSettings {
   jesusColour: boolean;
   rate: number;       // listening speed
   continuous: boolean; // keep listening into the next chapter
+  narrator: "daystarius" | "phone"; // Fish voice (when connected) or the phone's own voice
 }
 
 const MARKS_KEY = "chronos-grace:bible-marks";
 const SETTINGS_KEY = "chronos-grace:bible-settings";
-const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 0.95, continuous: true };
+const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 0.95, continuous: true, narrator: "daystarius" };
 
 const read = <T,>(k: string, fallback: T): T => {
   try { const v = localStorage.getItem(k); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }

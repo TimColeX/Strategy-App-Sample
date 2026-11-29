@@ -3,3 +3,6 @@ project_id = "chronos-grace"
 
 [functions.tts]
 verify_jwt = true
+
+[functions.bible-audio]
+verify_jwt = false # cached verses are free for anyone; new ones check the user inside the function

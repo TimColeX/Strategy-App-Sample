@@ -25,9 +25,16 @@ export function MilestoneCard({ m, onClose, onShare, isToday, ownerName }: { m: 
         <Stat label="Age then" value={formatAge(m.age)} />
       </dl>
       <VerseBlock text={verse.text} refText={verse.ref} />
-      <button onClick={onShare} className="btn-primary mt-5 flex w-full items-center justify-center gap-2">
-        <IconShare width={18} height={18} /> Share this milestone
-      </button>
+      {m.daysRemaining === 0 ? (
+        <button onClick={onShare} className="btn-primary mt-5 flex w-full items-center justify-center gap-2">
+          <IconShare width={18} height={18} /> Share this milestone
+        </button>
+      ) : m.daysRemaining > 0 ? (
+        // Milestones are shared on the day they arrive, never ahead of time.
+        <p className="mt-5 rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3 text-center text-sm text-slate-400">
+          ✦ You can share this on {formatDate(m.date)}, the day it arrives.
+        </p>
+      ) : null}
       {m.title !== "Today" && <MosaicSection m={m} ownerName={ownerName} />}
     </Panel>
   );

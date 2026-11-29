@@ -92,6 +92,8 @@ void main() {
 
   size *= (1.0 + uPulse * 0.55) * (aHalo > 0.5 ? 1.0 : uSizeScale);
   gl_PointSize = max(1.5, size * uScale / -mv.z);
+  // Close up, ordinary stars stay crisp points; only Today and sparkle stars may grow large.
+  if (uVariety > 0.5 && spike < 0.5 && aHalo < 0.5) gl_PointSize = min(gl_PointSize, 22.0);
   gl_Position = projectionMatrix * mv;
   vColor = col;
   vAlpha = alpha * facing;

@@ -317,7 +317,7 @@ function LifeCloud({
         const dir = out.multiplyScalar(0.7).add(new THREE.Vector3(0, 1, 0)).normalize();
         const r = Math.max(starRadius(Math.max(todayIndex, 400)), 0.2);
         // Future milestones are whole nebulae: stand further back to see the cloud.
-        const dist = index > todayIndex ? 0.45 * Math.max(0.35, r) + 0.1 : 0.32 * r + 0.12;
+        const dist = index > todayIndex ? 0.45 * Math.max(0.35, r) + 0.1 : 0.6 * r + 0.15;
         focusState.current = { active: true, dir, dist, speed: 2.2, target: p.clone() };
         return;
       }
@@ -551,7 +551,7 @@ function GuideStars({ visible, indices, todayIndex, selectedIndex }: { visible: 
     indices.forEach((dayIdx, k) => {
       guidePosition(dayIdx, todayIndex, pos, k * 3);
       id[k] = dayIdx;
-      size[k] = k === 0 ? 1.0 : 0.7; // the nearest milestone shines brightest
+      size[k] = (k === 0 ? 1.0 : 0.7) * Math.min(1, Math.max(0.4, starRadius(Math.max(todayIndex, 400)))); // the nearest milestone shines brightest
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));

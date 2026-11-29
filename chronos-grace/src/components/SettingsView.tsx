@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { localToday, parseISODate, toISO, toUTCDay } from "../lib/dates";
+import { DateField } from "./DateField";
 import type { UserProfile } from "../lib/storage";
 import { Panel } from "./Panel";
 
@@ -12,7 +12,6 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
   const [confirmReset, setConfirmReset] = useState(false);
-  const validDate = (() => { const b = parseISODate(date); return !!b && toUTCDay(b) <= toUTCDay(localToday()); })();
 
   return (
     <Panel title="Settings" onClose={onClose}>
@@ -21,12 +20,7 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
           <span className="label">First name</span>
           <input className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => onSave({ ...profile, name: name.trim() })} />
         </label>
-        <label className="block">
-          <span className="label">Birth date</span>
-          <input className="field" type="date" max={toISO(localToday())} value={date}
-            onChange={(e) => setDate(e.target.value)}
-            onBlur={() => validDate && onSave({ ...profile, birthDate: date })} />
-        </label>
+        <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version (public domain). Your data never leaves this device.

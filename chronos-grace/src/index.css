@@ -28,9 +28,20 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
   }
   .glass-solid { background: rgba(11, 16, 30, 0.94); }
   .field {
-    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-gold/50 focus:outline-none;
+    @apply block min-w-0 max-w-full w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-gold/50 focus:outline-none;
     color-scheme: dark;
   }
+  /* One field holding three selects, split by hairlines. */
+  .date-field {
+    @apply flex w-full min-w-0 items-stretch overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] focus-within:border-gold/50;
+  }
+  .date-field > div + div { border-left: 1px solid rgba(255, 255, 255, 0.07); }
+  .date-seg {
+    @apply block w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent py-3 pl-3.5 pr-6 text-base text-slate-100 focus:outline-none;
+    color-scheme: dark;
+    -webkit-appearance: none;
+  }
+  .date-seg option { background: #0f1626; color: #f1f5f9; }
   .label { @apply mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-slate-400; }
   .btn-primary {
     @apply rounded-full bg-gradient-to-b from-[#F7C266] to-gold px-5 py-3 text-sm font-semibold text-obsidian shadow-[0_0_24px_rgba(245,176,65,0.25)] transition active:scale-[0.98];

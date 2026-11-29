@@ -1,8 +1,9 @@
 import { FormEvent, useMemo, useState } from "react";
-import { daysLived, fmt, localToday, parseISODate, toISO, toUTCDay } from "../lib/dates";
+import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
 import { Panel } from "./Panel";
+import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
 
@@ -44,7 +45,7 @@ export function CircleView({
           <li key={member.id} className="rounded-2xl border border-white/5 bg-white/[0.03] p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium text-slate-100">{member.name} {member.relation && <span className="text-sm font-normal text-slate-500">· {member.relation}</span>}</p>
+                <p className="truncate font-medium text-slate-100">{member.name} {member.relation && <span className="text-sm font-normal text-slate-500">· {member.relation}</span>}</p>
                 <p className="mt-0.5 text-sm text-slate-400">
                   {next.daysRemaining === 0 ? (
                     <span className="text-gold">Reaches Day {fmt(next.dayNumber)} today!</span>
@@ -76,7 +77,7 @@ export function CircleView({
 function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCancel?: () => void }) {
   const [name, setName] = useState("");
   const [relation, setRelation] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
   const [err, setErr] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -86,10 +87,16 @@ function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCanc
     onAdd({ id: crypto.randomUUID?.() ?? String(Date.now()), name: name.trim(), relation: relation.trim(), birthDate: date });
   };
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
-      <input className="field" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-      <input className="field" placeholder="Relationship (optional), e.g. Spouse" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} />
-      <input className="field" type="date" max={toISO(localToday())} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Birth date" />
+    <form onSubmit={submit} className="mt-4 min-w-0 space-y-4 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
+      <label className="block">
+        <span className="label">Name</span>
+        <input className="field" placeholder="e.g. Ayo" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
+      </label>
+      <label className="block">
+        <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
+        <input className="field" placeholder="e.g. Sister" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
+      </label>
+      <DateField value={date} onChange={setDate} />
       {err && <p className="text-sm text-amber">{err}</p>}
       <div className="flex gap-2">
         {onCancel && <button type="button" onClick={onCancel} className="btn-ghost flex-1">Cancel</button>}

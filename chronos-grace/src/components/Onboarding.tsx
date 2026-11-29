@@ -1,12 +1,12 @@
 import { motion } from "framer-motion";
 import { FormEvent, useState } from "react";
-import { localToday, parseISODate, toISO, toUTCDay } from "../lib/dates";
+import { localToday, parseISODate, toUTCDay } from "../lib/dates";
+import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 
 export function Onboarding({ onDone }: { onDone: (name: string, birthDate: string) => void }) {
   const [name, setName] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
   const [error, setError] = useState("");
-  const max = toISO(localToday());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -28,20 +28,9 @@ export function Onboarding({ onDone }: { onDone: (name: string, birthDate: strin
       <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-[0.35em] text-gold/80">Chronos Grace</p>
       <h1 className="mb-8 text-center font-serif text-[40px] leading-tight text-star">When did your story begin?</h1>
       <div className="glass space-y-4 rounded-3xl p-5">
+        <DateField value={date} onChange={(d) => { setDate(d); setError(""); }} />
         <label className="block">
-          <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-slate-400">Birth date</span>
-          <input
-            type="date"
-            required
-            max={max}
-            min="1900-01-01"
-            value={date}
-            onChange={(e) => { setDate(e.target.value); setError(""); }}
-            className="field"
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-slate-400">First name <span className="normal-case tracking-normal text-slate-500">(optional, for your blessings)</span></span>
+          <span className="label">First name <span className="normal-case tracking-normal text-slate-500">(optional, for your blessings)</span></span>
           <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Your name" className="field" maxLength={40} />
         </label>
         {error && <p className="text-sm text-amber">{error}</p>}

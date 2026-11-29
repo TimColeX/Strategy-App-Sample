@@ -30,10 +30,17 @@ export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 );
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 32 32" width={28} height={28} {...p}>
-    <defs><radialGradient id="mk" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#FFF8E7" /><stop offset=".4" stopColor="#F5B041" stopOpacity=".8" /><stop offset="1" stopColor="#F5B041" stopOpacity="0" /></radialGradient></defs>
-    <circle cx="16" cy="16" r="10" fill="none" stroke="#F5B041" strokeOpacity=".6" strokeWidth="1.2" />
-    <ellipse cx="16" cy="16" rx="10" ry="3.6" fill="none" stroke="#F5B041" strokeOpacity=".4" transform="rotate(-24 16 16)" />
-    <circle cx="16" cy="16" r="6" fill="url(#mk)" /><circle cx="16" cy="16" r="1.4" fill="#FFF8E7" />
+  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStar" {...p}>
+    <defs>
+      <radialGradient id="ds-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stopColor="#FFF3D6" stopOpacity=".9" />
+        <stop offset=".35" stopColor="#F5B041" stopOpacity=".35" />
+        <stop offset="1" stopColor="#F5B041" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx="16" cy="16" r="14" fill="url(#ds-glow)" />
+    {/* Four-point day star: long vertical rays, shorter horizontal ones. */}
+    <path d="M16 2.5 C16.7 11.6 17.4 14.6 24.5 16 C17.4 17.4 16.7 20.4 16 29.5 C15.3 20.4 14.6 17.4 7.5 16 C14.6 14.6 15.3 11.6 16 2.5 Z" fill="#FFEFC9" />
+    <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
   </svg>
 );

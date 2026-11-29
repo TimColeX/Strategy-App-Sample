@@ -6,6 +6,7 @@ import { MilestoneCard, MilestoneList } from "./components/MilestoneViews";
 import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
+import { AnchorVerse } from "./components/AnchorVerse";
 import { IconCircle, IconList, IconPlay, IconSettings, IconShare, IconStop, Mark } from "./components/icons";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
@@ -270,14 +271,14 @@ export default function App() {
                       {speaking === "idle" ? <IconPlay width={18} height={18} /> : speaking === "loading" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[#E8D5A8]" /> : <IconStop width={16} height={16} />}
                     </button>
                   </div>
-                  <button onClick={() => setExpanded(true)} aria-label="Open today's details" className="glass-soft flex w-full items-stretch rounded-[26px] px-6 py-5 text-left">
-                    <span className="flex shrink-0 flex-col justify-center border-r border-white/10 pr-6">
-                      <span className="text-[22px] font-light leading-tight tracking-[0.04em] text-[#E8D5A8]">DAY</span>
-                      <span className="text-[44px] font-light leading-none tracking-[0.01em] text-[#E8D5A8] tabular-nums">{fmt(shownDay)}</span>
+                  <button onClick={() => setExpanded(true)} aria-label="Open today's details" className="glass-soft flex w-full items-stretch rounded-[26px] px-5 py-5 text-left min-[380px]:px-6">
+                    <span className="flex shrink-0 flex-col justify-center border-r border-white/10 pr-4 min-[380px]:pr-6">
+                      <span className="text-[clamp(1.1rem,5.6vw,1.375rem)] font-light leading-tight tracking-[0.04em] text-[#E8D5A8]">DAY</span>
+                      <span className="text-[clamp(2.1rem,11.2vw,2.75rem)] font-light leading-none tracking-[0.01em] text-[#E8D5A8] tabular-nums">{fmt(shownDay)}</span>
                     </span>
-                    <span className="flex min-w-0 flex-col justify-center pl-6">
+                    <span className="flex min-w-0 flex-col justify-center pl-4 min-[380px]:pl-6">
                       <span className="text-[13px] text-slate-400">{milestoneToday ? `Today · ${milestoneToday.title}` : "Today"}</span>
-                      <span className="mt-0.5 font-semibold text-slate-100">{verse.ref}</span>
+                      <span className="mt-0.5 whitespace-nowrap font-semibold text-slate-100">{verse.ref}</span>
                       <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-400">{verse.text}</span>
                     </span>
                   </button>
@@ -322,6 +323,7 @@ export default function App() {
                 </motion.div>
               )}
             </AnimatePresence>
+            <AnchorVerse className="mt-3 px-4" />
           </motion.section>
         </>
       )}

@@ -2,6 +2,7 @@ import { fmt, formatAge, formatDate } from "./dates";
 import type { MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
 import type { Snapshot } from "../three/Scene";
+import { ANCHOR_VERSE, APP_NAME } from "./brand";
 
 const W = 1080;
 const H = 1920;
@@ -39,7 +40,7 @@ export async function renderShareCard(opts: {
   sceneSnapshot: Snapshot | null;
 }): Promise<Blob> {
   await Promise.all(
-    ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'"]
+    ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
       .map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const c = document.createElement("canvas");
@@ -91,7 +92,7 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(245,176,65,0.85)";
   ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "10px";
-  ctx.fillText("CHRONOS GRACE", W / 2, 120);
+  ctx.fillText(APP_NAME.toUpperCase(), W / 2, 120);
 
   const m = opts.milestone;
   ctx.letterSpacing = "6px";
@@ -109,18 +110,39 @@ export async function renderShareCard(opts: {
   const who = opts.self ? "" : `${opts.name} · `;
   ctx.fillText(`${who}${formatAge(m.age)} · ${formatDate(m.date)}`, W / 2, 1400);
 
+  // The day's verse: shrink the type for long verses so it never runs into the closing line.
   ctx.fillStyle = "rgba(255,248,231,0.92)";
-  ctx.font = "500 50px 'Cormorant Garamond', Georgia, serif";
-  const lines = wrap(ctx, `“${opts.verse.text}”`, W - 200).slice(0, 6);
-  let y = 1510;
+  let size = 50, lead = 64, maxLines = 4;
+  ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+  let lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
+  if (lines.length > maxLines) {
+    size = 42; lead = 54; maxLines = 5;
+    ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+    lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
+  }
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    lines[maxLines - 1] = lines[maxLines - 1].replace(/[\s,;:.]*\S*$/, "") + " …”";
+  }
+  let y = 1490;
   for (const l of lines) {
     ctx.fillText(l, W / 2, y);
-    y += 64;
+    y += lead;
   }
   ctx.fillStyle = "rgba(245,176,65,0.9)";
-  ctx.font = "500 32px Inter, sans-serif";
+  ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "4px";
-  ctx.fillText(`${opts.verse.ref.toUpperCase()} · KJV`, W / 2, y + 30);
+  ctx.fillText(`${opts.verse.ref.toUpperCase()} · KJV`, W / 2, y + 22);
+
+  // Closing line: the app's anchor verse, quiet and centred at the base.
+  ctx.letterSpacing = "0px";
+  ctx.fillStyle = "rgba(203,213,225,0.55)";
+  ctx.font = "italic 500 34px 'Cormorant Garamond', Georgia, serif";
+  ctx.fillText(`“${ANCHOR_VERSE.text}”`, W / 2, H - 112);
+  ctx.fillStyle = "rgba(148,163,184,0.6)";
+  ctx.font = "500 22px Inter, sans-serif";
+  ctx.letterSpacing = "5px";
+  ctx.fillText(ANCHOR_VERSE.ref.toUpperCase(), W / 2, H - 70);
 
   return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
 }

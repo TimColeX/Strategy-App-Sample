@@ -1,11 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#0E1528"/><stop offset="1" stop-color="#07090F"/></radialGradient>
-    <radialGradient id="star" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF8E7"/><stop offset=".35" stop-color="#F5B041" stop-opacity=".8"/><stop offset="1" stop-color="#F5B041" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bg" cx="50%" cy="46%" r="72%">
+      <stop offset="0" stop-color="#1a1530"/>
+      <stop offset=".55" stop-color="#0d1222"/>
+      <stop offset="1" stop-color="#07090F"/>
+    </radialGradient>
+    <radialGradient id="dawn" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF3D6" stop-opacity=".95"/>
+      <stop offset=".25" stop-color="#F5B041" stop-opacity=".62"/>
+      <stop offset=".6" stop-color="#C0507A" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#7A5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE7B0" stop-opacity=".2"/>
+      <stop offset=".5" stop-color="#FFF8EA"/>
+      <stop offset="1" stop-color="#FFE7B0" stop-opacity=".2"/>
+    </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#F5B041" stroke-opacity=".55" stroke-width="6"/>
-  <ellipse cx="256" cy="256" rx="150" ry="52" fill="none" stroke="#F5B041" stroke-opacity=".35" stroke-width="4" transform="rotate(-24 256 256)"/>
-  <circle cx="256" cy="256" r="88" fill="url(#star)"/>
-  <circle cx="256" cy="256" r="16" fill="#FFF8E7"/>
+  <circle cx="256" cy="256" r="210" fill="url(#dawn)"/>
+  <!-- small stars in the life colours: copper, rose, violet, blue -->
+  <circle cx="118" cy="132" r="5" fill="#FF9A4D" opacity=".85"/>
+  <circle cx="396" cy="118" r="4" fill="#FF7AA0" opacity=".8"/>
+  <circle cx="404" cy="380" r="5" fill="#B98CFF" opacity=".8"/>
+  <circle cx="112" cy="392" r="4" fill="#7EB2FF" opacity=".8"/>
+  <!-- the day star -->
+  <path d="M256 52 C266 206 277 236 392 256 C277 276 266 306 256 460 C246 306 235 276 120 256 C235 236 246 206 256 52 Z" fill="url(#ray)"/>
+  <path d="M256 150 C261 228 270 247 330 256 C270 265 261 284 256 362 C251 284 242 265 182 256 C242 247 251 228 256 150 Z" fill="#FFF6E2"/>
+  <circle cx="256" cy="256" r="22" fill="#FFFFFF"/>
 </svg>

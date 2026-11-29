@@ -1,6 +1,7 @@
 import { fmt, formatAge } from "./dates";
 import type { MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
+import { ANCHOR_VERSE, APP_NAME } from "./brand";
 
 const SPOKEN_NUMBER = (n: number) => fmt(n);
 
@@ -28,7 +29,8 @@ export function dailyBlessing(opts: {
   if (opts.next && !opts.milestoneToday) {
     lines.push(`In ${SPOKEN_NUMBER(opts.next.daysRemaining)} days you will reach day ${SPOKEN_NUMBER(opts.next.dayNumber)}. Until then, make this one count.`);
   }
-  lines.push(`Grace and peace be with you. Amen.`);
+  // Close on the app's anchor verse (2 Peter 1:19).
+  lines.push(`Grace and peace be with you, ${ANCHOR_VERSE.text}. Amen.`);
   return lines.join(" ");
 }
 
@@ -36,5 +38,5 @@ export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture,
   const who = self ? "I" : name;
   const verb = m.daysRemaining > 0 ? (self ? "will reach" : "reaches") : m.daysRemaining === 0 ? (self ? "reach" : "reaches") : (self ? "reached" : "reached");
   const when = m.daysRemaining > 0 ? ` in ${fmt(m.daysRemaining)} days` : m.daysRemaining === 0 ? " today" : "";
-  return `✨ ${who} ${verb} Day ${fmt(m.dayNumber)}${when}: ${m.title}.\n\n"${verse.text}" — ${verse.ref} (KJV)`;
+  return `✨ ${who} ${verb} Day ${fmt(m.dayNumber)}${when}: ${m.title}.\n\n"${verse.text}" — ${verse.ref} (KJV)\n\n${APP_NAME}`;
 }

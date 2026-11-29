@@ -1,4 +1,6 @@
-# Chronos Grace
+# DayStar
+
+(Code folder and storage keys keep the earlier working name, `chronos-grace`, so saved data carries over.)
 
 A mobile-first, dark-mode PWA that counts the days you have lived and renders the days you have lived as a growing, luminous star cluster, paired with daily scripture and spoken blessings.
 

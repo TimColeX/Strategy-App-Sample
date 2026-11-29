@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Chronos Grace",
-        short_name: "Chronos Grace",
-        description: "Your life, numbered in days of grace.",
+        name: "DayStar",
+        short_name: "DayStar",
+        description: "Every day you have lived is a star. Today is your day star.",
         theme_color: "#07090F",
         background_color: "#07090F",
         display: "standalone",

@@ -35,7 +35,7 @@ const vec3 ROSE = vec3(1.0, 0.42, 0.58);
 const vec3 VIOLET = vec3(0.74, 0.45, 1.0);
 const vec3 BLUE = vec3(0.42, 0.66, 1.0);
 const vec3 NOW = vec3(0.86, 0.94, 1.0);      // most recent days
-const vec3 TODAY = vec3(0.9, 0.95, 1.0);     // the Today star
+const vec3 TODAY = vec3(1.0, 0.93, 0.74);    // the Today star: warm white-gold, the day star
 
 void main() {
   vec3 p = mix(position, aPosB, uMix);
@@ -79,15 +79,15 @@ void main() {
   }
   if (revealedToday > 0.5) {
     col = TODAY;
-    spike = 1.0;
+    spike = 2.0;   // the day star has its own, fuller look in the fragment shader
     size = 0.3 * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
-    col = mix(TODAY, vec3(0.55, 0.5, 1.0), 0.45);
+    col = mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5);   // a warm dawn glow around the day star
     size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
-    alpha = 0.55 + uPulse * 0.4 + uFlare * 0.4;
+    alpha = 0.85 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);
   }
   if (abs(aIndex - uSelected) < 0.5 && aHalo < 0.5) {
@@ -112,6 +112,10 @@ void main() {
   gl_PointSize = max(1.5, size * uScale / -mv.z);
   // Close up, ordinary stars stay crisp points; only Today and sparkle stars may grow large.
   if (spike < 0.5 && aHalo < 0.5) gl_PointSize = min(gl_PointSize, uPointCap);
+  // The day star always reads as the leading star, however far out the camera is.
+  float px = uPointCap / 22.0;   // device pixels per CSS-ish unit
+  if (revealedToday > 0.5 && aHalo < 0.5) gl_PointSize = max(gl_PointSize, 96.0 * px * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.6));
+  if (aHalo > 0.5) gl_PointSize = max(gl_PointSize, 190.0 * px * step(uToday, uReveal + 0.5) * (0.9 + 0.1 * breathPhase) * (1.0 + uFlare));
   gl_Position = projectionMatrix * mv;
   vColor = col;
   vAlpha = alpha * facing * uBreath;
@@ -134,7 +138,11 @@ void main() {
   // A crisp, bright centre with a faint glow around it, rather than one soft blur.
   float disc = 1.0 - smoothstep(0.16, 0.38, d);
   float glow = vHalo > 0.5 ? pow(core, 2.6) : disc + pow(core, 3.2) * 0.45;
-  if (vSpike > 0.5) {
+  if (vSpike > 1.5) {
+    // The day star: a broad white-gold core, a warm glow and long four-point rays.
+    float rays = (exp(-abs(c.y) * 70.0) * exp(-abs(c.x) * 3.0) + exp(-abs(c.x) * 70.0) * exp(-abs(c.y) * 2.4));
+    glow = exp(-d * d * 18.0) * 1.4 + exp(-d * 4.0) * 0.55 + rays * 1.1 * (1.0 - d);
+  } else if (vSpike > 0.5) {
     // Soft core + halo + four-point diffraction sparkle.
     float spikes = (exp(-abs(c.y) * 110.0) * exp(-abs(c.x) * 4.5) + exp(-abs(c.x) * 110.0) * exp(-abs(c.y) * 4.5));
     glow = exp(-d * d * 60.0) + exp(-d * 7.0) * 0.35 + spikes * 0.9 * (1.0 - d);

@@ -3,6 +3,8 @@ import { fmt } from "../lib/dates";
 import { getInvite, MosaicInvite, submitEntry } from "../lib/mosaic";
 import { cloudEnabled } from "../lib/supabase";
 import { Mark } from "./icons";
+import { APP_NAME } from "../lib/brand";
+import { AnchorVerse } from "./AnchorVerse";
 
 const MAX_SECONDS = 10;
 
@@ -48,8 +50,9 @@ export function GuestBless({ id }: { id: string }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(22,33,63,0.95),transparent_75%)]" />
       <div className="pointer-events-none absolute left-1/2 top-28 h-40 w-40 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,248,231,0.9)_0%,rgba(245,176,65,0.35)_30%,transparent_70%)] blur-sm" />
       <div className="relative mx-auto max-w-md">
-        <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">Chronos Grace</span></div>
+        <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">{APP_NAME}</span></div>
         <div className="mt-48">{children}</div>
+        <AnchorVerse className="mt-12" />
       </div>
     </main>
   );

@@ -234,6 +234,16 @@ function LifeCloud({
     [],
   );
 
+  /** Turn the cluster about its axis so Today sits on the side facing the camera. */
+  const faceToday = () => {
+    if (todayIndex < 0 || !group.current) return;
+    const b = geom.getAttribute("aPosB").array as Float32Array;
+    const todayAz = Math.atan2(b[todayIndex * 3], b[todayIndex * 3 + 2]);
+    const camAz = Math.atan2(VIEW_DIR[0], VIEW_DIR[2]);
+    // Near side, a little right of centre, so it shines against dark sky rather than the bright core.
+    group.current.rotation.y = camAz + 0.65 - todayAz;
+  };
+
   // --- Onboarding formation: scattered → cluster ---------------------------
   const morph = useRef({ start: performance.now(), duration: 3800 });
   const guideBuf = useMemo(() => new Float32Array(3), []);
@@ -280,12 +290,15 @@ function LifeCloud({
       u.uBloomWidth.value = 1;
     }
     if (todayIndex >= 0 && openedWithProfile.current && !snapped.current) {
-      // Returning user: start already framed, no fly-in.
+      // Returning user: start already framed, no fly-in, with the cluster turned
+      // so the day star (Today) is on the near side, facing you.
       snapped.current = true;
+      faceToday();
       camera.position.copy(new THREE.Vector3(...VIEW_DIR).normalize().multiplyScalar(lifetimeRef.current));
       camera.lookAt(0, 0, 0);
     } else if (todayIndex >= 0) {
       // Fly in from the far onboarding vantage to the whole-life view.
+      faceToday();
       startFlight(ORIGIN, new THREE.Vector3(...VIEW_DIR), lifetimeRef.current, 2800);
     }
   }, [todayIndex, material]);

@@ -105,8 +105,10 @@ void main() {
     col = mix(col, TODAY, 0.2 * swell);
   }
 
-  // Unlived days are never drawn.
-  alpha *= max(lived, max(revealedToday, aHalo));
+  // Unlived days are never drawn, except a future day found by search: a gold star.
+  float chosen = 1.0 - step(0.5, abs(aIndex - uSelected));
+  if (chosen > 0.5 && lived < 0.5 && isToday < 0.5) col = vec3(1.0, 0.8, 0.45);
+  alpha *= max(max(lived, chosen * (1.0 - aHalo)), max(revealedToday, aHalo));
 
   size *= 1.0 + uPulse * 0.55;
   gl_PointSize = max(1.5, size * uScale / -mv.z);

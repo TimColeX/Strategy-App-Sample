@@ -7,7 +7,7 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconChevronUp, IconClose, IconList, IconPlay, IconViewCluster, IconViewStar, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { IconChevronUp, IconClose, IconList, IconPlay, IconViewStar, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
@@ -23,6 +23,9 @@ import { APP_NAME } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { syncReminders } from "./lib/push";
+import type { DayHit } from "./lib/daySearch";
+import { DaySearch } from "./components/DaySearch";
+import { AboutCard } from "./components/AboutCard";
 import { loadVerseText } from "./lib/verseText";
 import { SCRIPTURES } from "./data/scriptures";
 import { BibleView } from "./components/bible/BibleView";
@@ -77,6 +80,14 @@ export default function App() {
   const [bibleNav, setBibleNav] = useState<{ ref: Ref; nonce: number } | null>(null);
   const goTab = (t: Tab) => { if (t === "bible") setBibleVisited(true); setTab(t); };
   const [view, setView] = useState<"today" | "lifetime">("lifetime");
+  // Search (from the star button) and About (from the gold mark).
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  /** A day found by search: the sky is parked on its star and the header shows it. */
+  const [found, setFound] = useState<DayHit | null>(null);
+  /** The result shrinking into a point of light on its way to the star. */
+  const [flyer, setFlyer] = useState<{ from: DOMRect; key: number } | null>(null);
+  const [landedPulse, setLandedPulse] = useState(0);
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
   const [justOnboarded, setJustOnboarded] = useState(false);
@@ -213,7 +224,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [milestones, dayNumber, inclusive, total, profile?.birthDate]);
 
-  const selectedIndex = overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : -100;
+  const selectedIndex = overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : found ? found.index : -100;
+  const searchCtx = useMemo(() => (birth ? { birth, today, inclusive, maxIndex: total - 1 } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile?.birthDate, todayISO, inclusive, total]);
 
   // --- Count-up on first reveal -------------------------------------------
   const REVEAL_MS = 2600;
@@ -250,11 +264,19 @@ export default function App() {
     if (m) openMilestone(m);
   }, [inclusive, todayIndex, details, milestoneToday, today, age, openMilestone]);
 
-  const toggleView = () => {
-    const next = view === "today" ? "lifetime" : "today";
-    setView(next);
-    scene.current?.focus(todayIndex, next === "today");
+  /** Search picked a day: the row becomes a point of light that flies to the star while the camera travels there. */
+  const flyToDay = (hit: DayHit, from: DOMRect) => {
+    setSearchOpen(false);
+    setFound(null);
+    setFlyer({ from, key: Date.now() });
+    scene.current?.focus(hit.index, true);
+    setTimeout(() => { setFlyer(null); setFound(hit); setLandedPulse(Date.now()); }, 1150);
   };
+  const backToToday = () => { setSearchOpen(false); setFound(null); setView("today"); scene.current?.focus(todayIndex, true); };
+  const showWholeLife = () => { setSearchOpen(false); setFound(null); setView("lifetime"); scene.current?.focus(todayIndex, false); };
+  const foundMilestone = found ? details.find((d) => d.dayNumber === found.dayNumber) : undefined;
+  // Leaving Home lets go of a found day.
+  useEffect(() => { if (tab !== "home") { setFound(null); setSearchOpen(false); setAboutOpen(false); } }, [tab]);
 
   // The ambient sound steps back while a blessing is speaking.
   useEffect(() => { ambient.duck(speaking !== "idle"); }, [speaking]);
@@ -395,16 +417,30 @@ export default function App() {
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
-              <span className="pointer-events-auto grid h-11 w-11 place-items-center"><Mark className="opacity-85" /></span>
+              <button onClick={() => { setSearchOpen(false); setAboutOpen(true); }} aria-label={`About ${APP_NAME}`} aria-expanded={aboutOpen}
+                className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full transition active:scale-95"><Mark className="opacity-85" /></button>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
                 <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>
-                <p className="text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] text-[#F3E3BC] tabular-nums [text-shadow:0_0_24px_rgba(245,176,65,0.25)]">{fmt(shownDay)}</p>
-                <p className="mt-0.5 text-[11px] text-slate-400">{formatAge(age)}</p>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.p key={found ? `f${found.dayNumber}` : "today"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
+                    className="text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] text-[#F3E3BC] tabular-nums [text-shadow:0_0_24px_rgba(245,176,65,0.25)]">
+                    {fmt(found ? found.dayNumber : shownDay)}
+                  </motion.p>
+                </AnimatePresence>
+                <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : formatAge(age)}</p>
+                {found && (
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
+                    {foundMilestone && (
+                      <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>
+                    )}
+                    <button onClick={backToToday} className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11.5px] text-slate-300">Back to today</button>
+                  </motion.div>
+                )}
               </motion.div>
               <div className="pointer-events-auto flex flex-col items-end gap-2">
-                <button onClick={toggleView} aria-label={view === "today" ? "Show my whole life" : "Show my newest star"} title={view === "today" ? "Whole life" : "My newest star"}
-                  className="glass-soft grid h-11 w-11 place-items-center rounded-full text-[#E8D5A8]">
-                  {view === "today" ? <IconViewCluster width={20} height={20} /> : <IconViewStar width={20} height={20} />}
+                <button onClick={() => { setAboutOpen(false); setSearchOpen((o) => !o); }} aria-label="Find a day" aria-expanded={searchOpen} title="Find a day"
+                  className={`glass-soft grid h-11 w-11 place-items-center rounded-full transition active:scale-95 ${searchOpen ? "text-gold" : "text-[#E8D5A8]"}`}>
+                  <IconViewStar width={20} height={20} />
                 </button>
                 {sound.available && (
                   <button className="glass-soft grid h-11 w-11 place-items-center rounded-full text-slate-300" aria-label={sound.enabled ? "Turn ambient sound off" : "Turn ambient sound on"} aria-pressed={sound.enabled}
@@ -415,6 +451,28 @@ export default function App() {
               </div>
             </div>
           </motion.header>
+
+          <AnimatePresence>
+            {searchOpen && searchCtx && (
+              <DaySearch key="search" ctx={searchCtx} onPick={flyToDay} onToday={backToToday} onWholeLife={showWholeLife} onClose={() => setSearchOpen(false)} />
+            )}
+            {aboutOpen && <AboutCard key="about" dayNumber={dayNumber} onClose={() => setAboutOpen(false)} />}
+          </AnimatePresence>
+
+          {/* The picked result, shrinking into a point of light that settles on its star (screen centre). */}
+          <AnimatePresence>
+            {flyer && (
+              <motion.div key={flyer.key} aria-hidden className="pointer-events-none fixed z-40 border border-gold/60"
+                initial={{ left: flyer.from.left, top: flyer.from.top, width: flyer.from.width, height: flyer.from.height, borderRadius: 14, backgroundColor: "rgba(245,176,65,0.22)", opacity: 1 }}
+                animate={{ left: window.innerWidth / 2 - 5, top: window.innerHeight / 2 - 5, width: 10, height: 10, borderRadius: 999, backgroundColor: "rgba(255,243,214,1)", boxShadow: "0 0 22px 8px rgba(245,176,65,0.8)" }}
+                exit={{ opacity: 0, transition: { duration: 0.3 } }}
+                transition={{ duration: 1.1, ease: [0.6, 0, 0.2, 1] }} />
+            )}
+          </AnimatePresence>
+          {landedPulse > 0 && found && (
+            <motion.div key={landedPulse} aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold/80"
+              initial={{ opacity: 0.9, scale: 0.4 }} animate={{ opacity: 0, scale: 2.6 }} transition={{ duration: 1.6, ease: "easeOut" }} />
+          )}
 
           {/* Bottom: one slim pill (play · today's verse · details) and the Bible line */}
           <motion.section
@@ -556,7 +614,7 @@ export default function App() {
       <AnimatePresence>
         {overlay?.kind === "milestone" && profile && (
           <MilestoneCard key="m" m={overlay.m} isToday={overlay.m.daysRemaining === 0} ownerName={profile.name}
-            onClose={() => { setOverlay(null); scene.current?.focus(todayIndex, view === "today"); }}
+            onClose={() => { setOverlay(null); if (found) scene.current?.focus(found.index, true); else scene.current?.focus(todayIndex, view === "today"); }}
             onShare={() => share(overlay.m, { name: profile.name, self: true })} />
         )}
         {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={(m) => { setTab("home"); openMilestone(m); }} onClose={() => setOverlay(null)} />}

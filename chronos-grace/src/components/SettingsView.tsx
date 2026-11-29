@@ -14,16 +14,6 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
   const [confirmReset, setConfirmReset] = useState(false);
   const validDate = (() => { const b = parseISODate(date); return !!b && toUTCDay(b) <= toUTCDay(localToday()); })();
 
-  const toggleGyro = async () => {
-    if (!profile.gyroParallax) {
-      const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-      if (D.requestPermission) {
-        try { if ((await D.requestPermission()) !== "granted") return; } catch { return; }
-      }
-    }
-    onSave({ ...profile, gyroParallax: !profile.gyroParallax });
-  };
-
   return (
     <Panel title="Settings" onClose={onClose}>
       <div className="space-y-5">
@@ -38,8 +28,6 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
             onBlur={() => validDate && onSave({ ...profile, birthDate: date })} />
         </label>
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
-        <Toggle label="Show unlived days" hint="Turn off to see only the days you've lived, plus your next milestone." on={profile.showFuture} onClick={() => onSave({ ...profile, showFuture: !profile.showFuture })} />
-        <Toggle label="Tilt parallax (Helix mode)" hint="Uses your phone's gyroscope for subtle depth." on={profile.gyroParallax} onClick={toggleGyro} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version (public domain). Your data never leaves this device.
         </div>

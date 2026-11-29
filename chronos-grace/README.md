@@ -1,6 +1,6 @@
 # Chronos Grace
 
-A mobile-first, dark-mode PWA that counts the days you have lived and renders your whole lifespan as a luminous 3D object, paired with daily scripture and spoken blessings.
+A mobile-first, dark-mode PWA that counts the days you have lived and renders the days you have lived as a growing, luminous star cluster, paired with daily scripture and spoken blessings.
 
 ```bash
 cd chronos-grace
@@ -8,24 +8,20 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # date + milestone engine tests
 npm run build    # production PWA in dist/
+npm run build:single  # one self-contained HTML file for quick phone previews
 ```
 
 ## What's built (Phase 1 + parts of Phase 2/3, all on-device)
 
 - **Date and milestone engine** (`src/lib/dates.ts`, `src/lib/milestones.ts`): UTC-midnight normalised, DST-safe, inclusive toggle, leap-day birthdays. Milestones are every 1,000 days (major every 5,000), repeating and sequential digits, powers of two, 1 billion seconds, 500,000 hours and 2 billion seconds. Each gets its date, weekday, age at the milestone and a countdown.
-- **3D engine** (`src/three/`): 30,000+ day nodes in a single GPU point cloud with a custom glow shader, so the whole sky is one draw call. It has three morphing geometries:
-  - Constellation Sphere (Fibonacci lattice)
-  - Orbital Armillary (decade, month and day rings that lock into alignment when you open a milestone)
-  - Golden Helix (one turn per year, with optional gyroscope parallax)
-
-  The scene also has a pulsing Today star, beacon milestones, tap-to-select, drag inertia, pinch zoom, haptic ticks while scrubbing across milestones, and a Today/Lifetime camera toggle.
+- **Expanding Starfield** (`src/three/`): every lived day is one gold star in a round, organic cluster, drawn in a single GPU point cloud with a custom glow shader. A day's position depends only on its own number, so the cluster grows outward without moving existing stars and has no lifespan limit. Unlived days are never drawn. The next round thousand and the next 5,000-day mark are distant cyan guiding stars, which drift in as the day approaches.
+  - Motion is layered: a slow drift (about 4 minutes per turn) with a gentle sway, a shared 6-second breath (92–100% brightness), and a bloom ripple from the core to Today once a day. It respects Reduce Motion and drops to about 30 fps when idle.
+  - Tap a past milestone, a guiding star or Today to fly to it. Drag to spin, pinch to zoom, with haptic ticks while scrubbing across milestones.
 - **Scripture**: 129 curated KJV (public domain) verses, matched to milestones and life stage.
 - **Spoken blessing**: the browser's speech synthesis reads a personalised blessing, and its word boundaries make the stars pulse in time.
-- **Share card**: a 1080×1920 PNG built from a snapshot of your sphere. It opens the native share sheet where available and downloads otherwise.
+- **Share card**: a 1080×1920 PNG built from a snapshot of your star cluster. It opens the native share sheet where available and downloads otherwise.
 - **Circle of Blessings**: saves family birthdates locally, ranks their upcoming milestones, and has a one-tap "Send blessing" (share sheet, or WhatsApp as a fallback).
 - **PWA**: installable, works offline.
-
-- **Hide unlived days** (Settings): fades the future, keeping today and the next milestone beacon.
 
 ### Cloud features (Supabase + Fish Audio)
 

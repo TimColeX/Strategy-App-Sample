@@ -5,18 +5,6 @@ const base = (p: SVGProps<SVGSVGElement>) => ({
   strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, ...p,
 });
 
-export const IconSphere = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><ellipse cx="12" cy="12" rx="8.5" ry="3.2" /><ellipse cx="12" cy="12" rx="3.2" ry="8.5" /></svg>
-);
-export const IconGalaxy = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><path d="M12 12c0-2 2-3.5 4-3s3.5 3 2.5 5.5S14 19 11 18.5 5.5 15 5.5 11.5 8.5 4.5 13 4.5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19.5" cy="5" r=".8" fill="currentColor" /></svg>
-);
-export const IconArmillary = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><ellipse cx="12" cy="12" rx="8.5" ry="3.5" transform="rotate(-30 12 12)" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>
-);
-export const IconHelix = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><path d="M5 20c4 0 10-2 10-4s-8-1.5-8-4 7-2.5 7-4.5S11 5 9.5 4" /><path d="M4 21h16" /></svg>
-);
 export const IconCircle = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="9" cy="9" r="3" /><circle cx="16.5" cy="10.5" r="2.4" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><path d="M14.5 15.3c.6-.2 1.3-.3 2-.3 2 0 3.6 1.2 4.2 3.5" /></svg>
 );

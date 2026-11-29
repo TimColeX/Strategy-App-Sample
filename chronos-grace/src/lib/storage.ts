@@ -1,13 +1,7 @@
-export type Geometry = "expanding_starfield" | "constellation_sphere" | "orbital_armillary" | "golden_helix";
-
 export interface UserProfile {
   name: string;
   birthDate: string; // YYYY-MM-DD
   inclusiveCount: boolean;
-  preferredGeometry: Geometry;
-  gyroParallax: boolean;
-  /** Show the translucent unlived (future) days. */
-  showFuture: boolean;
 }
 
 export interface CircleMember {
@@ -39,7 +33,8 @@ function write(key: string, value: unknown) {
 
 export const loadProfile = () => {
   const p = read<UserProfile>(PROFILE_KEY);
-  return p ? ({ ...p, gyroParallax: p.gyroParallax ?? false, showFuture: p.showFuture ?? true } as UserProfile) : null;
+  // Profiles saved by older versions may carry view settings that no longer exist; keep only what is used.
+  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount } : null;
 };
 export const saveProfile = (p: UserProfile) => write(PROFILE_KEY, p);
 export const clearProfile = () => {

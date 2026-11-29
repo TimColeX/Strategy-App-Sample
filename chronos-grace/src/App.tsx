@@ -6,21 +6,15 @@ import { MilestoneCard, MilestoneList } from "./components/MilestoneViews";
 import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
-import { IconArmillary, IconGalaxy, IconCircle, IconHelix, IconList, IconPlay, IconSettings, IconShare, IconSphere, IconStop, Mark } from "./components/icons";
+import { IconCircle, IconList, IconPlay, IconSettings, IconShare, IconStop, Mark } from "./components/icons";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
 import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
-import { CircleMember, Geometry, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
+import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
 import { dailyBlessing, shareMessage } from "./lib/blessing";
 import { speak, speechSupported } from "./lib/speech";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 
-const GEOMETRIES: { key: Geometry; label: string; Icon: typeof IconSphere }[] = [
-  { key: "expanding_starfield", label: "Starfield", Icon: IconGalaxy },
-  { key: "constellation_sphere", label: "Sphere", Icon: IconSphere },
-  { key: "orbital_armillary", label: "Armillary", Icon: IconArmillary },
-  { key: "golden_helix", label: "Helix", Icon: IconHelix },
-];
 
 type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "circle" } | { kind: "settings" } | null;
 
@@ -57,7 +51,6 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
   const [circle, setCircle] = useState<CircleMember[]>(() => loadCircle());
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [geoMenu, setGeoMenu] = useState(false);
   const [view, setView] = useState<"today" | "lifetime">("lifetime");
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
@@ -113,9 +106,8 @@ export default function App() {
   const nextMajor = birth ? nextMilestone(milestones, dayNumber, ["major", "round"]) : undefined;
   const nextDetail = nextMajor && birth ? detail(nextMajor, birth, today, inclusive) : undefined;
   const verse = scriptureForDay(dayNumber, age.years, milestoneToday);
-  const geometry = profile?.preferredGeometry ?? "expanding_starfield";
-  // Starfield: the next round thousand and the next 5,000-day mark shine as distant guiding stars.
-  const nebulaIndices = useMemo(() => {
+  // The next round thousand and the next 5,000-day mark shine as distant guiding stars.
+  const guideIndices = useMemo(() => {
     if (!birth) return [];
     const picks = [nextMilestone(milestones, dayNumber, ["major", "round"]), ...milestones.filter((m) => m.kind === "major" && m.dayNumber > dayNumber).slice(0, 1)];
     return [...new Set(picks.filter(Boolean).map((m) => m!.dayNumber - (inclusive ? 1 : 0)))].filter((i) => i < total);
@@ -123,19 +115,6 @@ export default function App() {
   }, [milestones, dayNumber, inclusive, total, profile?.birthDate]);
 
   const selectedIndex = overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : -100;
-  const armillaryTarget = overlay?.kind === "milestone" ? overlay.m.date : today;
-  const armillaryDates = useMemo(() => {
-    const t = armillaryTarget;
-    const startOfYear = { y: t.y, m: 1, d: 1 };
-    return {
-      ageYears: birth ? ageOn(birth, t).years : 0,
-      month: t.m,
-      day: t.d,
-      dayOfYear: diffDays(startOfYear, t),
-      locked: overlay?.kind === "milestone",
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [armillaryTarget.y, armillaryTarget.m, armillaryTarget.d, profile?.birthDate, overlay?.kind]);
 
   // --- Count-up on first reveal -------------------------------------------
   const REVEAL_MS = 2600;
@@ -213,7 +192,6 @@ export default function App() {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
-  const setGeometry = (g: Geometry) => { if (profile) updateProfile({ ...profile, preferredGeometry: g }); setGeoMenu(false); setView("lifetime"); };
 
   // ------------------------------------------------------------------------
   return (
@@ -223,17 +201,12 @@ export default function App() {
         todayIndex={todayIndex}
         milestones={birth ? milestones : []}
         inclusive={inclusive}
-        geometry={geometry}
         selectedIndex={selectedIndex}
-        showFuture={profile?.showFuture ?? true}
-        nextMilestoneIndex={nextMajor ? nextMajor.dayNumber - (inclusive ? 1 : 0) : -100}
-        nebulaIndices={nebulaIndices}
+        guideIndices={guideIndices}
         revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
         breathing={speaking !== "playing"}
         reducedMotion={reducedMotion}
         pulse={pulse}
-        gyro={!!profile?.gyroParallax}
-        armillaryDates={armillaryDates}
         viewport={profile ? viewport : { top: 40, bottom: window.innerHeight * 0.45 }}
         handle={scene}
         onSelect={onSelectNode}
@@ -245,7 +218,7 @@ export default function App() {
             key="onboarding"
             onDone={(name, birthDate) => {
               setJustOnboarded(true);
-              updateProfile({ name, birthDate, inclusiveCount: false, preferredGeometry: "expanding_starfield", gyroParallax: false, showFuture: true });
+              updateProfile({ name, birthDate, inclusiveCount: false });
             }}
           />
         )}
@@ -262,24 +235,6 @@ export default function App() {
               <Mark className="opacity-80" />
             </div>
             <div className="flex items-center gap-1 opacity-70">
-              <div className="relative">
-                <button className="icon-btn" aria-label="Change geometry" aria-expanded={geoMenu} onClick={() => setGeoMenu((v) => !v)}>
-                  {(() => { const G = GEOMETRIES.find((g) => g.key === geometry)!.Icon; return <G />; })()}
-                </button>
-                <AnimatePresence>
-                  {geoMenu && (
-                    <motion.div className="glass absolute right-0 top-12 w-44 overflow-hidden rounded-2xl p-1"
-                      initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }}>
-                      {GEOMETRIES.map(({ key, label, Icon }) => (
-                        <button key={key} onClick={() => setGeometry(key)}
-                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${geometry === key ? "bg-gold/10 text-gold" : "text-slate-200 hover:bg-white/5"}`}>
-                          <Icon width={20} height={20} /> {label}
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
               <button className="icon-btn" aria-label="Circle of Blessings" onClick={() => setOverlay({ kind: "circle" })}><IconCircle /></button>
               <button className="icon-btn" aria-label="Settings" onClick={() => setOverlay({ kind: "settings" })}><IconSettings /></button>
             </div>

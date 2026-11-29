@@ -24,7 +24,12 @@ export default defineConfig({
           { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,mp3,m4a}"], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2,mp3,m4a}"],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // Bible books are cached as they're read, so anything opened once works offline.
+        runtimeCaching: [{ urlPattern: /\/bible\/.*\.json$/, handler: "CacheFirst", options: { cacheName: "bible-text", expiration: { maxEntries: 200 } } }],
+      },
     }),
   ],
   test: { root: "." },

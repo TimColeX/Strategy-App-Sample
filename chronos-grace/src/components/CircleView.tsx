@@ -2,7 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { Panel } from "./Panel";
+import { Page } from "./Page";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
@@ -14,13 +14,12 @@ interface Row {
 }
 
 export function CircleView({
-  members, inclusive, onChange, onBless, onClose,
+  members, inclusive, onChange, onBless,
 }: {
   members: CircleMember[];
   inclusive: boolean;
   onChange: (m: CircleMember[]) => void;
   onBless: (member: CircleMember, m: MilestoneDetail) => void;
-  onClose: () => void;
 }) {
   const [adding, setAdding] = useState(members.length === 0);
   const today = localToday();
@@ -38,7 +37,7 @@ export function CircleView({
   }, [members, inclusive]);
 
   return (
-    <Panel title="Circle of Blessings" onClose={onClose}>
+    <Page eyebrow="Circle" title="Circle of Blessings">
       <p className="mb-4 text-sm text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
       <ul className="space-y-3">
         {rows.map(({ member, dayNumber, next }) => (
@@ -70,7 +69,7 @@ export function CircleView({
       ) : (
         <button onClick={() => setAdding(true)} className="btn-primary mt-4 w-full">Add someone</button>
       )}
-    </Panel>
+    </Page>
   );
 }
 

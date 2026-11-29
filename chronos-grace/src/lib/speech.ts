@@ -81,13 +81,18 @@ function playWithAnalyser(blob: Blob, pulse: Pulse, onEnd: () => void): Stop {
   return finish;
 }
 
+/** The most natural-sounding English voice the device offers. */
+export function pickVoice(): SpeechSynthesisVoice | undefined {
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  return [/natural/i, /neural/i, /premium/i, /enhanced/i, /samantha/i, /daniel/i, /google/i].map((p) => voices.find((v) => p.test(v.name))).find(Boolean) ?? voices[0];
+}
+
 function speakWithBrowser(text: string, pulse: Pulse, onEnd: () => void): Stop {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.rate = 0.88;
   u.pitch = 0.95;
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
-  u.voice = [/natural/i, /neural/i, /samantha/i, /daniel/i, /google/i].map((p) => voices.find((v) => p.test(v.name))).find(Boolean) ?? voices[0] ?? null;
+  u.voice = pickVoice() ?? null;
   let raf = 0;
   const decay = () => { pulse.current *= 0.9; raf = requestAnimationFrame(decay); };
   raf = requestAnimationFrame(decay);

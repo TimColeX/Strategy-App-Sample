@@ -1,10 +1,12 @@
 import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { IconClose } from "./icons";
 
 /** Full-height frosted panel that slides up over the sanctuary. */
 export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
+  // Rendered at the top level so a sheet always covers the tab bar, whichever screen opened it.
+  return createPortal(
     <motion.div
       className="fixed inset-0 z-40 flex flex-col justify-end"
       initial={{ opacity: 0 }}
@@ -34,7 +36,8 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
         </header>
         <div className="overflow-y-auto overscroll-contain px-6 pb-8">{children}</div>
       </motion.section>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 

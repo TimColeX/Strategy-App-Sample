@@ -7,7 +7,7 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconCircle, IconList, IconPlay, IconSettings, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { IconList, IconPlay, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
@@ -20,10 +20,14 @@ import { mayPromptForTip, noteFirstOpen, notePromptShown } from "./lib/monetizat
 import { track } from "./lib/events";
 import { SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME } from "./lib/brand";
+import { TabBar, type Tab } from "./components/TabBar";
+import { BibleView } from "./components/bible/BibleView";
+import { parseRef, type Ref } from "./lib/bible";
+import { renderVerseCard } from "./lib/shareCard";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 
 
-type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "circle" } | { kind: "settings" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
+type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
 function useToday(): YMD {
@@ -59,6 +63,10 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
   const [circle, setCircle] = useState<CircleMember[]>(() => loadCircle());
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [tab, setTab] = useState<Tab>("home");
+  const [bibleVisited, setBibleVisited] = useState(false);
+  const [bibleNav, setBibleNav] = useState<{ ref: Ref; nonce: number } | null>(null);
+  const goTab = (t: Tab) => { if (t === "bible") setBibleVisited(true); setTab(t); };
   const [view, setView] = useState<"today" | "lifetime">("lifetime");
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
@@ -123,7 +131,7 @@ export default function App() {
     if (dialog) ro.observe(dialog);
     window.addEventListener("resize", measure);
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [overlay, expanded]);
+  }, [overlay, expanded, tab]);
 
   const updateProfile = (p: UserProfile) => { setProfile(p); saveProfile(p); };
   const updateCircle = (c: CircleMember[]) => { setCircle(c); saveCircle(c); };
@@ -234,6 +242,22 @@ export default function App() {
   const todayAsMilestone = (): MilestoneDetail =>
     milestoneToday ?? { dayNumber, kind: "round", title: "A Day of Grace", subtitle: "", date: today, age, daysRemaining: 0 };
 
+  /** Open a passage in the Bible tab (e.g. today's verse). */
+  const openInBible = (reference: string) => {
+    const ref = parseRef(reference);
+    if (!ref) return;
+    setBibleNav({ ref, nonce: Date.now() });
+    goTab("bible");
+  };
+
+  const shareVerse = async (text: string, reference: string, translation: string) => {
+    flash("Preparing your card…");
+    const blob = await renderVerseCard({ text, reference, translation, sceneSnapshot: scene.current?.snapshot() ?? null });
+    const result = await shareOrDownload(blob, `“${text}” ${reference} (${translation})\n\n${APP_NAME}`, `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`);
+    if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
+    else setToast("");
+  };
+
   const blessMember = async (member: CircleMember, m: MilestoneDetail) => {
     const v = scriptureForMilestone(m);
     const text = shareMessage(member.name, m, v, false) + `\n\nPraying a blessing over you, ${member.name}! 🙏`;
@@ -250,7 +274,11 @@ export default function App() {
   // ------------------------------------------------------------------------
   return (
     <main className="relative h-full w-full overflow-hidden bg-obsidian text-slate-100">
+      {/* The star sky: alive on Home; a still, softly blurred backdrop behind the other tabs. */}
+      <div className="absolute inset-0 transition-[filter,transform] duration-500 ease-out"
+        style={tab === "home" || !profile ? undefined : { filter: "blur(18px) brightness(0.55) saturate(1.1)", transform: "scale(1.08)" }}>
       <Scene
+        paused={!!profile && tab !== "home"}
         total={total}
         todayIndex={todayIndex}
         milestones={birth ? milestones : []}
@@ -266,6 +294,7 @@ export default function App() {
         handle={scene}
         onSelect={onSelectNode}
       />
+      </div>
 
       <AnimatePresence>
         {!profile && (
@@ -279,7 +308,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {profile && (
+      {profile && tab === "home" && (
         <>
           {/* Top bar */}
           <motion.header
@@ -296,15 +325,13 @@ export default function App() {
                   {sound.enabled ? <IconSound /> : <IconSoundOff />}
                 </button>
               )}
-              <button className="icon-btn" aria-label="Circle of Blessings" onClick={() => setOverlay({ kind: "circle" })}><IconCircle /></button>
-              <button className="icon-btn" aria-label="Settings" onClick={() => setOverlay({ kind: "settings" })}><IconSettings /></button>
             </div>
           </motion.header>
 
           {/* Bottom sanctuary sheet */}
           <motion.section
             ref={sheetRef}
-            className="absolute inset-x-0 bottom-0 z-20 mx-auto w-full max-w-xl px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto w-full max-w-xl px-3 pb-1"
             initial={{ y: 60, opacity: 0 }}
             animate={overlay ? { y: 40, opacity: 0, transition: { duration: 0.25 } } : { y: 0, opacity: 1, transition: { delay: justOnboarded ? 0.5 : 0, type: "spring", damping: 26 } }}
             style={{ pointerEvents: overlay ? "none" : "auto" }}
@@ -360,6 +387,9 @@ export default function App() {
                     <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-sm text-gold">✦ Today is {milestoneToday.title}!</p>
                   )}
                   <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} compact /></div>
+                  <button onClick={() => openInBible(verse.ref)} className="mt-2 flex w-full items-center justify-end gap-1 px-1 text-[13px] font-medium text-gold">
+                    Read in the Bible <span aria-hidden>›</span>
+                  </button>
                   {nextDetail && (
                     <button onClick={() => openMilestone(nextDetail)} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-[#9ff0dc]/20 bg-[#9ff0dc]/[0.05] px-4 py-3 text-left">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#9ff0dc] shadow-[0_0_12px_#9ff0dc]" />
@@ -389,23 +419,28 @@ export default function App() {
         </>
       )}
 
+      {profile && tab === "circle" && (
+        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} />
+      )}
+      {profile && tab === "you" && (
+        <SettingsView profile={profile} onSave={updateProfile}
+          onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); }}
+          onSupport={() => setOverlay({ kind: "support", source: "settings" })}
+          onMilestones={() => setOverlay({ kind: "list" })}
+          ambient={sound} />
+      )}
+      {profile && bibleVisited && (
+        <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} flash={flash} />
+      )}
+      {profile && <TabBar tab={tab} onChange={goTab} />}
+
       <AnimatePresence>
         {overlay?.kind === "milestone" && profile && (
           <MilestoneCard key="m" m={overlay.m} isToday={overlay.m.daysRemaining === 0} ownerName={profile.name}
             onClose={() => { setOverlay(null); scene.current?.focus(todayIndex, view === "today"); }}
             onShare={() => share(overlay.m, { name: profile.name, self: true })} />
         )}
-        {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={openMilestone} onClose={() => setOverlay(null)} />}
-        {overlay?.kind === "circle" && (
-          <CircleView key="c" members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} onClose={() => setOverlay(null)} />
-        )}
-        {overlay?.kind === "settings" && profile && (
-          <SettingsView key="s" profile={profile} onSave={updateProfile}
-            onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); }}
-            onClose={() => setOverlay(null)}
-            onSupport={() => setOverlay({ kind: "support", source: "settings" })}
-            ambient={sound} />
-        )}
+        {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={(m) => { setTab("home"); openMilestone(m); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}
       </AnimatePresence>

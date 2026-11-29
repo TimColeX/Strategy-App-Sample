@@ -1,0 +1,110 @@
+import { BOOKS } from "../data/books";
+
+export type Translation = "kjv" | "web";
+export const TRANSLATIONS: Record<Translation, { short: string; name: string }> = {
+  kjv: { short: "KJV", name: "King James Version" },
+  web: { short: "WEB", name: "World English Bible" },
+};
+
+export interface Verse {
+  n: number;           // verse number (1-based)
+  text: string;        // with inline marks (see below)
+  para: boolean;       // starts a paragraph / stanza
+  poetry: boolean;     // poetic lines (\n separated)
+}
+
+// Inline marks produced by scripts/build-bible.mjs
+export const ITALIC_OPEN = "⸢", ITALIC_CLOSE = "⸣";
+export const JESUS_OPEN = "⸤", JESUS_CLOSE = "⸥";
+
+export const bookName = (b: number) => BOOKS[b - 1][0];
+export const chapterCount = (b: number) => BOOKS[b - 1][2];
+export const isNewTestament = (b: number) => b >= 40;
+
+/** Plain text: marks removed, poetry lines joined. For speech, copying and share cards. */
+export const plain = (text: string) =>
+  text.replace(/[⸢-⸥]/g, "").replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+
+export interface Segment { text: string; italic: boolean; jesus: boolean }
+/** Split marked text into styled runs (newlines kept inside text). */
+export function segments(text: string): Segment[] {
+  const out: Segment[] = [];
+  let italic = false, jesus = false, buf = "";
+  const flush = () => { if (buf) out.push({ text: buf, italic, jesus }); buf = ""; };
+  for (const ch of text) {
+    if (ch === ITALIC_OPEN || ch === ITALIC_CLOSE || ch === JESUS_OPEN || ch === JESUS_CLOSE) {
+      flush();
+      if (ch === ITALIC_OPEN) italic = true;
+      else if (ch === ITALIC_CLOSE) italic = false;
+      else if (ch === JESUS_OPEN) jesus = true;
+      else jesus = false;
+    } else buf += ch;
+  }
+  flush();
+  return out;
+}
+
+// --- Loading ----------------------------------------------------------------
+type RawVerse = string | [string, number];
+const cache = new Map<string, Promise<RawVerse[][]>>();
+
+function loadBook(t: Translation, b: number): Promise<RawVerse[][]> {
+  const key = `${t}/${b}`;
+  let p = cache.get(key);
+  if (!p) {
+    p = fetch(`./bible/${t}/${b}.json`).then((r) => {
+      if (!r.ok) throw new Error(`Couldn't load ${bookName(b)} (${r.status})`);
+      return r.json().then((j: { c: RawVerse[][] }) => j.c);
+    });
+    p.catch(() => cache.delete(key)); // allow a retry after going back online
+    cache.set(key, p);
+  }
+  return p;
+}
+
+export async function loadChapter(t: Translation, b: number, c: number): Promise<Verse[]> {
+  const chapters = await loadBook(t, b);
+  return (chapters[c - 1] ?? []).map((raw, i) => {
+    const [text, flags] = typeof raw === "string" ? [raw, 0] : raw;
+    return { n: i + 1, text, para: (flags & 1) === 1, poetry: (flags & 2) === 2 };
+  });
+}
+
+/** Every verse of a translation, book by book, for search. Reports progress 0–1. */
+export async function* allVerses(t: Translation, onProgress?: (p: number) => void) {
+  for (let b = 1; b <= 66; b++) {
+    const chapters = await loadBook(t, b);
+    onProgress?.(b / 66);
+    for (let c = 0; c < chapters.length; c++) {
+      for (let v = 0; v < chapters[c].length; v++) {
+        const raw = chapters[c][v];
+        yield { b, c: c + 1, v: v + 1, text: typeof raw === "string" ? raw : raw[0] };
+      }
+    }
+  }
+}
+
+// --- References -------------------------------------------------------------
+export interface Ref { b: number; c: number; v?: number; vEnd?: number }
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const ALIASES: Record<string, number> = {};
+BOOKS.forEach(([name, short], i) => {
+  ALIASES[norm(name)] = i + 1;
+  ALIASES[norm(short)] = i + 1;
+});
+Object.assign(ALIASES, { psalm: 19, ps: 19, songofsongs: 22, song: 22, canticles: 22, revelations: 66, philemon: 57 });
+
+/** Parse references like "Psalm 90:12", "Philippians 4:6–7", "1 Peter 5:7", "Genesis 1". */
+export function parseRef(ref: string): Ref | null {
+  const m = /^\s*(\d?\s*[A-Za-z][A-Za-z .]*?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(ref);
+  if (!m) return null;
+  const b = ALIASES[norm(m[1])];
+  if (!b) return null;
+  const c = Number(m[2]);
+  if (c < 1 || c > chapterCount(b)) return null;
+  return { b, c, v: m[3] ? Number(m[3]) : undefined, vEnd: m[4] ? Number(m[4]) : undefined };
+}
+
+export const refLabel = (b: number, c: number, v?: number, vEnd?: number) =>
+  `${bookName(b)} ${c}${v ? `:${v}${vEnd && vEnd !== v ? `–${vEnd}` : ""}` : ""}`;

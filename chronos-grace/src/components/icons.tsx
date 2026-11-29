@@ -35,6 +35,39 @@ export const IconSound = (p: SVGProps<SVGSVGElement>) => (
 export const IconSoundOff = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></svg>
 );
+export const IconHome = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" /></svg>
+);
+export const IconBible = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M6 3.5h11.5a1 1 0 0 1 1 1V18H7a2 2 0 0 0-2 2V5a1.5 1.5 0 0 1 1-1.5z" /><path d="M5 20a2 2 0 0 0 2 1h11.5v-3" /><path d="M11.75 7v6M9.25 9.25h5" /></svg>
+);
+export const IconYou = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.9-3.6 3.7-5.5 7-5.5s6.1 1.9 7 5.5" /></svg>
+);
+export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+);
+export const IconBookmark = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" /></svg>
+);
+export const IconText = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M3 18 7.5 6h1L13 18M4.6 14h6.8" /><path d="M14.5 18l3-8h1l3 8M15.4 15.5h5.2" /></svg>
+);
+export const IconChevronLeft = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+);
+export const IconChevronRight = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+);
+export const IconChevronDown = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M6 9.5 12 15l6-5.5" /></svg>
+);
+export const IconCopy = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" /></svg>
+);
+export const IconHeadphones = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3.5" y="14" width="4" height="6.5" rx="1.5" /><rect x="16.5" y="14" width="4" height="6.5" rx="1.5" /></svg>
+);
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStarius" {...p}>
     <defs>

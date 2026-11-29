@@ -36,6 +36,8 @@ export interface SceneProps {
   breathing: boolean;
   /** Honour the OS "Reduce Motion" setting: no drift, sway or ripple, faint breath. */
   reducedMotion: boolean;
+  /** Stop rendering (another tab is showing the sky as a still, blurred backdrop). */
+  paused: boolean;
   pulse: MutableRefObject<number>;
   /** Free screen band (px from top) not covered by UI; the object is framed inside it. */
   viewport: { top: number; bottom: number };
@@ -167,7 +169,7 @@ function scatterLayout(n: number): Float32Array {
 
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
-  pulse, viewport, frameBottom, handle, onSelect, breathing, reducedMotion,
+  pulse, viewport, frameBottom, handle, onSelect, breathing, reducedMotion, paused,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
@@ -536,16 +538,21 @@ function LifeCloud({
   }, [camera]);
 
   // Battery: render at full rate only while something is happening; ~30 fps for idle drift and breath.
+  // While another tab is open the sky is a still, blurred backdrop: render nothing at all.
   const invalidate = useThree((st) => st.invalidate);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   useEffect(() => {
     let raf = 0, last = 0;
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop);
+      if (pausedRef.current) return;
       if (ts < hotUntil.current || ts - last >= 32) { last = ts; invalidate(); }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [invalidate]);
+  useEffect(() => { if (!paused) hotUntil.current = performance.now() + 600; }, [paused]);
 
   return (
     <>

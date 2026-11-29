@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; background: #07090F; }
+:root { --tabbar: calc(4.6rem + max(0.6rem, env(safe-area-inset-bottom))); }
 body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 @layer components {
@@ -19,6 +20,10 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
+  /* Tab pages sit over the blurred star sky; a gentle veil keeps text easy to read. */
+  .tab-page { background: linear-gradient(180deg, rgba(7, 9, 15, 0.38), rgba(7, 9, 15, 0.52)); }
+  .verse { -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0.04em 0.06em; }
+  .verse-glow { background-color: rgba(255, 238, 200, 0.10); box-shadow: 0 0 0 2px rgba(255, 238, 200, 0.06); }
   .glass-soft {
     background: rgba(34, 40, 52, 0.62);
     -webkit-backdrop-filter: blur(18px) saturate(120%);

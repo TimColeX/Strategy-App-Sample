@@ -44,6 +44,19 @@ Cloudflare Pages builds and serves the app straight from GitHub; every push rede
 
 `public/_headers` keeps the service worker uncached (so updates reach installed apps), caches hashed assets for a year, and allows the microphone only for this site (used by blessing links).
 
+### Tabs and the Bible
+
+Four tabs: **Home** (your stars), **Bible**, **Circle** (Circle of Blessings) and **You** (profile, milestones, support, settings). On every tab but Home the star sky stops rendering and shows as a still, blurred backdrop.
+
+The Bible tab reads the **KJV (1769)** and **World English Bible**, both public domain.
+- `scripts/build-bible.mjs` converts the `bible-kjv` and `world-english-bible` packages (data files only) into one JSON file per book in `public/bible/`. It runs automatically before `dev` and `build`; the output is not committed.
+- Books load on demand and are cached as they're read, so anything opened once works offline.
+- Reading: paragraphs and poetry, KJV italics, optional coloured words of Jesus, text size and spacing.
+- Tap verses to highlight (five colours), bookmark, copy, share as a 9:16 image, or listen from there. Highlights and bookmarks are stored on the device and show in both translations.
+- Listening uses the phone's own voice, verse by verse with the current verse highlighted; it can carry on into the next chapter. (Fish Audio can replace it later, cached per chapter.)
+- Search covers the whole translation; exact phrases rank first, and `"quoted phrase"` searches exactly.
+- "Read in the Bible" on the home card opens today's verse.
+
 ### Ambient sound
 
 A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`** (see `public/audio/README.md`); volume and fades are set in `src/lib/ambient.ts`. Until the file exists, the sound controls stay hidden.

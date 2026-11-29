@@ -1,0 +1,300 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { bookName, chapterCount, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
+import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
+import { readChapter } from "../../lib/bibleAudio";
+import { ambient } from "../../lib/ambient";
+import {
+  IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
+  IconPlay, IconSearch, IconShare, IconStop, IconText,
+} from "../icons";
+import { BookPicker, SavedSheet, SearchSheet, TextSettingsSheet } from "./BibleSheets";
+
+const SIZES = [17, 18.5, 20, 21.5, 23, 25];
+
+type Sheet = "books" | "search" | "saved" | "text" | null;
+
+export function BibleView({ active, nav, onShareImage, flash }: {
+  active: boolean;
+  /** Open a passage (e.g. from the home card). The nonce makes repeat taps work. */
+  nav: { ref: Ref; nonce: number } | null;
+  onShareImage: (text: string, reference: string, translation: string) => void;
+  flash: (msg: string) => void;
+}) {
+  const s = useReaderSettings();
+  const marks = useMarks();
+  const [verses, setVerses] = useState<Verse[] | null>(null);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [reading, setReading] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [glow, setGlow] = useState<{ from: number; to: number } | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stopReading = useRef<(() => void) | null>(null);
+  const pendingVerse = useRef<number | null>(null);
+  const autoplay = useRef(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  /** Scroll the text area (never the whole screen) so a verse sits in the middle. */
+  const scrollToVerse = (n: number, smooth = false) => {
+    const box = scroller.current;
+    const el = box?.querySelector<HTMLElement>(`[data-v="${n}"]`);
+    if (!box || !el) return false;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 + el.offsetHeight / 2;
+    box.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+    return true;
+  };
+
+  // --- Navigation -------------------------------------------------------------
+  const go = (b: number, c: number, verse?: number, vEnd?: number) => {
+    if (!autoplay.current) stop();
+    setSelected([]);
+    pendingVerse.current = verse ?? null;
+    if (verse) setGlow({ from: verse, to: vEnd ?? verse });
+    updateSettings({ b, c });
+  };
+  useEffect(() => {
+    if (nav) go(nav.ref.b, nav.ref.c, nav.ref.v, nav.ref.vEnd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav?.nonce]);
+
+  const prev = s.c > 1 ? { b: s.b, c: s.c - 1 } : s.b > 1 ? { b: s.b - 1, c: chapterCount(s.b - 1) } : null;
+  const next = s.c < chapterCount(s.b) ? { b: s.b, c: s.c + 1 } : s.b < 66 ? { b: s.b + 1, c: 1 } : null;
+
+  // --- Load chapter -------------------------------------------------------------
+  useEffect(() => {
+    let alive = true;
+    setVerses(null);
+    setError("");
+    loadChapter(s.t, s.b, s.c)
+      .then((v) => {
+        if (!alive) return;
+        setVerses(v);
+        requestAnimationFrame(() => {
+          const target = pendingVerse.current;
+          pendingVerse.current = null;
+          if (!(target && scrollToVerse(target))) scroller.current?.scrollTo({ top: 0 });
+          if (autoplay.current) { autoplay.current = false; start(1, v); }
+        });
+      })
+      .catch(() => alive && setError("This chapter couldn't load. Check your connection and try again."));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.t, s.b, s.c, reloadKey]);
+
+  useEffect(() => {
+    if (!glow) return;
+    const id = setTimeout(() => setGlow(null), 2600);
+    return () => clearTimeout(id);
+  }, [glow]);
+
+  // --- Listening ----------------------------------------------------------------
+  function stop() {
+    stopReading.current?.();
+    stopReading.current = null;
+    setReading(null);
+    ambient.duck(false);
+  }
+  function start(from: number, list = verses) {
+    if (!list?.length) return;
+    if (!("speechSynthesis" in window)) { flash("Listening isn't supported in this browser."); return; }
+    stopReading.current?.();
+    ambient.duck(true);
+    stopReading.current = readChapter(list, from, s.rate, {
+      onVerse: (n) => {
+        setReading(n);
+        scrollToVerse(n, true);
+      },
+      onFail: () => {
+        stopReading.current = null;
+        setReading(null);
+        ambient.duck(false);
+        flash("Listening isn't available on this device right now.");
+      },
+      onDone: () => {
+        stopReading.current = null;
+        if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
+        else { setReading(null); ambient.duck(false); }
+      },
+    });
+  }
+  useEffect(() => () => stopReading.current?.(), []);
+
+  // --- Selection actions ------------------------------------------------------------
+  const keys = selected.map((v) => verseKey(s.b, s.c, v));
+  const selectionRef = useMemo(() => {
+    if (!selected.length) return "";
+    const sorted = [...selected].sort((a, b) => a - b);
+    const contiguous = sorted.every((v, i) => i === 0 || v === sorted[i - 1] + 1);
+    return contiguous ? refLabel(s.b, s.c, sorted[0], sorted[sorted.length - 1]) : `${bookName(s.b)} ${s.c}:${sorted.join(", ")}`;
+  }, [selected, s.b, s.c]);
+  const selectionText = () =>
+    [...selected].sort((a, b) => a - b).map((n) => plain(verses?.find((v) => v.n === n)?.text ?? "")).join(" ");
+  const allBookmarked = keys.length > 0 && keys.every((k) => marks[k]?.bm);
+
+  const toggle = (n: number) => setSelected((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
+  const highlight = (h: HighlightKey | null) => { setMarks(keys, h ? { h } : "clear-highlight"); setSelected([]); };
+  const bookmark = () => { setMarks(keys, { bm: !allBookmarked }); flash(allBookmarked ? "Bookmark removed" : "Bookmarked"); setSelected([]); };
+  const copy = async () => {
+    const text = `“${selectionText()}” ${selectionRef} (${TRANSLATIONS[s.t].short})`;
+    try { await navigator.clipboard.writeText(text); flash("Copied"); } catch { flash("Couldn't copy on this device"); }
+    setSelected([]);
+  };
+  const share = () => { onShareImage(selectionText(), selectionRef, TRANSLATIONS[s.t].short); setSelected([]); };
+  const listenFrom = () => { const first = Math.min(...selected); setSelected([]); start(first); };
+
+  // --- Layout blocks: prose paragraphs and poetry stanzas --------------------------
+  const blocks = useMemo(() => {
+    const out: { poetry: boolean; verses: Verse[] }[] = [];
+    for (const v of verses ?? []) {
+      const last = out[out.length - 1];
+      if (!last || v.para || last.poetry !== v.poetry) out.push({ poetry: v.poetry, verses: [v] });
+      else last.verses.push(v);
+    }
+    return out;
+  }, [verses]);
+
+  const size = SIZES[s.size] ?? 20;
+
+  return (
+    <section aria-label="Bible" className="tab-page absolute inset-0 z-20 flex flex-col overflow-hidden" style={{ display: active ? undefined : "none" }}>
+      {/* Top bar */}
+      <header className="glass-soft z-10 mx-3 mt-[max(0.6rem,env(safe-area-inset-top))] flex items-center gap-1 rounded-[22px] px-2 py-1.5">
+        <div role="group" aria-label="Translation" className="flex shrink-0 rounded-full bg-white/[0.05] p-0.5 text-[11px] font-semibold tracking-[0.08em]">
+          {(Object.keys(TRANSLATIONS) as Translation[]).map((t) => (
+            <button key={t} onClick={() => { stop(); updateSettings({ t }); }} aria-pressed={s.t === t}
+              className={`rounded-full px-2.5 py-1.5 transition ${s.t === t ? "bg-gold/20 text-gold" : "text-slate-400"}`}>
+              {TRANSLATIONS[t].short}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => setSheet("books")} className="mx-auto flex min-w-0 items-center gap-1 rounded-full px-3 py-1.5 text-[15px] font-medium text-slate-100">
+          <span className="truncate">{bookName(s.b)} {s.c}</span>
+          <IconChevronDown width={16} height={16} className="shrink-0 text-gold" />
+        </button>
+        <button className="icon-btn p-2" aria-label="Search the Bible" onClick={() => setSheet("search")}><IconSearch width={20} height={20} /></button>
+        <button className="icon-btn p-2" aria-label="Highlights and bookmarks" onClick={() => setSheet("saved")}><IconBookmark width={20} height={20} /></button>
+        <button className="icon-btn p-2" aria-label="Text and listening settings" onClick={() => setSheet("text")}><IconText width={20} height={20} /></button>
+      </header>
+
+      {/* Chapter text */}
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <article className="mx-auto max-w-[38rem] px-6 pb-[calc(var(--tabbar)+7rem)] pt-8"
+          style={{ fontSize: size, lineHeight: s.spacious ? 1.95 : 1.72 }}>
+          <p className="text-center text-[11px] font-medium uppercase tracking-[0.32em] text-gold/80">{bookName(s.b)}</p>
+          <p className="mb-6 text-center font-serif text-[56px] font-medium leading-none text-star/90 [font-variant-numeric:lining-nums]">{s.c}</p>
+
+          {error && (
+            <div className="rounded-2xl bg-white/[0.04] p-5 text-center text-[15px] text-slate-300">
+              {error}
+              <button onClick={() => setReloadKey((k) => k + 1)} className="btn-ghost mt-4 w-full">Try again</button>
+            </div>
+          )}
+          {!verses && !error && <div className="mx-auto mt-10 h-1 w-24 animate-pulse rounded-full bg-gold/30" />}
+
+          <div className="font-reading text-slate-100">
+            {blocks.map((blk, i) => (
+              <p key={i} className={blk.poetry ? "mb-4 pl-6" : "mb-4 indent-0"}>
+                {blk.verses.map((v) => {
+                  const m = marks[verseKey(s.b, s.c, v.n)];
+                  const hl = m?.h ? HIGHLIGHTS.find((h) => h.key === m.h)?.css : undefined;
+                  const isSel = selected.includes(v.n);
+                  const isRead = reading === v.n;
+                  const isGlow = glow && v.n >= glow.from && v.n <= glow.to;
+                  return (
+                    <Fragment key={v.n}>
+                      <span data-v={v.n} onClick={() => toggle(v.n)}
+                        className={`verse cursor-pointer rounded-[4px] transition-colors duration-300 ${blk.poetry ? "-indent-6 block whitespace-pre-line" : ""} ${isSel ? "underline decoration-gold/80 decoration-dotted decoration-2 underline-offset-[5px]" : ""} ${isRead || isGlow ? "verse-glow" : ""}`}
+                        style={hl ? { backgroundColor: hl } : undefined}>
+                        <sup className="mr-1 select-none font-sans text-[0.58em] font-semibold text-gold/85">
+                          {v.n}{m?.bm && <span aria-label="bookmarked" className="ml-0.5 text-gold">▾</span>}
+                        </sup>
+                        {segments(v.text).map((seg, j) => (
+                          <span key={j} className={`${seg.italic ? "italic text-slate-300" : ""} ${seg.jesus && s.jesusColour ? "text-[#F2BBA6]" : ""}`}>{seg.text}</span>
+                        ))}
+                      </span>
+                      {!blk.poetry && " "}
+                    </Fragment>
+                  );
+                })}
+              </p>
+            ))}
+          </div>
+
+          {verses && (
+            <div className="mt-10 space-y-4 text-center">
+              {next && (
+                <button onClick={() => go(next.b, next.c)} className="btn-ghost w-full">
+                  Continue to {bookName(next.b)} {next.c}
+                </button>
+              )}
+              <p className="font-sans text-[11px] text-slate-500">{TRANSLATIONS[s.t].name} · public domain</p>
+            </div>
+          )}
+        </article>
+      </div>
+
+      {/* A soft fade so the controls always sit on calm ground. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-[calc(var(--tabbar)+6.5rem)] bg-gradient-to-t from-[#07090F] via-[#07090F]/80 to-transparent" />
+      {/* Bottom controls: chapter player, or actions for selected verses */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--tabbar)+0.5rem)] z-10 px-4">
+        <AnimatePresence mode="wait" initial={false}>
+          {selected.length === 0 ? (
+            <motion.div key="player" className="pointer-events-auto mx-auto flex max-w-xs items-center justify-between"
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
+              <button disabled={!prev} onClick={() => prev && go(prev.b, prev.c)} aria-label="Previous chapter"
+                className="glass-soft grid h-12 w-12 place-items-center rounded-full text-slate-200 disabled:opacity-30">
+                <IconChevronLeft />
+              </button>
+              <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Stop listening" : "Listen to this chapter"}
+                className="glass-soft grid h-16 w-16 place-items-center rounded-full text-[#E8D5A8]">
+                {reading !== null ? <IconStop width={22} height={22} /> : <IconPlay width={24} height={24} />}
+              </button>
+              <button disabled={!next} onClick={() => next && go(next.b, next.c)} aria-label="Next chapter"
+                className="glass-soft grid h-12 w-12 place-items-center rounded-full text-slate-200 disabled:opacity-30">
+                <IconChevronRight />
+              </button>
+            </motion.div>
+          ) : (
+            <motion.div key="actions" className="glass-soft glass-solid pointer-events-auto mx-auto max-w-md rounded-[24px] p-3"
+              initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 14 }}>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="truncate text-[13px] font-medium text-slate-200">{selectionRef}</p>
+                <button onClick={() => setSelected([])} aria-label="Clear selection" className="-mr-1 rounded-full p-1.5 text-slate-400"><IconClose width={18} height={18} /></button>
+              </div>
+              <div className="mt-2 flex items-center gap-2 px-1">
+                {HIGHLIGHTS.map((h) => (
+                  <button key={h.key} onClick={() => highlight(h.key)} aria-label={`Highlight ${h.label}`}
+                    className="h-8 w-8 rounded-full border border-white/20" style={{ background: h.dot }} />
+                ))}
+                <button onClick={() => highlight(null)} aria-label="Remove highlight"
+                  className="grid h-8 w-8 place-items-center rounded-full border border-white/20 text-slate-400"><IconClose width={14} height={14} /></button>
+              </div>
+              <div className="mt-3 grid grid-cols-4 gap-1 text-[11px] text-slate-300">
+                <Action label={allBookmarked ? "Unmark" : "Bookmark"} onClick={bookmark}><IconBookmark width={20} height={20} /></Action>
+                <Action label="Copy" onClick={copy}><IconCopy width={20} height={20} /></Action>
+                <Action label="Share" onClick={share}><IconShare width={20} height={20} /></Action>
+                <Action label="Listen" onClick={listenFrom}><IconHeadphones width={20} height={20} /></Action>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <AnimatePresence>
+        {sheet === "books" && <BookPicker key="b" current={{ b: s.b, c: s.c }} onPick={(b, c) => { setSheet(null); go(b, c); }} onClose={() => setSheet(null)} />}
+        {sheet === "search" && <SearchSheet key="s" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
+        {sheet === "saved" && <SavedSheet key="m" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
+        {sheet === "text" && <TextSettingsSheet key="t" onClose={() => setSheet(null)} />}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+function Action({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className="flex flex-col items-center gap-1 rounded-2xl py-2 hover:bg-white/[0.05]">
+      <span className="text-[#E8D5A8]">{children}</span>
+      {label}
+    </button>
+  );
+}

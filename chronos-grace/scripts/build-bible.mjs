@@ -1,0 +1,99 @@
+// Converts the public-domain KJV (1769) and World English Bible into small
+// per-book JSON files in public/bible/{kjv,web}/{1..66}.json, loaded by the
+// app on demand. Only data files are read from the npm packages; no package
+// code is executed. Runs automatically before `npm run dev` / `npm run build`.
+//
+// Book file:   { "c": [ chapter, … ] }   chapter: [ verse, … ]
+// Verse:       "text"  or  ["text", flags]   flags: 1 = starts a paragraph, 2 = poetry
+// Inline marks in text:  ⸢…⸣ KJV translators' italics   ⸤…⸥ words of Jesus   \n poetry line break
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+
+const require = createRequire(import.meta.url);
+const pkgDir = (name) => dirname(require.resolve(`${name}/package.json`));
+const OUT = join(dirname(new URL(import.meta.url).pathname), "..", "public", "bible");
+const ITAL = ["⸢", "⸣"], JESUS = ["⸤", "⸥"];
+const PARA = 1, POETRY = 2;
+
+const kjvDir = join(pkgDir("bible-kjv"), "dist");
+const books = JSON.parse(readFileSync(join(kjvDir, "content", "books.json"), "utf8"));
+if (books.length !== 66) throw new Error("expected 66 books");
+
+const pack = (text, flags) => (flags ? [text, flags] : text);
+const tidy = (s) => s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
+const assertClean = (s, where) => {
+  for (const ch of [...ITAL, ...JESUS]) if (s.includes(ch)) throw new Error(`marker clash in ${where}`);
+};
+
+// --- KJV -------------------------------------------------------------------
+function kjvBook(n) {
+  const dir = join(kjvDir, "resources", String(n));
+  const count = readdirSync(dir).filter((f) => f.endsWith(".json")).length;
+  const chapters = [];
+  for (let c = 1; c <= count; c++) {
+    const raw = JSON.parse(readFileSync(join(dir, `${c}.json`), "utf8"));
+    let nextStartsPara = true;
+    chapters.push(raw.map((v, i) => {
+      assertClean(v, `KJV ${n}:${c}:${i + 1}`);
+      const endsPara = v.includes("<CM>");
+      let t = v
+        .replace(/<RF>[\s\S]*?<Rf>/g, "")            // footnotes: left out
+        .replace(/<FI>([\s\S]*?)<Fi>/g, `${ITAL[0]}$1${ITAL[1]}`)
+        .replace(/<FR>([\s\S]*?)<Fr>/g, `${JESUS[0]}$1${JESUS[1]}`)
+        .replace(/<\/?F[Oo]>|<Fo>|<FO>/g, "")
+        .replace(/<CM>/g, "");
+      if (/<[A-Za-z]{2}>/.test(t)) throw new Error(`unknown KJV tag in ${n}:${c}:${i + 1}: ${t}`);
+      const flags = nextStartsPara ? PARA : 0;
+      nextStartsPara = endsPara;
+      return pack(tidy(t), flags);
+    }));
+  }
+  return chapters;
+}
+
+// --- WEB -------------------------------------------------------------------
+const webDir = join(pkgDir("world-english-bible"), "json");
+const webFile = (name) => join(webDir, `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.json`);
+
+function webBook(name) {
+  const file = webFile(name);
+  if (!existsSync(file)) throw new Error(`WEB file missing for ${name}`);
+  const entries = JSON.parse(readFileSync(file, "utf8"));
+  const verses = new Map(); // "c:v" -> { parts: [{text, line}], flags }
+  let pendingPara = true;
+  for (const e of entries) {
+    if (e.type === "paragraph start" || e.type === "stanza start") { pendingPara = true; continue; }
+    if (e.type !== "paragraph text" && e.type !== "line text") continue;
+    const key = `${e.chapterNumber}:${e.verseNumber}`;
+    assertClean(e.value, `WEB ${name} ${key}`);
+    let v = verses.get(key);
+    if (!v) {
+      v = { c: e.chapterNumber, v: e.verseNumber, parts: [], flags: pendingPara ? PARA : 0 };
+      verses.set(key, v);
+    }
+    pendingPara = false;
+    if (e.type === "line text") v.flags |= POETRY;
+    v.parts.push({ text: e.value, line: e.type === "line text" });
+  }
+  const chapters = [];
+  for (const v of verses.values()) {
+    const text = v.parts.map((p, i) => (i > 0 ? (p.line ? "\n" : " ") : "") + p.text).join("");
+    (chapters[v.c - 1] ??= [])[v.v - 1] = pack(tidy(text), v.flags);
+  }
+  // Fill any gaps (verses absent in this edition) so indexes stay aligned.
+  return chapters.map((ch) => Array.from(ch ?? [], (x) => x ?? ""));
+}
+
+// --- Write -----------------------------------------------------------------
+let total = { kjv: 0, web: 0 };
+for (const [code, build] of [["kjv", kjvBook], ["web", (n) => webBook(books[n - 1].name)]]) {
+  mkdirSync(join(OUT, code), { recursive: true });
+  for (let n = 1; n <= 66; n++) {
+    const chapters = build(n);
+    total[code] += chapters.reduce((s, ch) => s + ch.length, 0);
+    writeFileSync(join(OUT, code, `${n}.json`), JSON.stringify({ c: chapters }));
+  }
+}
+writeFileSync(join(OUT, "books.json"), JSON.stringify(books.map((b) => [b.name, b.chapters])));
+console.log(`Bible data written: KJV ${total.kjv} verses, WEB ${total.web} verses`);

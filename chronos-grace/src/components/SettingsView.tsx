@@ -3,13 +3,14 @@ import { DateField } from "./DateField";
 import { APP_NAME } from "../lib/brand";
 import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
-import { Panel } from "./Panel";
+import { Page } from "./Page";
+import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onClose, onSupport, ambient }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, ambient }: {
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
   onReset: () => void;
-  onClose: () => void;
+  onMilestones: () => void;
   onSupport: () => void;
   ambient: { available: boolean; enabled: boolean; setEnabled: (on: boolean) => void };
 }) {
@@ -18,13 +19,23 @@ export function SettingsView({ profile, onSave, onReset, onClose, onSupport, amb
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <Panel title="Settings" onClose={onClose}>
+    <Page eyebrow={APP_NAME} title={profile.name ? profile.name : "You"}>
       <div className="space-y-5">
         <label className="block">
           <span className="label">First name</span>
           <input className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => onSave({ ...profile, name: name.trim() })} />
         </label>
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
+        <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
+          <span className="flex items-center gap-3">
+            <IconList width={20} height={20} className="text-gold" />
+            <span>
+              <span className="block text-slate-100">My milestones</span>
+              <span className="block text-xs text-slate-500">Every milestone in your life, past and upcoming</span>
+            </span>
+          </span>
+          <span aria-hidden className="text-gold">›</span>
+        </button>
         <button onClick={onSupport} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
           <span>
             <span className="block text-slate-100">Support {APP_NAME}</span>
@@ -49,7 +60,7 @@ export function SettingsView({ profile, onSave, onReset, onClose, onSupport, amb
         )}
         <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>
-    </Panel>
+    </Page>
   );
 }
 

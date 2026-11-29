@@ -388,7 +388,7 @@ export default function App() {
           {/* Bottom: one slim pill (play · today's verse · details) and the Bible line */}
           <motion.section
             ref={sheetRef}
-            className="absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto w-full max-w-xl px-3 pb-1.5"
+            className={`absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto flex w-full max-w-xl flex-col justify-end px-3 pb-1.5 ${expanded ? "top-[calc(max(0.75rem,var(--sat))+0.25rem)]" : ""}`}
             initial={{ y: 60, opacity: 0 }}
             animate={overlay ? { y: 40, opacity: 0, transition: { duration: 0.25 } } : { y: 0, opacity: 1, transition: { delay: justOnboarded ? 0.5 : 0, type: "spring", damping: 26 } }}
             style={{ pointerEvents: overlay ? "none" : "auto" }}
@@ -436,8 +436,9 @@ export default function App() {
                   </button>
                 </motion.div>
               ) : (
-                <motion.div key="full" className="glass-soft glass-solid max-h-[calc(100dvh-var(--tabbar)-2rem-var(--sat))] overflow-y-auto overscroll-contain rounded-[28px] px-5 pb-5 pt-3" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
-                  <div className="flex items-center justify-between gap-2">
+                <motion.div key="full" className="glass-soft glass-solid max-h-full min-h-0 overflow-y-auto overscroll-contain rounded-[28px] px-5 pb-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
+                  {/* Stays pinned at the top while the details scroll. */}
+                  <div className="sticky top-0 z-10 -mx-5 mb-1 flex items-center justify-between gap-2 rounded-t-[28px] bg-[#0b101e]/95 px-5 pb-2 pt-3 backdrop-blur">
                     <button onClick={() => setExpanded(false)} aria-label="Close details" className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-slate-300 hover:bg-white/5">
                       <IconClose width={20} height={20} />
                     </button>

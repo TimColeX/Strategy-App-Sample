@@ -23,6 +23,25 @@ npm run build:single  # one self-contained HTML file for quick phone previews
 - **Circle of Blessings**: saves family birthdates locally, ranks their upcoming milestones, and has a one-tap "Send blessing" (share sheet, or WhatsApp as a fallback).
 - **PWA**: installable, works offline.
 
+### Hosting (Cloudflare Pages + Porkbun domain)
+
+Cloudflare Pages builds and serves the app straight from GitHub; every push redeploys it.
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick this repository.
+2. Build settings:
+   - **Production branch**: `main` (or the feature branch while testing)
+   - **Framework preset**: None
+   - **Root directory**: `chronos-grace`
+   - **Build command**: `npm run build`
+   - **Build output directory**: `dist`
+   - Node version comes from `.nvmrc` (22).
+3. Optional, for cloud features: under **Settings → Variables and secrets**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the public anon key, never the service-role key), then redeploy.
+4. Custom domain: **Custom domains** → **Set up a domain**, e.g. `days.example.com`.
+   - If the domain's DNS is already on Cloudflare, it is configured automatically.
+   - If DNS is still at Porkbun, add a **CNAME** record at Porkbun: host `days`, answer `<project>.pages.dev`. An apex domain (`example.com` itself) needs the domain's nameservers moved to Cloudflare first.
+
+`public/_headers` keeps the service worker uncached (so updates reach installed apps), caches hashed assets for a year, and allows the microphone only for this site (used by blessing links).
+
 ### Cloud features (Supabase + Fish Audio)
 
 These switch on automatically when the Supabase settings below are present. Without them, the app runs fully on-device and blessings use the phone's built-in voice.

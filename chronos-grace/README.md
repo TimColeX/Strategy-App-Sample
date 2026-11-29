@@ -29,7 +29,9 @@ npm run build:single  # one self-contained HTML file for quick phone previews
 
 Cloudflare Pages builds and serves the app straight from GitHub; every push redeploys it.
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick this repository.
+**Live now:** https://daystarius.pages.dev, deployed from the `claude/chronos-grace-spec-review-u7y8ft` branch, with the Supabase project `DayStarius-app` (us-east-1). Database migrations, anonymous sign-in, the `circle-reminders` and `mosaic-gift` functions, their secrets and the 15-minute reminder schedule are all in place. Sign-in links for the admin point at this address.
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create**. On the new "Create an app" screen, click **Continue to Pages** (the Pages workflow), then **Import an existing Git repository** → pick this repository.
 2. Build settings:
    - **Production branch**: `main` (or the feature branch while testing)
    - **Framework preset**: None
@@ -37,7 +39,7 @@ Cloudflare Pages builds and serves the app straight from GitHub; every push rede
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - Node version comes from `.nvmrc` (22).
-3. Optional, for cloud features: under **Settings → Variables and secrets**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the public anon key, never the service-role key), then redeploy.
+3. For cloud features, under **Settings → Variables and secrets**, add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the public anon key, never the service-role key) and `VITE_VAPID_PUBLIC_KEY`, then redeploy.
 4. Custom domain: **Custom domains** → **Set up a domain**, e.g. `days.example.com`.
    - If the domain's DNS is already on Cloudflare, it is configured automatically.
    - If DNS is still at Porkbun, add a **CNAME** record at Porkbun: host `days`, answer `<project>.pages.dev`. An apex domain (`example.com` itself) needs the domain's nameservers moved to Cloudflare first.

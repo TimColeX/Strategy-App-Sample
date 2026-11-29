@@ -1,0 +1,5 @@
+# Minimal Supabase CLI config. Run `supabase link --project-ref <ref>` first.
+project_id = "chronos-grace"
+
+[functions.tts]
+verify_jwt = true

@@ -4,6 +4,7 @@ import type { MilestoneDetail, MilestoneKind } from "../lib/milestones";
 import { scriptureForMilestone } from "../lib/scripture";
 import { Panel, VerseBlock } from "./Panel";
 import { IconShare } from "./icons";
+import { MosaicSection } from "./MosaicSection";
 
 export function countdownLabel(d: number) {
   if (d === 0) return "Today";
@@ -11,7 +12,7 @@ export function countdownLabel(d: number) {
   return `${fmt(-d)} day${d === -1 ? "" : "s"} ago`;
 }
 
-export function MilestoneCard({ m, onClose, onShare, isToday }: { m: MilestoneDetail; onClose: () => void; onShare: () => void; isToday: boolean }) {
+export function MilestoneCard({ m, onClose, onShare, isToday, ownerName }: { m: MilestoneDetail; onClose: () => void; onShare: () => void; isToday: boolean; ownerName: string }) {
   const verse = scriptureForMilestone(m);
   return (
     <Panel title={isToday ? "Today" : m.daysRemaining > 0 ? "Upcoming milestone" : "Milestone"} onClose={onClose}>
@@ -27,6 +28,7 @@ export function MilestoneCard({ m, onClose, onShare, isToday }: { m: MilestoneDe
       <button onClick={onShare} className="btn-primary mt-5 flex w-full items-center justify-center gap-2">
         <IconShare width={18} height={18} /> Share this milestone
       </button>
+      {m.title !== "Today" && <MosaicSection m={m} ownerName={ownerName} />}
     </Panel>
   );
 }

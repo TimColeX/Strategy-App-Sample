@@ -31,6 +31,8 @@ export interface SceneProps {
   inclusive: boolean;
   geometry: Geometry;
   selectedIndex: number;
+  showFuture: boolean;
+  nextMilestoneIndex: number;
   revealDurationMs: number;
   pulse: MutableRefObject<number>;
   gyro: boolean;
@@ -122,7 +124,7 @@ function scatterLayout(n: number): Float32Array {
 }
 
 function LifeCloud({
-  total, todayIndex, milestones, inclusive, geometry, selectedIndex, revealDurationMs,
+  total, todayIndex, milestones, inclusive, geometry, selectedIndex, showFuture, nextMilestoneIndex, revealDurationMs,
   pulse, gyro, armillaryDates, viewport, handle, onSelect,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
@@ -180,7 +182,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 },
+          uOpacity: { value: 1 }, uFocusDepth: { value: 0.9 }, uShowFuture: { value: 1 }, uNextMilestone: { value: -100 },
         },
       }),
     [],
@@ -235,6 +237,7 @@ function LifeCloud({
   }, [todayIndex, material]);
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
+  useEffect(() => { material.uniforms.uNextMilestone.value = nextMilestoneIndex; }, [nextMilestoneIndex, material]);
 
   // --- Camera focus -------------------------------------------------------
   const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4 });
@@ -277,7 +280,8 @@ function LifeCloud({
       const rect = el.getBoundingClientRect();
       const center = new THREE.Vector3().applyMatrix4(group.current.matrixWorld).project(camera);
       let best = -1, bestD = radius;
-      const candidates = todayIndex >= 0 ? [...milestoneIdx, todayIndex] : [];
+      const visible = showFuture ? milestoneIdx : milestoneIdx.filter((i) => i < todayIndex || i === nextMilestoneIndex);
+      const candidates = todayIndex >= 0 ? [...visible, todayIndex] : [];
       for (const i of candidates) {
         mixedPos(i, tmp).applyMatrix4(group.current.matrixWorld);
         const ndc = tmp.clone().project(camera);
@@ -312,7 +316,7 @@ function LifeCloud({
       el.removeEventListener("pointerup", onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect]);
+  }, [gl, camera, milestoneIdx, todayIndex, geometry, onSelect, showFuture, nextMilestoneIndex]);
 
   // --- Gyroscope parallax (helix) ----------------------------------------
   const tilt = useRef({ x: 0, y: 0 });
@@ -349,6 +353,7 @@ function LifeCloud({
     const targetOpacity = geometry === "orbital_armillary" ? 0.35 : 1;
     u.uOpacity.value += (targetOpacity - u.uOpacity.value) * Math.min(1, dt * 3);
     u.uFocusDepth.value = geometry === "golden_helix" ? 0.35 : 0.9;
+    u.uShowFuture.value += ((showFuture ? 1 : 0) - u.uShowFuture.value) * Math.min(1, dt * 2.5);
 
     if (autoRotate.current && !focusState.current.active) group.current.rotation.y += 0.05 * dt;
     if (gyro && geometry === "golden_helix") {

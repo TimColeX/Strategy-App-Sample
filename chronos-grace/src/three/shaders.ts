@@ -7,6 +7,8 @@ uniform float uToday;
 uniform float uReveal;
 uniform float uSelected;
 uniform float uFocusDepth;
+uniform float uShowFuture;
+uniform float uNextMilestone;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -59,6 +61,11 @@ void main() {
     alpha = 1.0;
     facing = 1.0;
   }
+
+  // "Hide unlived days": fade the future, but keep today, the next milestone
+  // beacon and whatever node is selected.
+  float keep = max(max(lived, isToday), max(aHalo, max(1.0 - step(0.5, abs(aIndex - uNextMilestone)), 1.0 - step(0.5, abs(aIndex - uSelected)))));
+  alpha *= mix(uShowFuture, 1.0, keep);
 
   size *= 1.0 + uPulse * 0.55;
   gl_PointSize = max(1.5, size * uScale / -mv.z);

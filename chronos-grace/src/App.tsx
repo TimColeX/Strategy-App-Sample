@@ -41,7 +41,7 @@ export default function App() {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [geoMenu, setGeoMenu] = useState(false);
   const [view, setView] = useState<"today" | "lifetime">("lifetime");
-  const [speaking, setSpeaking] = useState(false);
+  const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
   const [justOnboarded, setJustOnboarded] = useState(false);
   const stopSpeech = useRef<(() => void) | null>(null);
@@ -143,11 +143,14 @@ export default function App() {
   };
 
   const toggleBlessing = () => {
-    if (speaking) { stopSpeech.current?.(); return; }
+    if (speaking !== "idle") { stopSpeech.current?.(); return; }
     if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
     const text = dailyBlessing({ name: profile?.name ?? "", dayNumber, age, verse, next: nextDetail, milestoneToday });
-    setSpeaking(true);
-    stopSpeech.current = speak(text, pulse, () => { setSpeaking(false); stopSpeech.current = null; });
+    setSpeaking("loading");
+    stopSpeech.current = speak(text, pulse, {
+      onStart: () => setSpeaking("playing"),
+      onEnd: () => { setSpeaking("idle"); stopSpeech.current = null; },
+    });
   };
 
   const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {
@@ -186,6 +189,8 @@ export default function App() {
         inclusive={inclusive}
         geometry={geometry}
         selectedIndex={selectedIndex}
+        showFuture={profile?.showFuture ?? true}
+        nextMilestoneIndex={nextMajor ? nextMajor.dayNumber - (inclusive ? 1 : 0) : -100}
         revealDurationMs={justOnboarded ? REVEAL_MS : 900}
         pulse={pulse}
         gyro={!!profile?.gyroParallax}
@@ -201,7 +206,7 @@ export default function App() {
             key="onboarding"
             onDone={(name, birthDate) => {
               setJustOnboarded(true);
-              updateProfile({ name, birthDate, inclusiveCount: false, preferredGeometry: "constellation_sphere", gyroParallax: false });
+              updateProfile({ name, birthDate, inclusiveCount: false, preferredGeometry: "constellation_sphere", gyroParallax: false, showFuture: true });
             }}
           />
         )}
@@ -285,8 +290,8 @@ export default function App() {
               )}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button onClick={toggleBlessing} className="btn-primary flex items-center justify-center gap-2">
-                  {speaking ? <IconStop width={18} height={18} /> : <IconPlay width={18} height={18} />}
-                  {speaking ? "Stop" : "Play blessing"}
+                  {speaking === "idle" ? <IconPlay width={18} height={18} /> : speaking === "loading" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-obsidian/30 border-t-obsidian" /> : <IconStop width={18} height={18} />}
+                  {speaking === "idle" ? "Play blessing" : speaking === "loading" ? "Preparing…" : "Stop"}
                 </button>
                 <button onClick={() => share(todayAsMilestone(), { name: profile.name, self: true })} className="btn-ghost flex items-center justify-center gap-2">
                   <IconShare width={18} height={18} /> Share card
@@ -299,7 +304,7 @@ export default function App() {
 
       <AnimatePresence>
         {overlay?.kind === "milestone" && profile && (
-          <MilestoneCard key="m" m={overlay.m} isToday={overlay.m.daysRemaining === 0}
+          <MilestoneCard key="m" m={overlay.m} isToday={overlay.m.daysRemaining === 0} ownerName={profile.name}
             onClose={() => { setOverlay(null); scene.current?.focus(todayIndex, view === "today"); }}
             onShare={() => share(overlay.m, { name: profile.name, self: true })} />
         )}

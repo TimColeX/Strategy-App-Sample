@@ -6,6 +6,8 @@ export interface UserProfile {
   inclusiveCount: boolean;
   preferredGeometry: Geometry;
   gyroParallax: boolean;
+  /** Show the translucent unlived (future) days. */
+  showFuture: boolean;
 }
 
 export interface CircleMember {
@@ -37,7 +39,7 @@ function write(key: string, value: unknown) {
 
 export const loadProfile = () => {
   const p = read<UserProfile>(PROFILE_KEY);
-  return p ? ({ ...p, gyroParallax: p.gyroParallax ?? false } as UserProfile) : null;
+  return p ? ({ ...p, gyroParallax: p.gyroParallax ?? false, showFuture: p.showFuture ?? true } as UserProfile) : null;
 };
 export const saveProfile = (p: UserProfile) => write(PROFILE_KEY, p);
 export const clearProfile = () => {

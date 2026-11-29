@@ -152,3 +152,56 @@ end $$;
 reset role;
 do $$ begin if (select count(*) from circle_shared) <> 0 then raise exception 'not removed'; end if; end $$;
 \echo CIRCLE INVITE TESTS PASSED
+
+-- Admin content
+insert into staff (email, role, display_name, credit_name) values
+  ('admin@example.com', 'admin', 'Owner', null),
+  ('ade@example.com', 'pastor', 'Ade', 'Pastor Ade, Lagos');
+set role authenticated;
+-- A pastor drafts and submits a verse pick
+set request.jwt.claims = '{"email":"ade@example.com","is_anonymous":false}';
+insert into content (id, kind, status, payload, starts_on, show_credit)
+values ('eeeeeeee-0000-0000-0000-000000000001', 'verse_pick', 'submitted', '{"ref":"Luke 2:11"}', '2026-12-25', true);
+do $$ begin
+  -- cannot approve their own work
+  begin update content set status = 'approved' where id = 'eeeeeeee-0000-0000-0000-000000000001'; raise exception 'pastor approved';
+  exception when insufficient_privilege then null; end;
+  -- cannot write blessing lines
+  begin insert into content (kind, status, payload) values ('blessing_line', 'draft', '{"slot":"prayer","text":"x"}'); raise exception 'pastor wrote blessing';
+  exception when insufficient_privilege then null; end;
+  -- cannot invite staff
+  begin insert into staff (email, role) values ('x@example.com', 'pastor'); raise exception 'pastor invited';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- An anonymous app user is not staff, even with an email claim
+set request.jwt.claims = '{"email":"admin@example.com","is_anonymous":true}';
+do $$ begin if (select count(*) from content) <> 0 then raise exception 'anonymous saw content'; end if; end $$;
+-- The admin approves
+set request.jwt.claims = '{"email":"admin@example.com","is_anonymous":false}';
+update content set status = 'approved', review_note = 'Lovely' where id = 'eeeeeeee-0000-0000-0000-000000000001';
+insert into content (kind, status, payload, starts_on, ends_on) values ('announcement', 'approved', '{"title":"Advent begins","ref":"Luke 1"}', '2026-11-29', '2026-12-24');
+insert into content (kind, status, payload) values ('blessing_line', 'approved', '{"slot":"prayer","text":"May you rest in His peace."}');
+do $$ begin
+  if (select approved_by from content where id = 'eeeeeeee-0000-0000-0000-000000000001') <> 'admin@example.com' then raise exception 'approver not stamped'; end if;
+end $$;
+-- The pastor can no longer edit the approved item
+set request.jwt.claims = '{"email":"ade@example.com","is_anonymous":false}';
+update content set payload = '{"ref":"John 3:16"}' where id = 'eeeeeeee-0000-0000-0000-000000000001';
+do $$ begin
+  if (select payload->>'ref' from content where id = 'eeeeeeee-0000-0000-0000-000000000001') <> 'Luke 2:11' then raise exception 'pastor edited approved item'; end if;
+end $$;
+reset role;
+-- The app sees only what applies today, with optional credit
+set role anon;
+do $$ declare n int; c text; begin
+  select count(*) into n from published_content('2026-12-25');
+  if n <> 2 then raise exception 'xmas should show verse + blessing line, got %', n; end if;
+  select credit into c from published_content('2026-12-25') where kind = 'verse_pick';
+  if c <> 'Pastor Ade, Lagos' then raise exception 'credit wrong %', c; end if;
+  if (select count(*) from published_content('2026-12-01') where kind = 'announcement') <> 1 then raise exception 'announcement window'; end if;
+  begin perform 1 from content; raise exception 'anon read content table';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin if (select count(*) from content_log) < 4 then raise exception 'not logged'; end if; end $$;
+\echo ADMIN CONTENT TESTS PASSED

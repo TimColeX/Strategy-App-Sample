@@ -1,0 +1,103 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Admin data access. A separate Supabase client with its own saved session, so
+ * signing in to the admin never touches the anonymous session the app uses on
+ * the same phone.
+ */
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const adminDb: SupabaseClient | null =
+  url && anonKey ? createClient(url, anonKey, { auth: { storageKey: "daystarius-admin", persistSession: true, detectSessionInUrl: true } }) : null;
+
+export type Role = "admin" | "pastor";
+export type Kind = "verse_pick" | "announcement" | "blessing_line";
+export type Status = "draft" | "submitted" | "approved" | "rejected" | "retired";
+export type BlessingSlot = "greeting" | "day" | "prayer" | "milestone_prayer" | "closing";
+
+export interface Staff { email: string; role: Role; display_name: string; credit_name: string | null; active: boolean }
+export interface ContentItem {
+  id: string;
+  kind: Kind;
+  status: Status;
+  author_email: string;
+  payload: { ref?: string; translation?: "kjv" | "web"; title?: string; body?: string; slot?: BlessingSlot; text?: string };
+  starts_on: string | null;
+  ends_on: string | null;
+  show_credit: boolean;
+  review_note: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  recorded_at: string | null;
+  updated_at: string;
+}
+export interface LogEntry { id: number; content_id: string | null; actor: string; action: string; detail: { kind?: string; payload?: ContentItem["payload"] }; at: string }
+
+const db = () => {
+  if (!adminDb) throw new Error("The admin needs the DayStarius cloud (Supabase) to be connected.");
+  return adminDb;
+};
+
+export async function sendSignInLink(email: string) {
+  const redirect = `${location.origin}${location.pathname}?admin`;
+  const { error } = await db().auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { emailRedirectTo: redirect, shouldCreateUser: true } });
+  if (error) throw error;
+}
+
+export async function currentStaff(): Promise<Staff | null> {
+  const { data: s } = await db().auth.getSession();
+  const email = s.session?.user.email?.toLowerCase();
+  if (!email) return null;
+  const { data } = await db().from("staff").select("*").eq("email", email).maybeSingle();
+  return (data as Staff | null) && (data as Staff).active ? (data as Staff) : null;
+}
+
+export async function signedInEmail() {
+  const { data } = await db().auth.getSession();
+  return data.session?.user.email?.toLowerCase() ?? null;
+}
+
+export const signOut = () => db().auth.signOut();
+
+export async function listContent(): Promise<ContentItem[]> {
+  const { data, error } = await db().from("content").select("*").neq("status", "retired").order("updated_at", { ascending: false }).limit(400);
+  if (error) throw error;
+  return data as ContentItem[];
+}
+
+export async function saveContent(item: Partial<ContentItem> & { kind: Kind }): Promise<ContentItem> {
+  const { id, kind, status, payload, starts_on, ends_on, show_credit, review_note } = item;
+  const row = { kind, status, payload, starts_on: starts_on ?? null, ends_on: ends_on ?? null, show_credit: !!show_credit, ...(review_note !== undefined ? { review_note } : {}) };
+  const q = id ? db().from("content").update(row).eq("id", id) : db().from("content").insert(row);
+  const { data, error } = await q.select().single();
+  if (error) throw error;
+  return data as ContentItem;
+}
+
+export async function deleteContent(id: string) {
+  const { error } = await db().from("content").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function listStaff(): Promise<Staff[]> {
+  const { data, error } = await db().from("staff").select("*").order("role").order("display_name");
+  if (error) throw error;
+  return data as Staff[];
+}
+
+export async function upsertStaff(s: Partial<Staff> & { email: string }) {
+  const { error } = await db().from("staff").upsert({ ...s, email: s.email.trim().toLowerCase() });
+  if (error) throw error;
+}
+
+export async function listLog(): Promise<LogEntry[]> {
+  const { data, error } = await db().from("content_log").select("*").order("at", { ascending: false }).limit(80);
+  if (error) throw error;
+  return data as LogEntry[];
+}
+
+/** Ask the server to record an approved item with Fish Audio (blessing lines and verse picks). */
+export async function requestRecording(id: string) {
+  const { error } = await db().functions.invoke("record-content", { body: { id } });
+  if (error) throw error;
+}

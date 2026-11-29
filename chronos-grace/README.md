@@ -82,6 +82,21 @@ The `bible-audio` function narrates one verse at a time with the female or male 
 
 The full date stays on the server. The inviter's device receives only month, day and whether today is a milestone day (computed server-side with the same rules as the app), never the year, day count or milestone name. Blessings for any Circle member can be sent only on a milestone day or birthday. Your own milestones can be shared only on the day they arrive.
 
+### Admin (you and invited pastors)
+
+Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). Sign-in is by email link, with no passwords.
+
+- **Roles**: the **admin** approves everything, edits blessing lines and manages the team. **Pastors** schedule *verse picks* (a verse for everyone on a chosen date; milestone days keep their milestone verse) and *announcements* (a dismissible Home banner between two dates, optionally opening a passage), and submit them for approval.
+- **Workflow**: draft → submitted → approved (or sent back with a note) → retired. Nothing reaches users until the admin approves it; edits to approved items can only be made by the admin. Every change is logged under **Activity**.
+- **Listen** previews any item with the device voice (free) before approving.
+- **Credit**: pastors can tick "Show my name"; the app then shows e.g. "Chosen by Pastor Ade, Lagos".
+- **Recording**: approving a blessing line or verse pick asks the `record-content` function to record it with Fish (not deployed yet; items show "recording queued").
+
+**One-time setup** (migration `20261203000000_admin_content.sql`):
+1. In Supabase, enable the **Email** sign-in provider and add `https://<your-domain>/?admin` to the allowed redirect URLs.
+2. Add yourself as admin in the SQL editor: `insert into public.staff (email, role, display_name) values ('<your email>', 'admin', '<your name>');`
+3. Invite pastors from **Team** in the admin.
+
 ### Ambient sound
 
 A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`** (see `public/audio/README.md`); volume and fades are set in `src/lib/ambient.ts`. Until the file exists, the sound controls stay hidden.

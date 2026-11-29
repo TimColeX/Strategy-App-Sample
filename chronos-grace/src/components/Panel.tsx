@@ -41,15 +41,16 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function VerseBlock({ text, refText, compact = false }: { text: string; refText: string; compact?: boolean }) {
+export function VerseBlock({ text, refText, compact = false, translation = "KJV", credit }: { text: string; refText: string; compact?: boolean; translation?: string; credit?: string | null }) {
   return (
     <figure className={`rounded-2xl border border-white/5 bg-white/[0.03] ${compact ? "px-4 py-3" : "px-5 py-4"}`}>
       <blockquote className={`font-serif italic leading-snug text-star/95 ${compact ? "line-clamp-3 text-[17px]" : "text-[21px]"}`}>
         “{text}”
       </blockquote>
       <figcaption className="mt-2 text-[11px] font-medium uppercase tracking-[0.2em] text-gold/80">
-        {refText} <span className="text-slate-500">· KJV</span>
+        {refText} <span className="text-slate-500">· {translation}</span>
       </figcaption>
+      {credit && <p className="mt-1.5 text-[11px] text-slate-500">Chosen by {credit}</p>}
     </figure>
   );
 }

@@ -26,6 +26,8 @@ import { SCRIPTURES } from "./data/scriptures";
 import { BibleView } from "./components/bible/BibleView";
 import { parseRef, type Ref } from "./lib/bible";
 import { renderVerseCard } from "./lib/shareCard";
+import { usePublished } from "./lib/published";
+import { loadChapter, plain } from "./lib/bible";
 import { formatPercent, streak, summary, useJourney } from "./lib/bibleProgress";
 import { bookName } from "./lib/bible";
 import { useReaderSettings } from "./lib/bibleStore";
@@ -173,7 +175,35 @@ export default function App() {
   }, [milestoneToday?.dayNumber]);
   const nextMajor = birth ? nextMilestone(milestones, dayNumber, ["major", "round"]) : undefined;
   const nextDetail = nextMajor && birth ? detail(nextMajor, birth, today, inclusive) : undefined;
-  const verse = scriptureForDay(dayNumber, age.years, milestoneToday);
+  // Today's verse: a pastor's scheduled pick (approved by the admin) for everyone,
+  // except on someone's milestone day, which keeps its milestone verse.
+  const published = usePublished(todayISO);
+  const [pickedVerse, setPickedVerse] = useState<{ ref: string; text: string; translation: string; credit: string | null } | null>(null);
+  useEffect(() => {
+    const vp = published.versePick;
+    setPickedVerse(null);
+    const r = vp ? parseRef(vp.ref) : null;
+    if (!vp || !r?.v) return;
+    let alive = true;
+    loadChapter(vp.translation, r.b, r.c).then((vs) => {
+      const end = r.vEnd ?? r.v!;
+      const text = vs.filter((v) => v.n >= r.v! && v.n <= end).map((v) => plain(v.text)).join(" ");
+      if (alive && text) setPickedVerse({ ref: vp.ref, text, translation: vp.translation.toUpperCase(), credit: vp.credit });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [published.versePick?.ref, published.versePick?.translation]);
+  const usePick = !!pickedVerse && !milestoneToday;
+  const verse = usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
+  const verseTranslation = usePick ? pickedVerse!.translation : "KJV";
+  const verseCredit = usePick ? pickedVerse!.credit : null;
+  // Announcements the user hasn't dismissed.
+  const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("chronos-grace:dismissed") ?? "[]"); } catch { return []; } });
+  const announcement = published.announcements.find((a) => !dismissed.includes(a.id));
+  const dismiss = (id: string) => {
+    const next = [...dismissed, id].slice(-50);
+    setDismissed(next);
+    try { localStorage.setItem("chronos-grace:dismissed", JSON.stringify(next)); } catch { /* ignore */ }
+  };
   // The next round thousand and the next 5,000-day mark shine as distant guiding stars.
   const guideIndices = useMemo(() => {
     if (!birth) return [];
@@ -232,7 +262,7 @@ export default function App() {
     if (speaking !== "idle") { userStoppedBlessing.current = true; stopSpeech.current?.(); return; }
     userStoppedBlessing.current = false;
     if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
-    const text = dailyBlessing({ name: profile?.name ?? "", dayNumber, age, verse, next: nextDetail, milestoneToday });
+    const { text } = dailyBlessing({ dayNumber, verse, milestoneToday, extra: published.blessingLines });
     setSpeaking("loading");
     stopSpeech.current = speak(text, pulse, {
       onStart: () => setSpeaking("playing"),
@@ -410,6 +440,25 @@ export default function App() {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  <AnimatePresence>
+                    {announcement && !tipPrompt && (
+                      <motion.div key={announcement.id} className="glass-soft mb-2 flex items-start gap-3 rounded-2xl py-3 pl-4 pr-2"
+                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
+                        <button className="min-w-0 flex-1 text-left" onClick={() => { if (announcement.ref) openInBible(announcement.ref); }}>
+                          <span className="block text-[13px] font-semibold leading-snug text-star">{announcement.title}</span>
+                          {announcement.body && <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-300">{announcement.body}</span>}
+                          {(announcement.ref || announcement.credit) && (
+                            <span className="mt-1 block text-[11px] text-gold/90">
+                              {announcement.ref ? `Read ${announcement.ref} ›` : ""}{announcement.ref && announcement.credit ? " · " : ""}{announcement.credit ? <span className="text-slate-500">{announcement.credit}</span> : null}
+                            </span>
+                          )}
+                        </button>
+                        <button onClick={() => dismiss(announcement.id)} aria-label="Dismiss" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white/5">
+                          <IconClose width={16} height={16} />
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                   <div className="glass-soft flex items-center gap-3 rounded-full py-2 pl-2 pr-2">
                     <button onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
                       className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#F7C266] to-gold text-obsidian shadow-[0_0_22px_rgba(245,176,65,0.35)]">
@@ -452,7 +501,7 @@ export default function App() {
                   {milestoneToday && (
                     <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-center text-sm text-gold">✦ Today is {milestoneToday.title}!</p>
                   )}
-                  <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} /></div>
+                  <div className="pt-4"><VerseBlock text={verse.text} refText={verse.ref} translation={verseTranslation} credit={verseCredit} /></div>
                   <button onClick={() => openInBible(verse.ref)} className="mt-2 flex w-full items-center justify-end gap-1 px-1 text-[13px] font-medium text-gold">
                     Read in the Bible <span aria-hidden>›</span>
                   </button>

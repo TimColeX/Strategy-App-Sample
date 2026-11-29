@@ -14,7 +14,11 @@ const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(
  * shows a date, never overflows its container, and on iPhone still opens the
  * system scroll-wheel picker. Dates after today can't be chosen.
  */
-export function DateField({ value, onChange, label = "Birth date" }: { value: string; onChange: (iso: string) => void; label?: string }) {
+export function DateField({ value, onChange, label = "Birth date", schedule = false }: {
+  value: string; onChange: (iso: string) => void; label?: string;
+  /** Scheduling mode: today and the next two years instead of past dates. */
+  schedule?: boolean;
+}) {
   const id = useId();
   const today = localToday();
   // Full month names where they fit; "Jan", "Feb"… on narrow phones, never a cut-off "J…".
@@ -27,19 +31,20 @@ export function DateField({ value, onChange, label = "Birth date" }: { value: st
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const v = parseISODate(value) ?? parseISODate(DEFAULT_BIRTH_DATE)!;
+  const v = parseISODate(value) ?? (schedule ? today : parseISODate(DEFAULT_BIRTH_DATE)!);
 
   const set = (y: number, m: number, d: number) => {
     // Keep the day valid for the month, and the whole date on or before today.
     let date = { y, m, d: Math.min(d, daysIn(y, m)) };
-    if (toISO(date) > toISO(today)) date = today;
+    if (!schedule && toISO(date) > toISO(today)) date = today;
     onChange(toISO(date));
   };
 
   const years: number[] = [];
-  for (let y = today.y; y >= 1900; y--) years.push(y);
-  const maxMonth = v.y === today.y ? today.m : 12;
-  const maxDay = v.y === today.y && v.m === today.m ? today.d : daysIn(v.y, v.m);
+  if (schedule) for (let y = today.y; y <= today.y + 2; y++) years.push(y);
+  else for (let y = today.y; y >= 1900; y--) years.push(y);
+  const maxMonth = !schedule && v.y === today.y ? today.m : 12;
+  const maxDay = !schedule && v.y === today.y && v.m === today.m ? today.d : daysIn(v.y, v.m);
 
   return (
     <fieldset className="min-w-0">

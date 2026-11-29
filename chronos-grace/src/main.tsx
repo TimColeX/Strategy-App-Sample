@@ -4,6 +4,7 @@ import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { GuestBless } from "./components/GuestBless";
 import { GuestCircleInvite, GuestCircleRemove } from "./components/GuestCircleInvite";
+import { AdminApp } from "./components/admin/AdminApp";
 import "./index.css";
 
 registerSW({ immediate: true });
@@ -12,6 +13,8 @@ registerSW({ immediate: true });
 const bless = /^#\/bless\/([0-9a-f-]{36})$/i.exec(location.hash);
 const circleInvite = /^#\/circle-invite\/([0-9a-f-]{36})$/i.exec(location.hash);
 const circleRemove = /^#\/circle-remove\/([0-9a-f-]{36})$/i.exec(location.hash);
+// The admin lives at ?admin (or #/admin); Supabase adds its sign-in tokens to the hash.
+const admin = new URLSearchParams(location.search).has("admin") || /^#\/admin\b/.test(location.hash);
 window.addEventListener("hashchange", () => location.reload());
 
 createRoot(document.getElementById("root")!).render(
@@ -19,6 +22,7 @@ createRoot(document.getElementById("root")!).render(
     {bless ? <GuestBless id={bless[1]} />
       : circleInvite ? <GuestCircleInvite id={circleInvite[1]} />
       : circleRemove ? <GuestCircleRemove token={circleRemove[1]} />
+      : admin ? <AdminApp />
       : <App />}
   </StrictMode>,
 );

@@ -1,37 +1,50 @@
-import { fmt, formatAge } from "./dates";
+import { fmt } from "./dates";
 import type { MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
-import { ANCHOR_VERSE, APP_NAME } from "./brand";
+import { APP_NAME } from "./brand";
+import { numberToWords } from "./milestones";
+import {
+  CLOSINGS, DAY_LINES, GREETINGS, MILESTONE_LINES, MILESTONE_PRAYERS, PASTOR_CLOSINGS, PASTOR_GREETINGS, PASTOR_PRAYERS, PRAYERS, VERSE_INTRO, type Line,
+} from "../data/blessingScript";
 
-const SPOKEN_NUMBER = (n: number) => fmt(n);
+/** Small integer hash so neighbouring days pick different pieces. */
+function pick<T>(list: T[], seed: number): T {
+  let x = (seed ^ 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return list[((x ^ (x >>> 16)) >>> 0) % list.length];
+}
 
-/** The ~30-second spoken blessing for today. */
+/**
+ * Today's spoken blessing, assembled from the recording library
+ * (src/data/blessingScript.ts plus approved admin lines). No names are spoken,
+ * so every piece is shared by all users. The day count is spoken only on
+ * milestone days.
+ */
 export function dailyBlessing(opts: {
-  name: string;
   dayNumber: number;
-  age: { years: number; days: number };
   verse: Scripture;
-  next?: MilestoneDetail;
   milestoneToday?: MilestoneDetail;
-}): string {
-  const who = opts.name.trim() || "friend";
-  const lines: string[] = [];
-  if (opts.milestoneToday) {
-    lines.push(`Happy ${SPOKEN_NUMBER(opts.dayNumber)}th day, ${who}.`);
-    lines.push(`Today marks ${formatAge(opts.age)} of life, resilience, and purpose. ${opts.milestoneToday.title}.`);
+  extra?: { slot: string; text: string; id: string }[];
+}): { text: string; pieces: Line[] } {
+  const add = (slot: string, base: Line[]) => base.concat((opts.extra ?? []).filter((l) => l.slot === slot).map((l) => ({ id: `a-${l.id}`, text: l.text })));
+  const n = opts.dayNumber;
+  const pieces: Line[] = [];
+  pieces.push(pick(add("greeting", [...GREETINGS, ...PASTOR_GREETINGS]), n * 7 + 1));
+  const m = opts.milestoneToday;
+  if (m) {
+    const words = numberToWords(m.dayNumber).toLowerCase();
+    const tpl = m.kind === "time" ? MILESTONE_LINES.time : m.kind === "pattern" ? MILESTONE_LINES.pattern : MILESTONE_LINES.round;
+    pieces.push({ id: `${tpl.id}-${m.dayNumber}`, text: tpl.text.replace("{words}", words).replace("{title}", m.title.toLowerCase()) });
   } else {
-    lines.push(`Good day, ${who}. This is day ${SPOKEN_NUMBER(opts.dayNumber)} of your story.`);
-    lines.push(`It has never been lived before, and it will never come again.`);
+    pieces.push(pick(add("day", DAY_LINES), n * 13 + 3));
   }
-  lines.push(`Every one of those days was held, numbered, and known. None of them was wasted, and none of them was lost.`);
-  lines.push(`Hear this word for today, from ${opts.verse.ref.replace("–", " to ")}. ${opts.verse.text}`);
-  lines.push(`May you walk gently through this day, with a grateful heart and open hands. May you notice the light, and may you become light for someone else.`);
-  if (opts.next && !opts.milestoneToday) {
-    lines.push(`In ${SPOKEN_NUMBER(opts.next.daysRemaining)} days you will reach day ${SPOKEN_NUMBER(opts.next.dayNumber)}. Until then, make this one count.`);
-  }
-  // Close on the app's anchor verse (2 Peter 1:19).
-  lines.push(`Grace and peace be with you, ${ANCHOR_VERSE.text}. Amen.`);
-  return lines.join(" ");
+  pieces.push(VERSE_INTRO);
+  pieces.push({ id: `verse-${opts.verse.ref}`, text: `${opts.verse.ref.replace("–", " to ")}. ${opts.verse.text}` });
+  pieces.push(pick(add("prayer", [...PRAYERS, ...PASTOR_PRAYERS]), n * 31 + 5));
+  if (m) pieces.push(pick(add("milestone_prayer", MILESTONE_PRAYERS), n));
+  pieces.push(pick(add("closing", [...CLOSINGS, ...PASTOR_CLOSINGS]), n * 3 + 2));
+  return { text: pieces.map((p) => p.text).join(" "), pieces };
 }
 
 export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture, self: boolean): string {

@@ -44,6 +44,23 @@ Cloudflare Pages builds and serves the app straight from GitHub; every push rede
 
 `public/_headers` keeps the service worker uncached (so updates reach installed apps), caches hashed assets for a year, and allows the microphone only for this site (used by blessing links).
 
+### Support DayStarius (tips via Stripe)
+
+One-time tips through **Stripe Payment Links**, with no backend. DayStarius is owned by RADARLADE Solutions; tips are business income, not donations.
+
+1. In the Stripe dashboard, create four Payment Links: **$5**, **$10**, **$25**, and one with **"Let customers choose what to pay"**.
+2. For each link, under **After payment**, choose **Don't show confirmation page** and redirect to `https://<your-domain>/#thank-you`.
+3. Add the URLs as Cloudflare Pages variables `VITE_STRIPE_TIP_5`, `VITE_STRIPE_TIP_10`, `VITE_STRIPE_TIP_25` and `VITE_STRIPE_TIP_CUSTOM`, then redeploy.
+
+Until those are set, Settings → Support DayStarius says payments aren't connected yet, and the gentle prompt never appears.
+
+**When people are asked** (`src/lib/monetization.ts`):
+- Always available from Settings.
+- A small, dismissible card after a blessing has been heard to the end, or on a milestone day.
+- Never in someone's first week, and at most once every 30 days.
+
+**Events** (`src/lib/events.ts`): `tip_modal_opened`, `tip_checkout_started`, `tip_completed`, `tip_prompt_shown`, `tip_prompt_accepted`, `tip_prompt_dismissed`. They carry no names, dates or messages. They are logged on the device and, when Supabase is connected, written to the insert-only `app_events` table (migration `20261130000000_app_events.sql`).
+
 ### Cloud features (Supabase + Fish Audio)
 
 These switch on automatically when the Supabase settings below are present. Without them, the app runs fully on-device and blessings use the phone's built-in voice.
@@ -58,7 +75,7 @@ These switch on automatically when the Supabase settings below are present. With
 2. From `chronos-grace/`, using the [Supabase CLI](https://supabase.com/docs/guides/cli):
    ```bash
    supabase link --project-ref <your-project-ref>
-   supabase db push                        # tables, security rules, storage buckets
+   supabase db push                        # tables, security rules, storage buckets, events
    supabase secrets set FISH_API_KEY=<your Fish Audio key>
    supabase secrets set FISH_VOICE_ID=<Fish voice model id>   # optional; the voice to use
    supabase secrets set FISH_MODEL=s1                          # optional; Fish model header

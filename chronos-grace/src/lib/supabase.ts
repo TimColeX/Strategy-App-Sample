@@ -21,4 +21,5 @@ export async function ensureSession(): Promise<string | null> {
 }
 
 export const functionsUrl = url ? `${url}/functions/v1` : "";
+export const restUrl = url ? `${url}/rest/v1` : "";
 export const supabaseAnonKey = anonKey ?? "";

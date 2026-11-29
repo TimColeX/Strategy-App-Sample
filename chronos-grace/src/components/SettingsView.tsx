@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { DateField } from "./DateField";
+import { APP_NAME } from "../lib/brand";
+import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
 import { Panel } from "./Panel";
 
-export function SettingsView({ profile, onSave, onReset, onClose }: {
+export function SettingsView({ profile, onSave, onReset, onClose, onSupport }: {
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
   onReset: () => void;
   onClose: () => void;
+  onSupport: () => void;
 }) {
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
@@ -21,9 +24,16 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
           <input className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => onSave({ ...profile, name: name.trim() })} />
         </label>
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
+        <button onClick={onSupport} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
+          <span>
+            <span className="block text-slate-100">Support {APP_NAME}</span>
+            <span className="block text-xs text-slate-500">A one-time gift to help keep the lights on</span>
+          </span>
+          <span aria-hidden className="text-gold">›</span>
+        </button>
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
-          Scripture quotations are from the King James Version (public domain). Your data never leaves this device.
+          Scripture quotations are from the King James Version (public domain). Your days and your Circle are stored on this device.
         </div>
         {confirmReset ? (
           <div className="flex gap-2">
@@ -33,6 +43,7 @@ export function SettingsView({ profile, onSave, onReset, onClose }: {
         ) : (
           <button onClick={() => setConfirmReset(true)} className="btn-ghost w-full text-slate-400">Start over</button>
         )}
+        <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>
     </Panel>
   );

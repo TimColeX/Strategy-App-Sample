@@ -76,3 +76,17 @@ do $$ begin
   if tts_take_quota('11111111-1111-1111-1111-111111111111', 2) then raise exception 'quota should be exhausted'; end if;
 end $$;
 \echo ALL RLS TESTS PASSED
+
+-- Events: insert-only for clients.
+set role anon;
+insert into app_events (name, props) values ('tip_modal_opened', '{}');
+do $$ begin
+  begin
+    perform 1 from app_events; raise exception 'anon must not read events';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into app_events (name) values ('Bad Name!'); raise exception 'bad event name accepted';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+\echo EVENT TESTS PASSED

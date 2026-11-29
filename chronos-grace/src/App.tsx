@@ -14,10 +14,14 @@ import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
 import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
 import { dailyBlessing, shareMessage } from "./lib/blessing";
 import { speak, speechSupported } from "./lib/speech";
+import { mayPromptForTip, noteFirstOpen, notePromptShown } from "./lib/monetization";
+import { track } from "./lib/events";
+import { SupportView, ThankYouView } from "./components/SupportView";
+import { APP_NAME } from "./lib/brand";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 
 
-type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "circle" } | { kind: "settings" } | null;
+type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "circle" } | { kind: "settings" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
 function useToday(): YMD {
@@ -61,6 +65,23 @@ export default function App() {
   const pulse = useRef(0);
   const scene = useRef<SceneHandle | null>(null);
   const today = useToday();
+  // Monetization (gentle, rare): the support card after a blessing or on a milestone day.
+  const [tipPrompt, setTipPrompt] = useState(false);
+  const userStoppedBlessing = useRef(false);
+  const offerSupport = (source: string) => {
+    if (!mayPromptForTip()) return;
+    notePromptShown();
+    track("tip_prompt_shown", { source });
+    setTipPrompt(true);
+  };
+  useEffect(() => { noteFirstOpen(); }, []);
+  // Stripe sends people back to #thank-you after a tip.
+  useEffect(() => {
+    if (location.hash === "#thank-you") {
+      setOverlay({ kind: "thanks" });
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }, []);
   const reducedMotion = useReducedMotion();
   // The Crescendo: the full bloom ripple plays once per day, on the first open
   // after a new star is born (or when the day turns while the app is open).
@@ -116,6 +137,12 @@ export default function App() {
     [milestones, profile?.birthDate, today, inclusive],
   );
   const milestoneToday = details.find((m) => m.daysRemaining === 0);
+  useEffect(() => {
+    if (!milestoneToday) return;
+    const t = setTimeout(() => offerSupport("milestone_day"), 9000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [milestoneToday?.dayNumber]);
   const nextMajor = birth ? nextMilestone(milestones, dayNumber, ["major", "round"]) : undefined;
   const nextDetail = nextMajor && birth ? detail(nextMajor, birth, today, inclusive) : undefined;
   const verse = scriptureForDay(dayNumber, age.years, milestoneToday);
@@ -171,13 +198,19 @@ export default function App() {
   };
 
   const toggleBlessing = () => {
-    if (speaking !== "idle") { stopSpeech.current?.(); return; }
+    if (speaking !== "idle") { userStoppedBlessing.current = true; stopSpeech.current?.(); return; }
+    userStoppedBlessing.current = false;
     if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
     const text = dailyBlessing({ name: profile?.name ?? "", dayNumber, age, verse, next: nextDetail, milestoneToday });
     setSpeaking("loading");
     stopSpeech.current = speak(text, pulse, {
       onStart: () => setSpeaking("playing"),
-      onEnd: () => { setSpeaking("idle"); stopSpeech.current = null; },
+      onEnd: () => {
+        setSpeaking("idle");
+        stopSpeech.current = null;
+        // Only after a blessing has been heard to the end, and a moment later, never mid-blessing.
+        if (!userStoppedBlessing.current) setTimeout(() => offerSupport("blessing"), 2500);
+      },
     });
   };
 
@@ -265,6 +298,20 @@ export default function App() {
             <AnimatePresence mode="wait" initial={false}>
               {!expanded ? (
                 <motion.div key="compact" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.25 }}>
+                  <AnimatePresence>
+                    {tipPrompt && (
+                      <motion.div key="tip" className="glass-soft mb-3 rounded-2xl px-4 py-3.5"
+                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
+                        <p className="text-sm leading-snug text-slate-300">If {APP_NAME} has blessed you, you can help keep the lights on.</p>
+                        <div className="mt-2.5 flex gap-2">
+                          <button onClick={() => { track("tip_prompt_accepted"); setTipPrompt(false); setOverlay({ kind: "support", source: "prompt" }); }}
+                            className="rounded-full bg-gold/15 px-4 py-1.5 text-[13px] font-medium text-gold">Support {APP_NAME}</button>
+                          <button onClick={() => { track("tip_prompt_dismissed"); setTipPrompt(false); }}
+                            className="rounded-full px-3 py-1.5 text-[13px] text-slate-400">Not now</button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                   <div className="mb-3 flex justify-end pr-1">
                     <button onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
                       className="glass-soft grid h-12 w-12 place-items-center rounded-full text-[#E8D5A8]">
@@ -341,8 +388,11 @@ export default function App() {
         {overlay?.kind === "settings" && profile && (
           <SettingsView key="s" profile={profile} onSave={updateProfile}
             onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); }}
-            onClose={() => setOverlay(null)} />
+            onClose={() => setOverlay(null)}
+            onSupport={() => setOverlay({ kind: "support", source: "settings" })} />
         )}
+        {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
+        {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}
       </AnimatePresence>
 
       <AnimatePresence>

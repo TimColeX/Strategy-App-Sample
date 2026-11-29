@@ -21,6 +21,8 @@ import { track } from "./lib/events";
 import { SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
+import type { Occasion } from "./components/CircleView";
+import { SCRIPTURES } from "./data/scriptures";
 import { BibleView } from "./components/bible/BibleView";
 import { parseRef, type Ref } from "./lib/bible";
 import { renderVerseCard } from "./lib/shareCard";
@@ -281,17 +283,32 @@ export default function App() {
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
   };
 
-  const blessMember = async (member: CircleMember, m: MilestoneDetail) => {
-    const v = scriptureForMilestone(m);
-    const text = shareMessage(member.name, m, v, false) + `\n\nPraying a blessing over you, ${member.name}! 🙏`;
-    const blob = await renderShareCard({ name: member.name, self: false, milestone: m, verse: v, sceneSnapshot: null });
-    const file = new File([blob], `${member.name}-day-${m.dayNumber}.png`, { type: "image/png" });
+  const blessMember = async (member: CircleMember, occasion: Occasion) => {
+    let blob: Blob, text: string, fileName: string;
+    if (occasion.kind === "milestone") {
+      const m = occasion.m;
+      const v = scriptureForMilestone(m);
+      text = shareMessage(member.name, m, v, false) + `\n\nPraying a blessing over you, ${member.name}! 🙏`;
+      blob = await renderShareCard({ name: member.name, self: false, milestone: m, verse: v, sceneSnapshot: null });
+      fileName = `${member.name}-day-${m.dayNumber}.png`;
+    } else {
+      // Friends who shared through an invite: no day number or age, just the occasion and a verse.
+      const pool = SCRIPTURES.filter((x) => x.tags.includes("milestone"));
+      const v = pool[(today.m * 31 + today.d + member.name.length) % pool.length];
+      const birthday = occasion.kind === "birthday";
+      const dedication = birthday ? `Happy birthday, ${member.name}` : `For ${member.name}, on your milestone day`;
+      blob = await renderVerseCard({ text: v.text, reference: v.ref, translation: "KJV", sceneSnapshot: scene.current?.snapshot() ?? null, dedication });
+      text = `${birthday ? `Happy birthday, ${member.name}!` : `${member.name}, today is one of your milestone days ✦`}\n\n“${v.text}” ${v.ref} (KJV)\n\nPraying a blessing over you! 🙏\n${APP_NAME}`;
+      fileName = `${member.name}-blessing.png`;
+    }
+    const file = new File([blob], fileName, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare?.({ files: [file] })) {
       try { await nav.share({ files: [file], text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
+
 
 
   // ------------------------------------------------------------------------
@@ -457,7 +474,7 @@ export default function App() {
       )}
 
       {profile && tab === "circle" && (
-        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} />
+        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} flash={flash} />
       )}
       {profile && tab === "you" && (
         <SettingsView profile={profile} onSave={updateProfile}

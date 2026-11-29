@@ -8,7 +8,17 @@ export interface CircleMember {
   id: string;
   name: string;
   relation: string;
-  birthDate: string;
+  /** Known full birth date (entered by you). Absent for friends who shared through an invite. */
+  birthDate?: string;
+  /** A friend invited to add their own birthday. Only month and day ever reach this device. */
+  invite?: {
+    id: string;
+    state: "pending" | "shared" | "expired";
+    month?: number;
+    day?: number;
+    milestoneToday?: boolean;
+    expiresAt?: string;
+  };
 }
 
 const PROFILE_KEY = "chronos-grace:profile";

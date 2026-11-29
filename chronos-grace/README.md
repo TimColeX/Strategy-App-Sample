@@ -76,6 +76,12 @@ The `bible-audio` function narrates one verse at a time with the female or male 
   supabase functions deploy bible-audio
   ```
 
+### Circle invites (friends add their own birthday)
+
+"Invite them to add it" in the Circle tab creates a one-use link (valid 30 days, migration `20261202000000_circle_invites.sql`). The friend opens `#/circle-invite/<id>` with no app or sign-in, agrees, and adds their birth date. They get a private `#/circle-remove/<token>` link to take it back at any time.
+
+The full date stays on the server. The inviter's device receives only month, day and whether today is a milestone day (computed server-side with the same rules as the app), never the year, day count or milestone name. Blessings for any Circle member can be sent only on a milestone day or birthday. Your own milestones can be shared only on the day they arrive.
+
 ### Ambient sound
 
 A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`** (see `public/audio/README.md`); volume and fades are set in `src/lib/ambient.ts`. Until the file exists, the sound controls stay hidden.

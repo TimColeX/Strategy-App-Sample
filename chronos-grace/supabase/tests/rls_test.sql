@@ -107,3 +107,48 @@ do $$ begin
 end $$;
 reset role;
 \echo BIBLE AUDIO TESTS PASSED
+
+-- Circle invites
+do $$ begin
+  if not is_milestone_day(20000) or not is_milestone_day(11111) or not is_milestone_day(12345) or not is_milestone_day(16384)
+     or not is_milestone_day(20833) or is_milestone_day(18460) or is_milestone_day(999) then raise exception 'milestone rules'; end if;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into circle_invites (id, inviter_name, invitee_name) values ('cccccccc-0000-0000-0000-000000000001', 'Rotimi', 'Ayo');
+reset role;
+set role anon;
+set request.jwt.claim.sub = '';
+do $$ declare tok uuid; begin
+  if (select status from circle_invite_info('cccccccc-0000-0000-0000-000000000001')) <> 'open' then raise exception 'invite not open'; end if;
+  tok := circle_invite_accept('cccccccc-0000-0000-0000-000000000001', date '1982-03-14');
+  if tok is null then raise exception 'no token'; end if;
+  begin perform circle_invite_accept('cccccccc-0000-0000-0000-000000000001', date '1982-03-14'); raise exception 'reused invite';
+  exception when sqlstate 'P0001' then null; end;
+  begin perform 1 from circle_shared; raise exception 'anon read shared';
+  exception when insufficient_privilege then null; end;
+  perform set_config('test.tok', tok::text, false);
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ declare r record; begin
+  select * into r from circle_shared_for_me(date '1982-03-14' + 16384);
+  if r.birth_month <> 3 or r.birth_day <> 14 or not r.milestone_today then raise exception 'owner view wrong %', r; end if;
+  select * into r from circle_shared_for_me(date '2026-11-29');
+  if r.milestone_today then raise exception 'false milestone'; end if;
+  begin perform birth_date from circle_shared; raise exception 'owner read full date';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  if (select count(*) from circle_shared_for_me()) <> 0 then raise exception 'stranger sees shared'; end if;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if not circle_share_remove(current_setting('test.tok')::uuid) then raise exception 'remove failed'; end if;
+end $$;
+reset role;
+do $$ begin if (select count(*) from circle_shared) <> 0 then raise exception 'not removed'; end if; end $$;
+\echo CIRCLE INVITE TESTS PASSED

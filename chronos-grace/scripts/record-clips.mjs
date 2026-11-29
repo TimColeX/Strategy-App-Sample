@@ -42,12 +42,16 @@ const lib = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true, force: true });
 
 async function sql(query) {
-  const res = await fetch(`https://api.supabase.com/v1/projects/${SUPABASE_REF}/database/query`, {
-    method: "POST", headers: { ...bearer("SUPABASE_ACCESS_TOKEN"), "Content-Type": "application/json" }, body: JSON.stringify({ query }),
-  });
-  const body = await res.json();
-  if (!res.ok) throw new Error(`supabase ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
-  return body;
+  // The management API rate-limits; wait and retry (2s, 4s, … up to about a minute).
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`https://api.supabase.com/v1/projects/${SUPABASE_REF}/database/query`, {
+      method: "POST", headers: { ...bearer("SUPABASE_ACCESS_TOKEN"), "Content-Type": "application/json" }, body: JSON.stringify({ query }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 429 && attempt < 6) { await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt)); continue; }
+    if (!res.ok) throw new Error(`supabase ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+    return body;
+  }
 }
 const lit = (s) => (s === null || s === undefined ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 

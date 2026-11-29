@@ -9,6 +9,10 @@ import { DayBadge } from "./DayBadge";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
+import { upcomingCircleEvents } from "../lib/circleEvents";
+import { disableReminders, enableReminders, pushStatus, type PushStatus } from "../lib/push";
+import { CircleGroupBlessing, GROUP_WINDOW_DAYS, type GroupOccasion } from "./CircleGroupBlessing";
+import { INVITE_BACK_KEY } from "./GuestCircleInvite";
 
 /** What a blessing is for. Friends who shared through an invite never reveal their day number. */
 export type Occasion =
@@ -42,7 +46,10 @@ export function CircleView({
   inviterName: string;
   flash: (msg: string) => void;
 }) {
-  const [mode, setMode] = useState<"none" | "add" | "invite">(members.length === 0 ? "add" : "none");
+  const [inviteBack, setInviteBack] = useState<string | null>(() => { try { return localStorage.getItem(INVITE_BACK_KEY); } catch { return null; } });
+  const [mode, setMode] = useState<"none" | "add" | "invite">(members.length === 0 && !inviteBack ? "add" : "none");
+  const [prefill, setPrefill] = useState("");
+  const clearInviteBack = () => { try { localStorage.removeItem(INVITE_BACK_KEY); } catch { /* ignore */ } setInviteBack(null); };
   const today = localToday();
   const todayISO = toISO(today);
 
@@ -59,7 +66,7 @@ export function CircleView({
         if (!m.invite) return m;
         const r = byId.get(m.invite.id);
         let invite = m.invite;
-        if (r) invite = { ...invite, state: "shared", month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today };
+        if (r) invite = { ...invite, state: "shared", month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today, ...(invite.state !== "shared" ? { joinedNotice: true } : {}) };
         else if (invite.state === "shared") invite = { id: invite.id, state: "pending" }; // they removed it
         else if (invite.state === "pending" && invite.expiresAt && new Date(invite.expiresAt) < new Date()) invite = { ...invite, state: "expired" };
         if (JSON.stringify(invite) !== JSON.stringify(m.invite)) { changed = true; return { ...m, invite }; }
@@ -97,9 +104,46 @@ export function CircleView({
     onChange(members.filter((x) => x.id !== m.id));
   };
 
+  const soon = upcomingCircleEvents(members, today, inclusive, 1);
+  const joined = members.filter((m) => m.invite?.joinedNotice);
+  const dismissJoin = (id: string) => onChange(members.map((m) => (m.id === id && m.invite ? { ...m, invite: { ...m.invite, joinedNotice: false } } : m)));
+
   return (
     <Page eyebrow="Circle" title="Circle of Blessings" badge={<DayBadge day={dayNumber} />}>
       <p className="mb-4 text-sm text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
+
+      {joined.map((m) => (
+        <div key={`j-${m.id}`} className="mb-3 rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
+          <p className="font-medium text-star">✦ {m.name} joined your Circle</p>
+          <p className="mt-1 text-sm text-slate-400">They added their birthday, so you'll know their special days. Send a quick thank you?</p>
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => dismissJoin(m.id)} className="btn-ghost flex-1 text-sm">Later</button>
+            <button onClick={async () => { await shareThanks(m.name, inviterName); dismissJoin(m.id); }} className="btn-primary flex-1 text-sm">Say thank you</button>
+          </div>
+        </div>
+      ))}
+
+      {soon.length > 0 && (
+        <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+          {soon.map((e) => (
+            <p key={`${e.memberId}-${e.kind}-${e.date}`} className="text-sm text-slate-200">
+              <span className={e.daysAway === 0 ? "text-gold" : "text-beacon"}>{e.daysAway === 0 ? "Today" : "Tomorrow"}</span> · {e.label}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {inviteBack && mode !== "invite" && invitesAvailable() && (
+        <div className="mb-3 rounded-2xl border border-gold/20 bg-gold/[0.04] p-4">
+          <p className="font-medium text-star">Invite {inviteBack} back</p>
+          <p className="mt-1 text-sm text-slate-400">{inviteBack} added you to their Circle. Send them a private link so you can celebrate their days too.</p>
+          <div className="mt-3 flex gap-2">
+            <button onClick={clearInviteBack} className="btn-ghost flex-1 text-sm">No thanks</button>
+            <button onClick={() => { setPrefill(inviteBack); setMode("invite"); }} className="btn-primary flex-1 text-sm">Invite {inviteBack}</button>
+          </div>
+        </div>
+      )}
+
       <ul className="space-y-3">
         {rows.map((row) => (
           <li key={row.member.id} className="rounded-2xl border border-white/5 bg-white/[0.03] p-4">
@@ -114,6 +158,7 @@ export function CircleView({
                 <IconTrash width={18} height={18} />
               </button>
             </div>
+            <RowGroup row={row} organizerName={inviterName} flash={flash} />
             <RowAction row={row} onBless={onBless} onResend={async () => {
               try {
                 const inv = await createCircleInvite(inviterName, row.member.name);
@@ -129,8 +174,12 @@ export function CircleView({
         <AddForm onCancel={members.length ? () => setMode("none") : undefined} onAdd={(m) => { onChange([...members, m]); setMode("none"); }} />
       )}
       {mode === "invite" && (
-        <InviteForm inviterName={inviterName} flash={flash} onCancel={() => setMode("none")}
-          onCreated={(m) => { onChange([...members, m]); setMode("none"); }} />
+        <InviteForm inviterName={inviterName} flash={flash} initialName={prefill} onCancel={() => { setMode("none"); setPrefill(""); }}
+          onCreated={(added) => {
+            onChange([...members, ...added]); setMode("none");
+            if (prefill && added.some((m) => m.name === prefill)) clearInviteBack();
+            setPrefill("");
+          }} />
       )}
       {mode === "none" && <button onClick={() => setMode("add")} className="btn-primary mt-4 w-full">Add someone</button>}
 
@@ -139,8 +188,11 @@ export function CircleView({
           <p className="text-sm text-slate-300">Don't know their birthday?</p>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">Send a private link so they can add it themselves. You'll only ever see the month and day.</p>
           <button onClick={() => setMode("invite")} className="btn-ghost mt-3 w-full">Invite them to add it</button>
+          <p className="mt-2 text-[11px] text-slate-500">You can invite several people at once, e.g. a family group.</p>
         </div>
       )}
+
+      {members.length > 0 && <Reminders members={members} inclusive={inclusive} flash={flash} />}
     </Page>
   );
 }
@@ -226,42 +278,142 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 }
 
-function InviteForm({ inviterName, onCreated, onCancel, flash }: {
-  inviterName: string; onCreated: (m: CircleMember) => void; onCancel: () => void; flash: (msg: string) => void;
+interface Draft { key: number; name: string; relation: string }
+
+function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
+  inviterName: string; initialName?: string; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
 }) {
-  const [name, setName] = useState("");
-  const [relation, setRelation] = useState("");
+  const [people, setPeople] = useState<Draft[]>([{ key: 0, name: initialName ?? "", relation: "" }]);
   const [busy, setBusy] = useState(false);
+  const set = (key: number, patch: Partial<Draft>) => setPeople((p) => p.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return flash("Add their name.");
+    const list = people.map((d) => ({ ...d, name: d.name.trim(), relation: d.relation.trim() })).filter((d) => d.name);
+    if (!list.length) return flash("Add at least one name.");
     setBusy(true);
     try {
-      const inv = await createCircleInvite(inviterName, name.trim());
-      onCreated({ id: crypto.randomUUID?.() ?? String(Date.now()), name: name.trim(), relation: relation.trim(), invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } });
-      await shareInvite(inviterName, name.trim(), inv.id);
+      // One link per person, so each one agrees to share for themselves.
+      const made = await Promise.all(list.map(async (d) => ({ d, inv: await createCircleInvite(inviterName, d.name) })));
+      onCreated(made.map(({ d, inv }) => ({ id: crypto.randomUUID?.() ?? `${Date.now()}-${d.key}`, name: d.name, relation: d.relation, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } })));
+      if (made.length === 1) await shareInvite(inviterName, made[0].d.name, made[0].inv.id);
+      else await shareGroupInvite(inviterName, made.map(({ d, inv }) => ({ name: d.name, id: inv.id })));
     } catch {
-      flash("Couldn't create the invite. Please try again online.");
+      flash("Couldn't create the invites. Please try again online.");
     } finally {
       setBusy(false);
     }
   };
   return (
     <form onSubmit={submit} className="mt-4 min-w-0 space-y-4 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
-      <p className="text-sm text-slate-300">They'll get a private link to add their birthday. You'll see only the month and day, and you'll be told on their milestone days.</p>
-      <label className="block">
-        <span className="label">Their name</span>
-        <input className="field" placeholder="e.g. Ayo" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
-      </label>
-      <label className="block">
-        <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-        <input className="field" placeholder="e.g. Friend" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
-      </label>
+      <p className="text-sm text-slate-300">Each person gets their own private link to add their birthday. You'll see only the month and day, and you'll be told on their milestone days.</p>
+      {people.map((d, i) => (
+        <div key={d.key} className={`space-y-3 ${i ? "border-t border-white/5 pt-4" : ""}`}>
+          <div className="flex items-end gap-2">
+            <label className="block min-w-0 flex-1">
+              <span className="label">{people.length > 1 ? `Person ${i + 1}` : "Their name"}</span>
+              <input className="field" placeholder="e.g. Ayo" value={d.name} onChange={(e) => set(d.key, { name: e.target.value })} maxLength={40} autoComplete="off" />
+            </label>
+            {people.length > 1 && (
+              <button type="button" onClick={() => setPeople((p) => p.filter((x) => x.key !== d.key))} aria-label={`Remove person ${i + 1}`} className="mb-1 rounded-full p-2 text-slate-500 hover:text-slate-300">
+                <IconTrash width={18} height={18} />
+              </button>
+            )}
+          </div>
+          <label className="block">
+            <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
+            <input className="field" placeholder="e.g. Cousin" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
+          </label>
+        </div>
+      ))}
+      {people.length < 12 && (
+        <button type="button" onClick={() => setPeople((p) => [...p, { key: Math.max(...p.map((x) => x.key)) + 1, name: "", relation: "" }])}
+          className="w-full rounded-xl border border-dashed border-white/15 py-2.5 text-sm text-slate-300 hover:border-gold/40">
+          + Add another person
+        </button>
+      )}
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="btn-ghost flex-1">Cancel</button>
-        <button className="btn-primary flex-1" disabled={busy}>{busy ? "Creating…" : "Create & send link"}</button>
+        <button className="btn-primary flex-1" disabled={busy}>{busy ? "Creating…" : people.filter((d) => d.name.trim()).length > 1 ? "Create & send links" : "Create & send link"}</button>
       </div>
     </form>
+  );
+}
+
+async function shareText(text: string) {
+  if ("share" in navigator) {
+    try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+
+/** One message for a family group, with a separate private link for each person. */
+async function shareGroupInvite(inviterName: string, people: { name: string; id: string }[]) {
+  const who = inviterName || "A friend";
+  const text =
+    `${who} would love to celebrate each of you on ${APP_NAME}. ` +
+    `Please tap your own link to add your birthday privately: ${who} will only see the month and day, never the year, ` +
+    `and you can remove it at any time.\n\n` +
+    people.map((p) => `${p.name}: ${circleInviteLink(p.id)}`).join("\n");
+  await shareText(text);
+}
+
+async function shareThanks(name: string, inviterName: string) {
+  await shareText(`Thank you for joining my Circle on ${APP_NAME}, ${name}! I'll be celebrating your special days with you. 🙏${inviterName ? `\n— ${inviterName}` : ""}`);
+}
+
+/** The group blessing button for a row, shown within 30 days of a birthday or milestone day. */
+function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: string; flash: (m: string) => void }) {
+  let occasion: GroupOccasion | null = null;
+  if (row.type === "known") {
+    const ms = row.next.daysRemaining <= row.birthday.days
+      ? { date: row.next.date, daysAway: row.next.daysRemaining, dayNumber: row.next.dayNumber, title: row.next.title }
+      : { date: row.birthday.date, daysAway: row.birthday.days, dayNumber: null, title: "Birthday" };
+    occasion = ms;
+  } else if (row.type === "shared") {
+    occasion = { date: row.birthday.date, daysAway: row.birthday.days, dayNumber: null, title: "Birthday" };
+  }
+  if (!occasion || occasion.daysAway > GROUP_WINDOW_DAYS) return null;
+  return <CircleGroupBlessing member={row.member} occasion={occasion} organizerName={organizerName} flash={flash} />;
+}
+
+/** "Remind me the day before": web push, sent the evening before. */
+function Reminders({ members, inclusive, flash }: { members: CircleMember[]; inclusive: boolean; flash: (m: string) => void }) {
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushStatus().then(setStatus).catch(() => setStatus("unavailable")); }, []);
+  if (!status || status === "unavailable") return null;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      if (status === "on") { await disableReminders(); setStatus("off"); flash("Reminders are off."); }
+      else {
+        const s = await enableReminders(members, inclusive);
+        setStatus(s);
+        flash(s === "on" ? "You'll be reminded the evening before." : s === "denied" ? "Notifications are blocked in your settings." : "Reminders weren't turned on.");
+      }
+    } catch { flash("Couldn't change reminders. Please try again online."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-slate-200">Remind me the day before</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+            {status === "install-first" ? "On iPhone, add DayStarius to your Home Screen first (Share, then Add to Home Screen), then open it from there."
+              : status === "denied" ? "Notifications are blocked for DayStarius. Allow them in your phone's settings."
+              : "A notification around 7 pm the evening before a birthday or milestone day."}
+          </p>
+        </div>
+        {(status === "on" || status === "off") && (
+          <button role="switch" aria-checked={status === "on"} aria-label="Remind me the day before" disabled={busy} onClick={toggle}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${status === "on" ? "bg-gold" : "bg-white/15"}`}>
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${status === "on" ? "left-6" : "left-1"}`} />
+          </button>
+        )}
+      </div>
+      {status === "on" && <p className="mt-2 text-[11px] text-slate-500">To send these, only names and upcoming dates are kept on our server, never birth dates.</p>}
+    </div>
   );
 }
 

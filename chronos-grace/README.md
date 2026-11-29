@@ -75,6 +75,15 @@ No listen ever triggers a paid recording. The Bible uses free human recordings (
 
 The full date stays on the server. The inviter's device receives only month, day and whether today is a milestone day (computed server-side with the same rules as the app), never the year, day count or milestone name. Blessings for any Circle member can be sent only on a milestone day or birthday. Your own milestones can be shared only on the day they arrive.
 
+More Circle features (migration `20261204000000_circle_more.sql`):
+
+- **Today and tomorrow**: the top of the Circle tab lists birthdays and milestone days happening today or tomorrow. This works on every phone, with no setup.
+- **Day-before reminders** (web push, free to send): "Remind me the day before" sends a notification around 7 pm local time the evening before. The device uploads only a date and a line of text for each upcoming day, never a birth date. For friends who shared through an invite, the server works the days out itself. On iPhone, push works only once DayStarius is added to the Home Screen (iOS 16.4+), and the app says so.
+- **Joined notices**: when an invited friend adds their birthday, the Circle tab shows "Ayo joined your Circle" with a one-tap thank-you, and a push notification is sent if reminders are on.
+- **Invite back**: after a friend shares their birthday, their thank-you page offers "Start and invite Rotimi back". Once they open DayStarius, their Circle offers a ready-made invite.
+- **Several invites at once**: add as many people as you like (up to 12) and share one message, for example to a family WhatsApp group. Each person has their own link, so each one agrees for themselves.
+- **Group blessing for someone in your Circle**: within 30 days of their birthday or milestone day, "Gather a group blessing" creates a Group Audio Mosaic. The organiser shares one link with family and friends. On the morning of the day, the person being celebrated opens a private gift link (`#/gift/<token>`) to hear every blessing. Before then the gift page only says when it opens.
+
 ### Admin (you and invited pastors)
 
 Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). Sign-in is by email link, with no passwords.
@@ -133,10 +142,23 @@ These switch on automatically when the Supabase settings below are present. With
    supabase db push                        # tables, security rules, storage buckets, events
    ```
 3. Copy `.env.example` to `.env.local` and fill in the project URL and **anon** key (Project Settings → API). Then rebuild.
+4. **Reminders (web push).** Generate a key pair once with `npx web-push generate-vapid-keys`. Put the **public** key in `.env.local` as `VITE_VAPID_PUBLIC_KEY`. Then set the server secrets and deploy the two functions:
+   ```bash
+   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=https://daystarius.app CRON_SECRET=<any long random text>
+   supabase functions deploy circle-reminders
+   supabase functions deploy mosaic-gift
+   ```
+   Then schedule the reminder job every 15 minutes. In the SQL editor, enable the `pg_cron` and `pg_net` extensions and run:
+   ```sql
+   select cron.schedule('circle-reminders', '*/15 * * * *', $$
+     select net.http_post(url := 'https://<project-ref>.supabase.co/functions/v1/circle-reminders',
+                          headers := jsonb_build_object('x-cron-secret', '<the same CRON_SECRET>'))
+   $$);
+   ```
 
 The security rules are tested on plain Postgres with stand-ins for Supabase's `auth` and `storage` schemas (`supabase/tests/`):
 ```bash
 psql -f supabase/tests/stub_supabase.sql -f supabase/migrations/*.sql -f supabase/tests/rls_test.sql
 ```
 
-Not built yet: syncing the Circle of Blessings to the cloud, and push/WhatsApp reminders.
+Not built yet: syncing the Circle of Blessings between devices.

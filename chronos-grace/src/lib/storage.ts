@@ -18,6 +18,8 @@ export interface CircleMember {
     day?: number;
     milestoneToday?: boolean;
     expiresAt?: string;
+    /** They just added their birthday: show a "say thank you" notice until dismissed. */
+    joinedNotice?: boolean;
   };
 }
 

@@ -129,6 +129,61 @@ do $$ begin
   if (select count(*) from circle_shared_for_me()) <> 0 then raise exception 'stranger sees shared'; end if;
 end $$;
 reset role;
+-- Circle part 2: push subscriptions, reminders, join notices
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  perform push_subscribe('https://push.example.com/a', 'k1', 'a1', 'Africa/Lagos');
+  perform push_subscribe('https://push.example.com/a', 'k2', 'a2', 'Africa/Lagos'); -- refresh, no duplicate
+  begin perform push_subscribe('https://push.example.com/b', 'k', 'a', 'Mars/Olympus'); raise exception 'bad tz accepted';
+  exception when others then if sqlerrm = 'bad tz accepted' then raise; end if; end;
+  if (select count(*) from push_subscriptions) <> 1 then raise exception 'subscription count'; end if;
+  if circle_reminders_replace('[{"date":"2026-11-30","title":"Bisi''s birthday is tomorrow"},{"date":"2026-12-25","title":"Later"}]') <> 2 then raise exception 'reminders not saved'; end if;
+  if circle_reminders_replace('[{"date":"2026-11-30","title":"Bisi''s birthday is tomorrow"}]') <> 1 then raise exception 'reminders not replaced'; end if;
+  begin perform 1 from circle_reminders; raise exception 'reminders readable';
+  exception when insufficient_privilege then null; end;
+  begin perform * from push_take_due(); raise exception 'app may not run the job';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin if (select count(*) from push_subscriptions) <> 0 then raise exception 'saw another subscription'; end if; end $$;
+reset role;
+set role service_role;
+do $$ declare r record; n int; begin
+  -- 18:00 in Lagos: too early
+  if (select count(*) from push_take_due('2026-11-29 17:00Z')) <> 0 then raise exception 'sent too early'; end if;
+  -- 20:00 Lagos on 29 Nov: tomorrow's lines (own reminder; Ayo's birthday is 14 March, so none from the invite)
+  select * into r from push_take_due('2026-11-29 19:00Z');
+  if r.for_date <> '2026-11-30' or r.lines <> array['Bisi''s birthday is tomorrow'] then raise exception 'due wrong %', r; end if;
+  if (select count(*) from push_take_due('2026-11-29 21:00Z')) <> 0 then raise exception 'sent twice'; end if;
+  -- the evening before Ayo's birthday and before a milestone day (day 16,384)
+  select * into r from push_take_due(((date '1982-03-14' + 16383)::text || ' 19:30Z')::timestamptz);
+  if r.lines is null or not ('Ayo has a milestone day tomorrow' = any(r.lines)) then raise exception 'shared milestone missing %', r; end if;
+  select * into r from push_take_due('2027-03-13 19:30Z');
+  if r.lines is null or not ('Ayo''s birthday is tomorrow' = any(r.lines)) then raise exception 'shared birthday missing %', r; end if;
+  -- join notice: told once
+  select count(*) into n from push_take_joins();
+  if n <> 1 then raise exception 'join notice %', n; end if;
+  if (select count(*) from push_take_joins()) <> 0 then raise exception 'join told twice'; end if;
+end $$;
+reset role;
+-- Group blessing for a Circle member, opened with a gift link
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into mosaics (id, honoree_name, day_number, milestone_title, unlock_at, organizer_name, member_key, gift_token)
+values ('aaaaaaaa-0000-0000-0000-000000000009', 'Ayo', null, 'Birthday', now() + interval '3 days', 'Rotimi', 'm-ayo', 'dddddddd-0000-0000-0000-000000000009');
+reset role;
+set role anon;
+do $$ declare r record; begin
+  select * into r from mosaic_invite('aaaaaaaa-0000-0000-0000-000000000009');
+  if r.organizer_name <> 'Rotimi' or r.day_number is not null or not r.is_open then raise exception 'gift invite %', r; end if;
+  select * into r from mosaic_gift_info('dddddddd-0000-0000-0000-000000000009');
+  if r.honoree_name <> 'Ayo' then raise exception 'gift info %', r; end if;
+  if (select count(*) from mosaic_gift_info(gen_random_uuid())) <> 0 then raise exception 'guessed gift'; end if;
+end $$;
+insert into mosaic_entries (mosaic_id, author_name, message) values ('aaaaaaaa-0000-0000-0000-000000000009', 'Bisi', 'Happy birthday!');
+\echo CIRCLE PART 2 TESTS PASSED
+reset role;
 set role anon;
 do $$ begin
   if not circle_share_remove(current_setting('test.tok')::uuid) then raise exception 'remove failed'; end if;

@@ -62,12 +62,14 @@ export function GuestBless({ id }: { id: string }) {
 
   const opens = new Date(invite.unlock_at).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const who = invite.honoree_name || "your friend";
+  // "Day 20,000" for a milestone; "their birthday" for a birthday capsule.
+  const occasion = invite.day_number ? `Day ${fmt(invite.day_number)}` : invite.milestone_title.toLowerCase() === "birthday" ? "their birthday" : invite.milestone_title;
 
   if (status === "sent") {
     return shell(
       <div className="text-center">
         <h1 className="font-serif text-[34px] leading-tight text-star">Your blessing is sealed.</h1>
-        <p className="mt-3 text-slate-400">{who} will hear it on the morning of Day {fmt(invite.day_number)}, {opens}.</p>
+        <p className="mt-3 text-slate-400">{who} will hear it on the morning of {occasion}, {opens}.</p>
         <a href={location.pathname} className="btn-primary mt-8 inline-block">Count your own days</a>
       </div>,
     );
@@ -77,7 +79,7 @@ export function GuestBless({ id }: { id: string }) {
     return shell(
       <div className="text-center">
         <h1 className="font-serif text-[32px] leading-tight text-star">This time capsule has opened.</h1>
-        <p className="mt-3 text-slate-400">{who}'s blessings for Day {fmt(invite.day_number)} have already been unsealed.</p>
+        <p className="mt-3 text-slate-400">{who}'s blessings for {occasion} have already been unsealed.</p>
         <a href={location.pathname} className="btn-primary mt-8 inline-block">Count your own days</a>
       </div>,
     );
@@ -87,7 +89,8 @@ export function GuestBless({ id }: { id: string }) {
     <form onSubmit={submit}>
       <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">You're invited to bless</p>
       <h1 className="mt-2 text-center font-serif text-[40px] leading-tight text-star">{who}</h1>
-      <p className="mt-1 text-center text-sm text-gold">Day {fmt(invite.day_number)} · {invite.milestone_title}</p>
+      <p className="mt-1 text-center text-sm text-gold">{invite.day_number ? `Day ${fmt(invite.day_number)} · ${invite.milestone_title}` : `🎂 ${invite.milestone_title}`}</p>
+      {invite.organizer_name && <p className="mt-1 text-center text-xs text-slate-400">{invite.organizer_name} is gathering blessings from family and friends</p>}
       <p className="mt-1 text-center text-xs text-slate-500">Sealed until {opens}</p>
 
       <div className="glass mt-8 space-y-4 rounded-3xl p-5">

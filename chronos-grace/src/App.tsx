@@ -22,6 +22,7 @@ import { SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
+import { syncReminders } from "./lib/push";
 import { SCRIPTURES } from "./data/scriptures";
 import { BibleView } from "./components/bible/BibleView";
 import { parseRef, type Ref } from "./lib/bible";
@@ -70,7 +71,8 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
   const [circle, setCircle] = useState<CircleMember[]>(() => loadCircle());
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [tab, setTab] = useState<Tab>("home");
+  // Reminder notifications open #/circle.
+  const [tab, setTab] = useState<Tab>(() => (location.hash === "#/circle" ? "circle" : "home"));
   const [bibleVisited, setBibleVisited] = useState(false);
   const [bibleNav, setBibleNav] = useState<{ ref: Ref; nonce: number } | null>(null);
   const goTab = (t: Tab) => { if (t === "bible") setBibleVisited(true); setTab(t); };
@@ -156,6 +158,8 @@ export default function App() {
   // --- Derived life data --------------------------------------------------
   const birth = profile ? parseISODate(profile.birthDate) : null;
   const inclusive = profile?.inclusiveCount ?? false;
+  // Keep the day-before reminder schedule current (only when reminders are on; skipped if unchanged).
+  useEffect(() => { void syncReminders(circle, inclusive).catch(() => {}); }, [circle, inclusive]);
   const dayNumber = birth ? daysLived(birth, today, inclusive) : 0;
   const todayIndex = birth ? diffDays(birth, today) : -1;
   const total = Math.max(30000, Math.ceil((todayIndex + 11000) / 1000) * 1000);

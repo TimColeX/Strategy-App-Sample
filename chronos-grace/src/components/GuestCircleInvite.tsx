@@ -19,6 +19,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Remembered on this device so the new user's Circle offers to invite this person back. */
+export const INVITE_BACK_KEY = "daystarius:invite-back";
+function rememberInviteBack(name: string) {
+  try { localStorage.setItem(INVITE_BACK_KEY, name); } catch { /* private mode: they can invite by hand */ }
+}
+
 /** Page a friend opens from a Circle invite: add their birthday privately. No app or sign-in needed. */
 export function GuestCircleInvite({ id }: { id: string }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof getCircleInvite>> | "loading" | "error">("loading");
@@ -51,7 +57,13 @@ export function GuestCircleInvite({ id }: { id: string }) {
           <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* select manually */ } }}
             className="btn-ghost mt-3 w-full">{copied ? "Copied" : "Copy link"}</button>
         </div>
-        <a href={location.pathname} className="btn-primary mt-6 block text-center">Count your own days</a>
+        <div className="mt-6 rounded-3xl border border-gold/20 bg-gold/[0.04] p-5 text-center">
+          <p className="font-medium text-star">Celebrate {info.inviter_name} too</p>
+          <p className="mt-1 text-sm text-slate-400">Count your own days, then invite {info.inviter_name} to your Circle so you never miss their special days either.</p>
+          <button onClick={() => { rememberInviteBack(info.inviter_name); location.href = location.pathname; }} className="btn-primary mt-4 w-full">
+            Start and invite {info.inviter_name} back
+          </button>
+        </div>
       </Shell>
     );
   }

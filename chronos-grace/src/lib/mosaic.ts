@@ -3,17 +3,23 @@ import { ensureSession, supabase } from "./supabase";
 export interface Mosaic {
   id: string;
   honoree_name: string;
-  day_number: number;
+  /** Null for a birthday capsule. */
+  day_number: number | null;
   milestone_title: string;
   unlock_at: string;
+  organizer_name?: string | null;
+  member_key?: string | null;
+  gift_token?: string | null;
 }
 
 export interface MosaicInvite {
   honoree_name: string;
-  day_number: number;
+  day_number: number | null;
   milestone_title: string;
   unlock_at: string;
   is_open: boolean;
+  /** Set when someone is gathering blessings for a friend in their Circle. */
+  organizer_name: string | null;
 }
 
 export interface MosaicEntry {
@@ -44,7 +50,7 @@ export function unlockMoment(date: { y: number; m: number; d: number }) {
 export async function findMosaic(dayNumber: number): Promise<Mosaic | null> {
   const sb = need();
   await ensureSession();
-  const { data, error } = await sb.from("mosaics").select("*").eq("day_number", dayNumber).order("created_at").limit(1);
+  const { data, error } = await sb.from("mosaics").select("*").eq("day_number", dayNumber).is("member_key", null).order("created_at").limit(1);
   if (error) throw error;
   return (data?.[0] as Mosaic) ?? null;
 }
@@ -59,6 +65,47 @@ export async function createMosaic(input: { honoreeName: string; dayNumber: numb
     .single();
   if (error) throw error;
   return data as Mosaic;
+}
+
+// --- Group blessing for someone in your Circle ---------------------------------
+
+/** The private link the person being celebrated opens on the day. */
+export function giftLink(token: string) {
+  return `${location.origin}${location.pathname}#/gift/${token}`;
+}
+
+/** The most recent group blessing for a Circle member that hasn't opened yet (or opened in the last week). */
+export async function findMemberMosaic(memberKey: string): Promise<Mosaic | null> {
+  const sb = need();
+  await ensureSession();
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { data, error } = await sb.from("mosaics").select("*").eq("member_key", memberKey).gte("unlock_at", since).order("unlock_at").limit(1);
+  if (error) throw error;
+  return (data?.[0] as Mosaic) ?? null;
+}
+
+export async function createMemberMosaic(input: { memberKey: string; honoreeName: string; organizerName: string; dayNumber: number | null; title: string; unlockAt: Date }): Promise<Mosaic> {
+  const sb = need();
+  await ensureSession();
+  const { data, error } = await sb
+    .from("mosaics")
+    .insert({
+      honoree_name: input.honoreeName, organizer_name: input.organizerName || "A friend", member_key: input.memberKey,
+      day_number: input.dayNumber, milestone_title: input.title, unlock_at: input.unlockAt.toISOString(), gift_token: crypto.randomUUID(),
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as Mosaic;
+}
+
+export interface Gift { mosaic: Mosaic; open: boolean; entries?: MosaicEntry[] }
+
+/** What the gift page shows: when it opens, then the blessings. No sign-in. */
+export async function getGift(token: string): Promise<Gift | null> {
+  const { data, error } = await need().functions.invoke("mosaic-gift", { body: { token } });
+  if (error) return null;
+  return data as Gift;
 }
 
 export async function entryCount(id: string): Promise<number> {

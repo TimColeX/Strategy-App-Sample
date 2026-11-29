@@ -1,4 +1,10 @@
 # Minimal Supabase CLI config. Run `supabase link --project-ref <ref>` first.
 project_id = "chronos-grace"
 
+# Called by the schedule with its own secret header, not a user's token.
+[functions.circle-reminders]
+verify_jwt = false
 
+# Opened by the person being celebrated, who has no account.
+[functions.mosaic-gift]
+verify_jwt = false

@@ -102,7 +102,7 @@ export function MosaicSection({ m, ownerName }: { m: MilestoneDetail; ownerName:
   return <Playlist entries={entries} />;
 }
 
-function Playlist({ entries }: { entries: MosaicEntry[] }) {
+export function Playlist({ entries }: { entries: MosaicEntry[] }) {
   const [playing, setPlaying] = useState(-1);
   const audio = useRef<HTMLAudioElement | null>(null);
 

@@ -244,3 +244,47 @@ end $$;
 reset role;
 do $$ begin if (select count(*) from content_log) < 4 then raise exception 'not logged'; end if; end $$;
 \echo ADMIN CONTENT TESTS PASSED
+
+-- Audio clips: claimed once, never recorded twice, daily cap, service role only
+set role service_role;
+do $$ declare fp text := repeat('a', 64); begin
+  if audio_claim(fp, 'Hello beloved', 'm', 'v', 'female', 'batch') <> 'claimed' then raise exception 'first claim'; end if;
+  if audio_claim(fp, 'Hello beloved', 'm', 'v', 'female', 'batch') <> 'busy' then raise exception 'double claim'; end if;
+  perform audio_finish(fp, true, 'clips/' || fp || '.mp3', 12345, null);
+  if audio_claim(fp, 'Hello beloved', 'm', 'v', 'female', 'batch') <> 'ready' then raise exception 'recorded twice'; end if;
+  if audio_claim(repeat('b', 64), repeat('x', 500), 'm', 'v', 'male', 'batch', 300) <> 'capped' then raise exception 'cap ignored'; end if;
+  if audio_claim(repeat('c', 64), 'x', 'm', 'v', 'male', 'batch') <> 'claimed' then raise exception 'claim c'; end if;
+  perform audio_finish(repeat('c', 64), false, null, null, 'upstream_500');
+  perform audio_claim(repeat('c', 64), 'x', 'm', 'v', 'male', 'batch'); perform audio_finish(repeat('c', 64), false, null, null, 'e');
+  perform audio_claim(repeat('c', 64), 'x', 'm', 'v', 'male', 'batch'); perform audio_finish(repeat('c', 64), false, null, null, 'e');
+  if audio_claim(repeat('c', 64), 'x', 'm', 'v', 'male', 'batch') <> 'failed' then raise exception 'retries unbounded'; end if;
+  if (select count(*) from audio_log) <> 4 then raise exception 'log count %', (select count(*) from audio_log); end if;
+end $$;
+reset role;
+set role authenticated;
+do $$ begin
+  begin perform audio_claim(repeat('d', 64), 'x', 'm', 'v', 'male', 'batch'); raise exception 'app may claim';
+  exception when insufficient_privilege then null; end;
+  begin perform 1 from audio_clips; raise exception 'app read clips';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+\echo AUDIO CLIP TESTS PASSED
+-- The recorder can stamp recorded_at, and nothing else
+set role service_role;
+do $$ begin
+  if not content_mark_recorded('eeeeeeee-0000-0000-0000-000000000001') then raise exception 'mark recorded'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select recorded_at from content where id = 'eeeeeeee-0000-0000-0000-000000000001') is null then raise exception 'not stamped'; end if;
+  if (select status from content where id = 'eeeeeeee-0000-0000-0000-000000000001') <> 'approved' then raise exception 'status changed'; end if;
+  if (select actor from content_log order by id desc limit 1) <> 'recorder' then raise exception 'not logged'; end if;
+end $$;
+set role authenticated;
+do $$ begin
+  begin perform content_mark_recorded('eeeeeeee-0000-0000-0000-000000000001'); raise exception 'app may mark recorded';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+\echo RECORDED STAMP TESTS PASSED

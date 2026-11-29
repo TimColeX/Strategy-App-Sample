@@ -8,3 +8,7 @@ verify_jwt = false
 # Opened by the person being celebrated, who has no account.
 [functions.mosaic-gift]
 verify_jwt = false
+
+# Checks the caller is an admin itself (reads the sign-in token).
+[functions.record-content]
+verify_jwt = false

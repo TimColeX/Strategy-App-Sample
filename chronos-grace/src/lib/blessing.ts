@@ -1,11 +1,23 @@
 import { fmt } from "./dates";
-import type { MilestoneDetail } from "./milestones";
+import type { Milestone, MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
 import { APP_NAME } from "./brand";
 import { numberToWords } from "./milestones";
 import {
   CLOSINGS, DAY_LINES, GREETINGS, MILESTONE_LINES, MILESTONE_PRAYERS, PASTOR_CLOSINGS, PASTOR_GREETINGS, PASTOR_PRAYERS, PRAYERS, VERSE_INTRO, type Line,
 } from "../data/blessingScript";
+
+/** The spoken milestone line, e.g. "Today is a special day. You have reached twenty thousand days of life." */
+export function milestonePiece(m: Pick<Milestone, "dayNumber" | "kind" | "title">): Line {
+  const words = numberToWords(m.dayNumber).toLowerCase();
+  const tpl = m.kind === "time" ? MILESTONE_LINES.time : m.kind === "pattern" ? MILESTONE_LINES.pattern : MILESTONE_LINES.round;
+  return { id: `${tpl.id}-${m.dayNumber}`, text: tpl.text.replace("{words}", words).replace("{title}", m.title.toLowerCase()) };
+}
+
+/** The spoken verse: "Psalm 90:12. So teach us to number our days…" */
+export function versePiece(ref: string, text: string): Line {
+  return { id: `verse-${ref}`, text: `${ref.replace("–", " to ")}. ${text}` };
+}
 
 /** Small integer hash so neighbouring days pick different pieces. */
 function pick<T>(list: T[], seed: number): T {
@@ -33,14 +45,12 @@ export function dailyBlessing(opts: {
   pieces.push(pick(add("greeting", [...GREETINGS, ...PASTOR_GREETINGS]), n * 7 + 1));
   const m = opts.milestoneToday;
   if (m) {
-    const words = numberToWords(m.dayNumber).toLowerCase();
-    const tpl = m.kind === "time" ? MILESTONE_LINES.time : m.kind === "pattern" ? MILESTONE_LINES.pattern : MILESTONE_LINES.round;
-    pieces.push({ id: `${tpl.id}-${m.dayNumber}`, text: tpl.text.replace("{words}", words).replace("{title}", m.title.toLowerCase()) });
+    pieces.push(milestonePiece(m));
   } else {
     pieces.push(pick(add("day", DAY_LINES), n * 13 + 3));
   }
   pieces.push(VERSE_INTRO);
-  pieces.push({ id: `verse-${opts.verse.ref}`, text: `${opts.verse.ref.replace("–", " to ")}. ${opts.verse.text}` });
+  pieces.push(versePiece(opts.verse.ref, opts.verse.text));
   pieces.push(pick(add("prayer", [...PRAYERS, ...PASTOR_PRAYERS]), n * 31 + 5));
   if (m) pieces.push(pick(add("milestone_prayer", MILESTONE_PRAYERS), n));
   pieces.push(pick(add("closing", [...CLOSINGS, ...PASTOR_CLOSINGS]), n * 3 + 2));

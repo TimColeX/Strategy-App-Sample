@@ -147,7 +147,7 @@ function Console({ me }: { me: Staff }) {
     try {
       const saved = await saveContent({ ...item, ...change });
       if (change.status === "approved" && (saved.kind === "blessing_line" || saved.kind === "verse_pick")) {
-        requestRecording(saved.id).catch(() => { /* recording service not set up yet: stays queued */ });
+        requestRecording(saved).catch(() => { /* recording service unavailable: stays "queued" */ });
       }
       flash(msg);
       await reload();
@@ -334,7 +334,7 @@ function Editor({ item, isAdmin, onCancel, onSaved, flash }: {
     try {
       const normalized = d.kind === "verse_pick" && ref ? { ...d, payload: { ...p, ref: refLabel(ref.b, ref.c, ref.v, ref.vEnd) } } : d;
       const saved = await saveContent({ ...normalized, status });
-      if (status === "approved" && saved.kind !== "announcement") requestRecording(saved.id).catch(() => {});
+      if (status === "approved" && saved.kind !== "announcement") requestRecording(saved).catch(() => {});
       flash(status === "approved" ? "Approved" : status === "submitted" ? "Submitted for approval" : "Saved as draft");
       onSaved();
     } catch {

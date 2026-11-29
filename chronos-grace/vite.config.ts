@@ -32,6 +32,8 @@ export default defineConfig({
         // Bible books are cached as they're read, so anything opened once works offline.
         runtimeCaching: [
           { urlPattern: /\/bible\/.*\.json$/, handler: "CacheFirst", options: { cacheName: "bible-text", expiration: { maxEntries: 200 } } },
+          // Recorded blessing clips never change (their name is a fingerprint of their content): keep them.
+          { urlPattern: /^https:\/\/pub-[0-9a-f]+\.r2\.dev\/clips\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "blessing-clips", expiration: { maxEntries: 600 }, cacheableResponse: { statuses: [200] } } },
           ],
       },
     }),

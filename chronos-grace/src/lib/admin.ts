@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { loadVerseText } from "./verseText";
+import { versePiece } from "./blessing";
 
 /**
  * Admin data access. A separate Supabase client with its own saved session, so
@@ -96,8 +98,19 @@ export async function listLog(): Promise<LogEntry[]> {
   return data as LogEntry[];
 }
 
-/** Ask the server to record an approved item with Fish Audio (blessing lines and verse picks). */
-export async function requestRecording(id: string) {
-  const { error } = await db().functions.invoke("record-content", { body: { id } });
+/**
+ * Record an approved blessing line or verse pick in both voices (once, ever).
+ * The spoken words are built here with the same code the app uses, so the
+ * recordings match what phones look for.
+ */
+export async function requestRecording(item: ContentItem) {
+  let text: string | null = null;
+  if (item.kind === "blessing_line") text = item.payload.text?.trim() || null;
+  else if (item.kind === "verse_pick" && item.payload.ref) {
+    const verse = await loadVerseText(item.payload.ref, item.payload.translation ?? "kjv");
+    if (verse) text = versePiece(item.payload.ref, verse).text;
+  }
+  if (!text) return;
+  const { error } = await db().functions.invoke("record-content", { body: { id: item.id, texts: [text] } });
   if (error) throw error;
 }

@@ -23,12 +23,12 @@ import { APP_NAME } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { syncReminders } from "./lib/push";
+import { loadVerseText } from "./lib/verseText";
 import { SCRIPTURES } from "./data/scriptures";
 import { BibleView } from "./components/bible/BibleView";
 import { parseRef, type Ref } from "./lib/bible";
 import { renderVerseCard } from "./lib/shareCard";
 import { usePublished } from "./lib/published";
-import { loadChapter, plain } from "./lib/bible";
 import { formatPercent, streak, summary, useJourney } from "./lib/bibleProgress";
 import { bookName } from "./lib/bible";
 import { useReaderSettings } from "./lib/bibleStore";
@@ -186,12 +186,9 @@ export default function App() {
   useEffect(() => {
     const vp = published.versePick;
     setPickedVerse(null);
-    const r = vp ? parseRef(vp.ref) : null;
-    if (!vp || !r?.v) return;
+    if (!vp) return;
     let alive = true;
-    loadChapter(vp.translation, r.b, r.c).then((vs) => {
-      const end = r.vEnd ?? r.v!;
-      const text = vs.filter((v) => v.n >= r.v! && v.n <= end).map((v) => plain(v.text)).join(" ");
+    loadVerseText(vp.ref, vp.translation).then((text) => {
       if (alive && text) setPickedVerse({ ref: vp.ref, text, translation: vp.translation.toUpperCase(), credit: vp.credit });
     }).catch(() => {});
     return () => { alive = false; };
@@ -266,7 +263,7 @@ export default function App() {
     if (speaking !== "idle") { userStoppedBlessing.current = true; stopSpeech.current?.(); return; }
     userStoppedBlessing.current = false;
     if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
-    const { text } = dailyBlessing({ dayNumber, verse, milestoneToday, extra: published.blessingLines });
+    const { text, pieces } = dailyBlessing({ dayNumber, verse, milestoneToday, extra: published.blessingLines });
     setSpeaking("loading");
     stopSpeech.current = speak(text, pulse, {
       onStart: () => setSpeaking("playing"),
@@ -276,7 +273,7 @@ export default function App() {
         // Only after a blessing has been heard to the end, and a moment later, never mid-blessing.
         if (!userStoppedBlessing.current) setTimeout(() => offerSupport("blessing"), 2500);
       },
-    });
+    }, pieces.map((p) => p.text));
   };
 
   const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {

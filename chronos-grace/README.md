@@ -69,6 +69,17 @@ The Bible tab reads the **KJV (1769)** and **World English Bible**, both public 
 
 No listen ever triggers a paid recording. The Bible uses free human recordings (BSB) or the phone's voice. Fish Audio is reserved for the blessing pieces and approved admin content, each recorded once (on Fish's free model while building) and shared by all users from Cloudflare R2.
 
+**How the recorded blessing works**
+- Every piece of a blessing (greetings, day lines, 129 verses, prayers, closings, a line for each milestone up to day 40,000) is recorded once in each voice: 258 pieces, about 26,000 characters, 516 clips. The list is `src/lib/clipLibrary.ts`.
+- A clip's file name is a fingerprint, sha256 of [words, model, voice, settings] (`src/lib/clips.ts`). Phones work out the same fingerprint and fetch `clips/<fingerprint>.mp3` from the public R2 bucket. Editing a line, or changing the voice or model, simply means a new recording.
+- The phone fetches today's pieces, decodes them and plays them back to back through one analyser, so the stars pulse with the voice. If any piece isn't recorded, it uses the phone's own voice instead. Clips are kept offline after the first listen.
+- `voices.json` in the bucket says which Fish model and voices the library uses.
+- Pay-once safeguards (migration `20261205000000_audio_clips.sql`): before recording, a clip is checked in R2 and claimed in `audio_clips`, so it is never recorded twice, even by two runs at once. Every attempt is logged in `audio_log`. Each day has a limit (`AUDIO_DAILY_CAP_BYTES`, default 200,000 bytes of text), a clip that fails 3 times is left alone, and at most 4 Fish requests run at once.
+- **Recording the library**: `node scripts/record-clips.mjs --dry-run` shows what's missing; run it without `--dry-run` to record. `--set-voices --model s2.1-pro-free --female <id> --male <id>` publishes `voices.json`.
+- **Admin content**: approving a blessing line or scheduled verse calls the `record-content` function (admins only), which records it in both voices and marks it recorded.
+- R2: bucket `daystarius-audio`, public at `https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev`, readable by `daystarius.pages.dev` (CORS). Supabase secrets: `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` (R2 edit), `CF_ACCOUNT_ID`, `R2_BUCKET`, `AUDIO_PUBLIC_BASE`, `AUDIO_DAILY_CAP_BYTES`.
+- The free model (`s2.1-pro-free`) is for non-commercial use. Before launching publicly or taking tips, switch `voices.json` to a paid model and re-record. The whole library costs about $0.80 once at $15 per million bytes.
+
 **Translations**: KJV and WEB come from npm packages. **BSB** text, Psalm titles and narrator links are downloaded from `https://bible.helloao.org/api/BSB/complete.json` at build time (cached in `node_modules/.cache/daystarius`; if the download fails, the build continues without BSB). Inside a proxied sandbox, run the build with `NODE_USE_ENV_PROXY=1`.
 
 ### Circle invites (friends add their own birthday)

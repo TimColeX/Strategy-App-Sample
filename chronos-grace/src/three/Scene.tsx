@@ -30,8 +30,6 @@ export interface SceneProps {
   selectedIndex: number;
   /** Upcoming milestone day indices, drawn as distant guiding stars. */
   guideIndices: number[];
-  /** Star colour concept. */
-  palette: Palette;
   /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
   revealDurationMs: number;
   /** False while a blessing plays: the voice drives the glow instead of the breath. */
@@ -85,9 +83,6 @@ function ViewOffset({ viewport }: { viewport: { top: number; bottom: number } })
   }, [camera, size, viewport.top, viewport.bottom]);
   return null;
 }
-
-/** Star colour concepts (preview): 0 = golden cluster, 1 = starlight mix, 2 = colours of a life. */
-export type Palette = 0 | 1 | 2;
 
 /**
  * Deep space with glowing nebula clouds, drawn into the scene so snapshots
@@ -181,7 +176,7 @@ function scatterLayout(n: number): Float32Array {
 }
 
 function LifeCloud({
-  total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, palette, revealDurationMs,
+  total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
   pulse, viewport, handle, onSelect, breathing, reducedMotion,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
@@ -243,7 +238,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uPalette: { value: 0 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 },
         },
       }),
     [],
@@ -445,7 +440,6 @@ function LifeCloud({
     breathShared.current = u.uBreath.value;
 
     u.uOpacity.value += (1 - u.uOpacity.value) * Math.min(1, dt * 3); // quiet fade-in
-    u.uPalette.value = palette;
 
     // The Bassline: ~4 minutes per turn, easing to a stop while touched and
     // resuming 4 s after the last touch; plus a very slow sway for parallax.
@@ -505,7 +499,7 @@ function LifeCloud({
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
         <GuideStars indices={guideIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} />
-        <CoreGlow radius={clusterRadius} palette={palette} />
+        <CoreGlow radius={clusterRadius} />
       </group>
     </>
   );
@@ -578,7 +572,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
 }
 
 /** Warm light pooled at the cluster's core, where the earliest days live. */
-function CoreGlow({ radius, palette }: { radius: number; palette: Palette }) {
+function CoreGlow({ radius }: { radius: number }) {
   const material = useMemo(
     () =>
       new THREE.SpriteMaterial({
@@ -587,8 +581,7 @@ function CoreGlow({ radius, palette }: { radius: number; palette: Palette }) {
           c.width = c.height = 256;
           const ctx = c.getContext("2d")!;
           const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-          // Copper-gold for the golden and life-colour concepts; rose-violet for starlight.
-          const tint = palette === 1 ? "200,120,255" : "245,150,70";
+          const tint = "245,150,70"; // copper, the colour of the earliest days at the core
           g.addColorStop(0, "rgba(255,244,230,0.85)");
           g.addColorStop(0.18, `rgba(${tint},0.38)`);
           g.addColorStop(0.5, `rgba(${tint},0.08)`);
@@ -604,7 +597,7 @@ function CoreGlow({ radius, palette }: { radius: number; palette: Palette }) {
         transparent: true,
         opacity: 0,
       }),
-    [palette],
+    [],
   );
   useFrame((_, dt) => { material.opacity += (0.55 - material.opacity) * Math.min(1, dt * 2); });
   const s = radius * 1.1;

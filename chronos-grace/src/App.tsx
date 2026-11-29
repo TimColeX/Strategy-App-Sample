@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Palette, Scene, SceneHandle } from "./three/Scene";
+import { Scene, SceneHandle } from "./three/Scene";
 import { Onboarding } from "./components/Onboarding";
 import { MilestoneCard, MilestoneList } from "./components/MilestoneViews";
 import { CircleView } from "./components/CircleView";
@@ -44,8 +44,7 @@ function useReducedMotion(): boolean {
 }
 
 const BLOOM_KEY = "chronos-grace:last-bloom";
-/** Colour concept being previewed (0 golden, 1 starlight, 2 colours of a life). */
-const readPalette = (): Palette => { try { const v = Number(localStorage.getItem("chronos-grace:palette")); return (v === 1 || v === 2 ? v : 0) as Palette; } catch { return 0; } };
+
 const readBloomDay = () => { try { return localStorage.getItem(BLOOM_KEY); } catch { return null; } };
 const writeBloomDay = (iso: string) => { try { localStorage.setItem(BLOOM_KEY, iso); } catch { /* ignore */ } };
 
@@ -62,7 +61,6 @@ export default function App() {
   const scene = useRef<SceneHandle | null>(null);
   const today = useToday();
   const reducedMotion = useReducedMotion();
-  const [palette] = useState(readPalette);
   // The Crescendo: the full bloom ripple plays once per day, on the first open
   // after a new star is born (or when the day turns while the app is open).
   const todayISO = toISO(today);
@@ -206,7 +204,6 @@ export default function App() {
         inclusive={inclusive}
         selectedIndex={selectedIndex}
         guideIndices={guideIndices}
-        palette={palette}
         revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
         breathing={speaking !== "playing"}
         reducedMotion={reducedMotion}

@@ -39,6 +39,8 @@ export interface SceneProps {
   pulse: MutableRefObject<number>;
   /** Free screen band (px from top) not covered by UI; the object is framed inside it. */
   viewport: { top: number; bottom: number };
+  /** Bottom of the free band in the resting home layout; sets the whole-life zoom distance. */
+  frameBottom: number;
   handle: MutableRefObject<SceneHandle | null>;
   onSelect: (index: number) => void;
 }
@@ -46,6 +48,7 @@ export interface SceneProps {
 const FOV = 45;
 /** Direction the whole-life camera looks from: slightly above the cluster. */
 const VIEW_DIR: [number, number, number] = [0.05, 0.22, 1];
+const ORIGIN = new THREE.Vector3();
 
 /** Camera distance at which an object of radius r fits the free band. */
 function fitDistance(r: number, band: number, width: number, height: number) {
@@ -59,29 +62,16 @@ export function Scene(props: SceneProps) {
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, 2]}
+      dpr={[1, 3]}
       camera={{ position: [0, 4, 14], fov: FOV, near: 0.05, far: 200 }}
       gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
       style={{ position: "absolute", inset: 0, touchAction: "none" }}
     >
-      <ViewOffset viewport={props.viewport} />
       <NebulaBackground />
       <Stars radius={60} depth={40} count={2600} factor={1.5} saturation={0} fade speed={0.3} />
       <LifeCloud {...props} />
     </Canvas>
   );
-}
-
-/** Shift the render so the object sits in the upper ~65% of the screen, above the bottom sheet. */
-function ViewOffset({ viewport }: { viewport: { top: number; bottom: number } }) {
-  const { camera, size } = useThree();
-  useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    const center = (viewport.top + viewport.bottom) / 2;
-    cam.setViewOffset(size.width, size.height, 0, size.height / 2 - center, size.width, size.height);
-    cam.updateProjectionMatrix();
-  }, [camera, size, viewport.top, viewport.bottom]);
-  return null;
 }
 
 /**
@@ -177,11 +167,11 @@ function scatterLayout(n: number): Float32Array {
 
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
-  pulse, viewport, handle, onSelect, breathing, reducedMotion,
+  pulse, viewport, frameBottom, handle, onSelect, breathing, reducedMotion,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
-  const lifetimeDist = fitDistance(clusterRadius * 1.4, viewport.bottom - viewport.top, size.width, size.height) * 0.9;
+  const lifetimeDist = fitDistance(clusterRadius * 1.4, frameBottom - viewport.top, size.width, size.height) * 0.9;
   const lifetimeRef = useRef(lifetimeDist);
   lifetimeRef.current = lifetimeDist;
   const group = useRef<THREE.Group>(null!);
@@ -295,20 +285,47 @@ function LifeCloud({
       camera.position.copy(new THREE.Vector3(...VIEW_DIR).normalize().multiplyScalar(lifetimeRef.current));
       camera.lookAt(0, 0, 0);
     } else if (todayIndex >= 0) {
-      // Fly in from the far onboarding vantage to the lifetime view.
-      focusState.current = { active: true, dir: new THREE.Vector3(...VIEW_DIR).normalize(), dist: lifetimeRef.current, speed: 1.6, target: new THREE.Vector3() };
+      // Fly in from the far onboarding vantage to the whole-life view.
+      startFlight(ORIGIN, new THREE.Vector3(...VIEW_DIR), lifetimeRef.current, 2800);
     }
   }, [todayIndex, material]);
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
 
   // --- Camera focus -------------------------------------------------------
-  const focusState = useRef({ active: false, dir: new THREE.Vector3(0, 0, 1), dist: lifetimeDist, speed: 2.4, target: new THREE.Vector3() });
+  /**
+   * Camera flights are timed tweens: the look-at point glides from where it is
+   * to the destination, the viewing direction turns along one great-circle arc,
+   * and the distance changes on a log scale (so zooming feels even), all on an
+   * ease-in-out curve. The destination is stored in the cluster's own
+   * coordinates, so the camera stays locked on a star even while the cluster
+   * settles out of its drift.
+   */
+  const flight = useRef({
+    active: false, start: 0, duration: 1,
+    fromTarget: new THREE.Vector3(), toLocal: new THREE.Vector3(),
+    fromDir: new THREE.Vector3(0, 0, 1), toDir: new THREE.Vector3(0, 0, 1), fromDist: 1, toDist: 1,
+  });
+  /** "whole" = whole-life view (drifts); "star" = parked on a star (follows it). */
+  const mode = useRef<"whole" | "star">("whole");
+  const startFlight = (toLocal: THREE.Vector3, toDir: THREE.Vector3, toDist: number, duration?: number) => {
+    const ctr = controls.current ? controls.current.target.clone() : new THREE.Vector3();
+    const off = camera.position.clone().sub(ctr);
+    const fromDist = Math.max(off.length(), 1e-3);
+    const ms = duration ?? THREE.MathUtils.clamp(1200 + 420 * Math.abs(Math.log(toDist / fromDist)), 1200, 2200);
+    flight.current = {
+      active: true, start: performance.now(), duration: ms,
+      fromTarget: ctr, toLocal: toLocal.clone(),
+      fromDir: off.normalize(), toDir: toDir.clone().normalize(), fromDist, toDist,
+    };
+    hotUntil.current = Math.max(hotUntil.current, performance.now() + ms + 600);
+  };
   const autoRotate = useRef(true);
   const breathAmp = useRef(1);
   const breathShared = useRef(1);
   const interaction = useRef({ down: false, last: 0 });
-  const drift = useRef({ speed: 0, sway: 0 });
+  /** Drift strength (0–1, eases in and out) and its own clock, so the sway freezes in place when drift stops. */
+  const drift = useRef({ amount: 0, clock: 0 });
   /** Until when to render at full frame rate (touches, flights, ripples). */
   const hotUntil = useRef(performance.now() + 3000);
   const tmp = useMemo(() => new THREE.Vector3(), []);
@@ -319,16 +336,19 @@ function LifeCloud({
       hotUntil.current = performance.now() + 4000;
       autoRotate.current = !macro;
       if (!macro) {
-        focusState.current = { active: true, dir: new THREE.Vector3(...VIEW_DIR).normalize(), dist: lifetimeRef.current, speed: 2.2, target: new THREE.Vector3() };
+        mode.current = "whole";
+        startFlight(ORIGIN, new THREE.Vector3(...VIEW_DIR), lifetimeRef.current);
         return;
       }
       // Fly through the field and hover just outside the chosen star, looking at it.
-      const p = pickPos(index, new THREE.Vector3()).applyMatrix4(group.current.matrixWorld);
+      mode.current = "star";
+      const local = pickPos(index, new THREE.Vector3());
+      const p = local.clone().applyMatrix4(group.current.matrixWorld);
       const dir = new THREE.Vector3(p.x, 0, p.z).normalize().multiplyScalar(0.7).add(new THREE.Vector3(0, 1, 0)).normalize();
       const r = Math.max(clusterRadius, 0.2);
       // A guiding star sits out in the void: stand a little further back.
       const dist = index > todayIndex ? 0.45 * Math.max(0.35, r) + 0.1 : 0.6 * r + 0.15;
-      focusState.current = { active: true, dir, dist, speed: 2.2, target: p.clone() };
+      startFlight(local, dir, dist);
     },
     snapshot() {
       try {
@@ -342,9 +362,11 @@ function LifeCloud({
   };
 
   // Re-frame the whole-life view when the free screen band changes.
+  // (Only in the whole-life view, so it never pulls the camera away from a chosen star.)
   useEffect(() => {
-    if (focusState.current.active || camera.position.length() < 2) return;
-    focusState.current = { active: true, dir: camera.position.clone().normalize(), dist: lifetimeDist, speed: 2.4, target: new THREE.Vector3() };
+    if (mode.current !== "whole" || flight.current.active || todayIndex < 0) return;
+    const ctr = controls.current?.target ?? ORIGIN;
+    startFlight(ORIGIN, camera.position.clone().sub(ctr), lifetimeDist, 900);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifetimeDist]);
 
@@ -370,7 +392,7 @@ function LifeCloud({
     };
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY };
-      focusState.current.active = false;
+      flight.current.active = false;
       interaction.current.down = true;
       hotUntil.current = performance.now() + 2500;
     };
@@ -405,8 +427,8 @@ function LifeCloud({
   }, [gl, camera, milestoneIdx, todayIndex, onSelect, guideIndices]);
 
   // --- Frame loop ---------------------------------------------------------
-  const spherical = useMemo(() => new THREE.Spherical(), []);
-  const targetSph = useMemo(() => new THREE.Spherical(), []);
+  const fv = useMemo(() => ({ to: new THREE.Vector3(), at: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), q0: new THREE.Quaternion() }), []);
+  const viewOffset = useRef<number | null>(null);
   useFrame((state, dt) => {
     const now = performance.now();
     const u = material.uniforms;
@@ -415,9 +437,23 @@ function LifeCloud({
     u.uPointCap.value = 22 * gl.getPixelRatio() * 0.5;
     u.uPulse.value += (pulse.current - u.uPulse.value) * Math.min(1, dt * 12);
 
+    // Keep the cluster centred in the strip of screen above the bottom card or
+    // panel. When that strip changes (a panel opens or closes) the centre glides
+    // there instead of jumping.
+    const cam = camera as THREE.PerspectiveCamera;
+    const wantOffset = size.height / 2 - (viewport.top + viewport.bottom) / 2;
+    const cur = viewOffset.current;
+    const next = cur === null ? wantOffset : cur + (wantOffset - cur) * Math.min(1, dt * 4.5);
+    if (cur === null || Math.abs(next - cur) > 0.05) {
+      viewOffset.current = Math.abs(next - wantOffset) < 0.1 ? wantOffset : next;
+      cam.setViewOffset(size.width, size.height, 0, viewOffset.current, size.width, size.height);
+      cam.updateProjectionMatrix();
+      hotUntil.current = Math.max(hotUntil.current, now + 150);
+    }
+
     const m = Math.min(1, (now - morph.current.start) / morph.current.duration);
     u.uMix.value = m < 1 ? 1 - Math.pow(1 - m, 3) : 1;
-    if (m < 1 || focusState.current.active || pulse.current > 0.01) hotUntil.current = Math.max(hotUntil.current, now + 300);
+    if (m < 1 || flight.current.active || pulse.current > 0.01) hotUntil.current = Math.max(hotUntil.current, now + 300);
 
     const r = reveal.current;
     if (r.duration > 0) {
@@ -444,33 +480,47 @@ function LifeCloud({
     // The Bassline: ~4 minutes per turn, easing to a stop while touched and
     // resuming 4 s after the last touch; plus a very slow sway for parallax.
     const idle = !interaction.current.down && now - interaction.current.last > 4000;
-    const driftOn = autoRotate.current && idle && !focusState.current.active && !reducedMotion;
-    drift.current.speed += ((driftOn ? 0.025 : 0) - drift.current.speed) * Math.min(1, dt * 0.6);
-    drift.current.sway += ((driftOn ? 1 : 0) - drift.current.sway) * Math.min(1, dt * 0.4);
-    group.current.rotation.y += drift.current.speed * dt;
-    group.current.rotation.x = 0.035 * drift.current.sway * Math.sin((t * Math.PI * 2) / 47);
-    group.current.rotation.z = 0.02 * drift.current.sway * Math.sin((t * Math.PI * 2) / 61);
+    const driftOn = autoRotate.current && mode.current === "whole" && idle && !flight.current.active && !reducedMotion;
+    const d = drift.current;
+    d.amount += ((driftOn ? 1 : 0) - d.amount) * Math.min(1, dt * 0.6);
+    d.clock += dt * d.amount;
+    group.current.rotation.y += 0.025 * d.amount * dt;
+    group.current.rotation.x = 0.035 * Math.sin((d.clock * Math.PI * 2) / 47);
+    group.current.rotation.z = 0.02 * Math.sin((d.clock * Math.PI * 2) / 61);
+    group.current.updateMatrixWorld();
 
-    const f = focusState.current;
-    if (f.active && controls.current) {
-      const ctr = controls.current.target;
-      const tk = Math.min(1, dt * f.speed);
-      ctr.lerp(f.target, tk);
-      spherical.setFromVector3(tmp.copy(camera.position).sub(ctr));
-      targetSph.setFromVector3(tmp.copy(f.dir).multiplyScalar(f.dist));
-      let dTheta = targetSph.theta - spherical.theta;
-      if (dTheta > Math.PI) dTheta -= Math.PI * 2;
-      if (dTheta < -Math.PI) dTheta += Math.PI * 2;
-      const k = Math.min(1, dt * f.speed);
-      spherical.theta += dTheta * k;
-      spherical.phi += (targetSph.phi - spherical.phi) * k;
-      spherical.radius += (targetSph.radius - spherical.radius) * k;
-      camera.position.setFromSpherical(spherical).add(ctr);
-      camera.lookAt(ctr);
+    const fl = flight.current;
+    if (fl.active && controls.current) {
+      const k = Math.min(1, Math.max(0, (now - fl.start) / fl.duration));
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // ease in-out
+      fv.to.copy(fl.toLocal).applyMatrix4(group.current.matrixWorld);
+      fv.at.copy(fl.fromTarget).lerp(fv.to, e);
+      fv.q.setFromUnitVectors(fl.fromDir, fl.toDir);
+      fv.dir.copy(fl.fromDir).applyQuaternion(fv.q0.identity().slerp(fv.q, e));
+      const dist = Math.exp(Math.log(fl.fromDist) + (Math.log(fl.toDist) - Math.log(fl.fromDist)) * e);
+      camera.position.copy(fv.at).addScaledVector(fv.dir, dist);
+      controls.current.target.copy(fv.at);
+      camera.lookAt(fv.at);
       controls.current.update();
-      if (Math.abs(dTheta) < 0.002 && Math.abs(targetSph.phi - spherical.phi) < 0.002 && Math.abs(targetSph.radius - spherical.radius) < 0.003 && ctr.distanceTo(f.target) < 0.002) f.active = false;
+      if (k >= 1) fl.active = false;
+    } else if (mode.current === "star" && controls.current && !interaction.current.down) {
+      // Parked on a star: if the cluster is still settling, carry the camera with it.
+      fv.to.copy(fl.toLocal).applyMatrix4(group.current.matrixWorld);
+      fv.dir.copy(fv.to).sub(controls.current.target);
+      if (fv.dir.lengthSq() > 1e-10) {
+        camera.position.add(fv.dir);
+        controls.current.target.copy(fv.to);
+        controls.current.update();
+      }
     }
   });
+
+  // Test hook: exposes the camera only when the hidden "chronos-grace:debug" flag is set.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("chronos-grace:debug")) (window as unknown as { __chronos: unknown }).__chronos = { camera, viewOffset };
+    } catch { /* storage unavailable */ }
+  }, [camera]);
 
   // Battery: render at full rate only while something is happening; ~30 fps for idle drift and breath.
   const invalidate = useThree((st) => st.invalidate);
@@ -517,16 +567,17 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 } },
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 }, uCap: { value: 200 } },
         vertexShader: /* glsl */ `
-          uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath;
+          uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath; uniform float uCap;
           attribute float aId; attribute float aSize;
           varying float vSel;
           void main() {
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vSel = 1.0 - step(0.5, abs(aId - uSelected));
             float s = aSize * (0.95 + 0.05 * clamp((uBreath - 0.92) / 0.08, 0.0, 1.0)) * (1.0 + vSel * 0.5);
-            gl_PointSize = max(2.0, s * uScale / -mv.z);
+            // Up close the sparkle stays a crisp star instead of swelling into a disc.
+            gl_PointSize = clamp(s * uScale / -mv.z, 2.0, uCap);
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
@@ -565,6 +616,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
     u.uTime.value = s.clock.elapsedTime;
     u.uOpacity.value += (1 - u.uOpacity.value) * Math.min(1, dt * 2);
     u.uScale.value = (viewSize.height * gl.getPixelRatio() * 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
+    u.uCap.value = 200 * gl.getPixelRatio() * 0.5;
     u.uSelected.value = selectedIndex;
     u.uBreath.value = breath.current;
   });

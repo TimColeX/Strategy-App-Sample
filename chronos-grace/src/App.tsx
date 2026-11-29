@@ -70,22 +70,33 @@ export default function App() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [viewport, setViewport] = useState(() => ({ top: 64, bottom: window.innerHeight * 0.6 }));
+  const [frameBottom, setFrameBottom] = useState(() => window.innerHeight * 0.75);
   useEffect(() => {
+    // offsetTop gives where a card or panel *ends up*, ignoring its slide-in
+    // animation, so the stars glide straight to their new centre.
     const measure = () => {
       const h = window.innerHeight;
-      // When a panel is open, frame the scene in the strip above it.
-      const dialog = document.querySelector('[role="dialog"]')?.getBoundingClientRect().top;
-      const top = dialog && dialog > 140 ? dialog + 10 : sheetRef.current?.getBoundingClientRect().top;
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+      const sheet = sheetRef.current;
+      const top = dialog && dialog.offsetTop > 140 ? dialog.offsetTop + 10 : sheet?.offsetTop;
       const bottom = top && top > 140 ? top - 8 : h * 0.62;
       setViewport((v) => (Math.abs(v.bottom - bottom) < 2 ? v : { top: 64, bottom }));
+      // The zoom distance follows only the resting home layout (compact card),
+      // so opening the sheet or a panel never re-zooms the whole cluster.
+      if (!overlay && !expanded && sheet && sheet.offsetTop > 140) {
+        const restBottom = sheet.offsetTop - 8;
+        setFrameBottom((b) => (Math.abs(b - restBottom) < 2 ? b : restBottom));
+      }
     };
     measure();
-    const late = setTimeout(measure, 650); // after panel spring settles
+    const late = setTimeout(measure, 650); // panel content may still be loading
     const ro = new ResizeObserver(measure);
     if (sheetRef.current) ro.observe(sheetRef.current);
+    const dialog = document.querySelector('[role="dialog"]');
+    if (dialog) ro.observe(dialog);
     window.addEventListener("resize", measure);
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [overlay]);
+  }, [overlay, expanded]);
 
   const updateProfile = (p: UserProfile) => { setProfile(p); saveProfile(p); };
   const updateCircle = (c: CircleMember[]) => { setCircle(c); saveCircle(c); };
@@ -209,6 +220,7 @@ export default function App() {
         reducedMotion={reducedMotion}
         pulse={pulse}
         viewport={profile ? viewport : { top: 40, bottom: window.innerHeight * 0.45 }}
+        frameBottom={profile ? frameBottom : window.innerHeight * 0.45}
         handle={scene}
         onSelect={onSelectNode}
       />

@@ -131,13 +131,15 @@ void main() {
   float d = length(c) * 2.0;
   if (d > 1.0) discard;
   float core = 1.0 - d;
-  float glow = vHalo > 0.5 ? pow(core, 2.6) : pow(core, 1.6);
+  // A crisp, bright centre with a faint glow around it, rather than one soft blur.
+  float disc = 1.0 - smoothstep(0.16, 0.38, d);
+  float glow = vHalo > 0.5 ? pow(core, 2.6) : disc + pow(core, 3.2) * 0.45;
   if (vSpike > 0.5) {
     // Soft core + halo + four-point diffraction sparkle.
     float spikes = (exp(-abs(c.y) * 110.0) * exp(-abs(c.x) * 4.5) + exp(-abs(c.x) * 110.0) * exp(-abs(c.y) * 4.5));
     glow = exp(-d * d * 60.0) + exp(-d * 7.0) * 0.35 + spikes * 0.9 * (1.0 - d);
   }
-  float hot = smoothstep(0.55, 1.0, core) * (1.0 - vHalo) * (1.0 - vSpike);
+  float hot = (1.0 - smoothstep(0.0, 0.22, d)) * (1.0 - vHalo) * (1.0 - vSpike);
   vec3 col = vColor * (0.55 + glow) + hot * 0.35;
   gl_FragColor = vec4(col, glow * vAlpha * uOpacity);
 }

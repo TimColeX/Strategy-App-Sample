@@ -5,12 +5,13 @@ import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
 import { Panel } from "./Panel";
 
-export function SettingsView({ profile, onSave, onReset, onClose, onSupport }: {
+export function SettingsView({ profile, onSave, onReset, onClose, onSupport, ambient }: {
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
   onReset: () => void;
   onClose: () => void;
   onSupport: () => void;
+  ambient: { available: boolean; enabled: boolean; setEnabled: (on: boolean) => void };
 }) {
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
@@ -31,6 +32,9 @@ export function SettingsView({ profile, onSave, onReset, onClose, onSupport }: {
           </span>
           <span aria-hidden className="text-gold">›</span>
         </button>
+        {ambient.available && (
+          <Toggle label="Ambient sound" hint="A quiet background sound. It follows your phone's silent switch." on={ambient.enabled} onClick={() => ambient.setEnabled(!ambient.enabled)} />
+        )}
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version (public domain). Your days and your Circle are stored on this device.

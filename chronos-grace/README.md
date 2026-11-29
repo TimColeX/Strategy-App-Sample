@@ -44,6 +44,16 @@ Cloudflare Pages builds and serves the app straight from GitHub; every push rede
 
 `public/_headers` keeps the service worker uncached (so updates reach installed apps), caches hashed assets for a year, and allows the microphone only for this site (used by blessing links).
 
+### Ambient sound
+
+A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`** (see `public/audio/README.md`); volume and fades are set in `src/lib/ambient.ts`. Until the file exists, the sound controls stay hidden.
+
+- Starts after the first tap (browsers require it) with a 4-second fade-in, and loops with no gap.
+- On iPhone it uses the "ambient" audio session: the silent switch mutes it, and it plays alongside the user's own music instead of stopping it.
+- Drops to about 15% while a blessing speaks, then eases back; pauses when the app is in the background.
+- On by default; a speaker icon in the header and a switch in Settings turn it off (remembered per device).
+- Cached with the app for offline use.
+
 ### Support DayStarius (tips via Stripe)
 
 One-time tips through **Stripe Payment Links**, with no backend. DayStarius is owned by RADARLADE Solutions; tips are business income, not donations.

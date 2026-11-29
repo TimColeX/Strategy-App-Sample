@@ -7,7 +7,9 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconCircle, IconList, IconPlay, IconSettings, IconShare, IconStop, Mark } from "./components/icons";
+import { IconCircle, IconList, IconPlay, IconSettings, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { useAmbient } from "./lib/useAmbient";
+import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
 import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
@@ -65,6 +67,9 @@ export default function App() {
   const pulse = useRef(0);
   const scene = useRef<SceneHandle | null>(null);
   const today = useToday();
+  const sound = useAmbient();
+  // Test hook, only with the hidden debug flag.
+  useEffect(() => { try { if (localStorage.getItem("chronos-grace:debug")) (window as unknown as { __ambient: unknown }).__ambient = ambient; } catch { /* ignore */ } }, []);
   // Monetization (gentle, rare): the support card after a blessing or on a milestone day.
   const [tipPrompt, setTipPrompt] = useState(false);
   const userStoppedBlessing = useRef(false);
@@ -197,6 +202,9 @@ export default function App() {
     scene.current?.focus(todayIndex, next === "today");
   };
 
+  // The ambient sound steps back while a blessing is speaking.
+  useEffect(() => { ambient.duck(speaking !== "idle"); }, [speaking]);
+
   const toggleBlessing = () => {
     if (speaking !== "idle") { userStoppedBlessing.current = true; stopSpeech.current?.(); return; }
     userStoppedBlessing.current = false;
@@ -282,6 +290,12 @@ export default function App() {
               <Mark className="opacity-80" />
             </div>
             <div className="flex items-center gap-1 opacity-70">
+              {sound.available && (
+                <button className="icon-btn" aria-label={sound.enabled ? "Turn ambient sound off" : "Turn ambient sound on"} aria-pressed={sound.enabled}
+                  onClick={() => sound.setEnabled(!sound.enabled)}>
+                  {sound.enabled ? <IconSound /> : <IconSoundOff />}
+                </button>
+              )}
               <button className="icon-btn" aria-label="Circle of Blessings" onClick={() => setOverlay({ kind: "circle" })}><IconCircle /></button>
               <button className="icon-btn" aria-label="Settings" onClick={() => setOverlay({ kind: "settings" })}><IconSettings /></button>
             </div>
@@ -389,7 +403,8 @@ export default function App() {
           <SettingsView key="s" profile={profile} onSave={updateProfile}
             onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); }}
             onClose={() => setOverlay(null)}
-            onSupport={() => setOverlay({ kind: "support", source: "settings" })} />
+            onSupport={() => setOverlay({ kind: "support", source: "settings" })}
+            ambient={sound} />
         )}
         {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}

@@ -28,6 +28,15 @@ export const AMBIENT = {
 
 const PREF_KEY = "chronos-grace:ambient";
 
+/** Seconds where sound actually starts and ends (ignores near-silent padding, at most 0.2 s each end). */
+export function audibleRange(buffer: AudioBuffer, threshold = 1e-4): { start: number; end: number } {
+  const max = Math.min(buffer.length, Math.round(buffer.sampleRate * 0.2));
+  const loud = (i: number) => { for (let c = 0; c < buffer.numberOfChannels; c++) if (Math.abs(buffer.getChannelData(c)[i]) > threshold) return true; return false; };
+  let a = 0; while (a < max && !loud(a)) a++;
+  let b = buffer.length - 1; while (buffer.length - 1 - b < max && b > a && !loud(b)) b--;
+  return { start: a / buffer.sampleRate, end: (b + 1) / buffer.sampleRate };
+}
+
 type Listener = () => void;
 
 class AmbientSound {
@@ -101,8 +110,13 @@ class AmbientSound {
       this.source = this.ctx.createBufferSource();
       this.source.buffer = buffer;
       this.source.loop = true;
+      // Skip the few milliseconds of silent padding an MP3 encoder adds at each end,
+      // so the loop has no blip where it repeats.
+      const { start, end } = audibleRange(buffer);
+      this.source.loopStart = start;
+      this.source.loopEnd = end;
       this.source.connect(this.gain);
-      this.source.start();
+      this.source.start(0, start);
       this.ramp(AMBIENT.fadeInSeconds);
       document.addEventListener("visibilitychange", this.onVisibility);
     } catch (e) {

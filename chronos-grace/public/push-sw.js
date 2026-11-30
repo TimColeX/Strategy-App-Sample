@@ -1,8 +1,8 @@
 // Push handling, imported into the generated service worker (see vite.config.ts).
 self.addEventListener("push", (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "DayStarius", body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || "DayStarius", {
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "ASTARiNUS", body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || "ASTARiNUS", {
     body: data.body || "",
     tag: data.tag,
     icon: "icon-192.png",

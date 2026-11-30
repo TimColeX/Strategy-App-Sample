@@ -44,7 +44,7 @@ export function EmailCode({ email, prefer = "link", onVerified, onChangeEmail }:
     <form onSubmit={submit} className="space-y-4">
       <p className="text-sm leading-relaxed text-slate-300">
         {mode === "signin"
-          ? <>This email already has a {"DayStarius"} account. Enter the code we sent to <b className="font-medium text-star">{email}</b> to sign in and bring back your days.</>
+          ? <>This email already has a {"ASTARiNUS"} account. Enter the code we sent to <b className="font-medium text-star">{email}</b> to sign in and bring back your days.</>
           : <>We sent a 6-digit code to <b className="font-medium text-star">{email}</b>. Enter it to confirm it's yours.</>}
       </p>
       <input ref={input} value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-label="6-digit code" placeholder="••••••"

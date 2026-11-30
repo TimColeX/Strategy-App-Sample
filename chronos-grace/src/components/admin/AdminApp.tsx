@@ -61,7 +61,7 @@ export function AdminApp() {
         <header className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Mark />
-            <span className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">{APP_NAME} · Admin</span>
+            <span className="text-[11px] font-medium tracking-[0.3em] text-gold/80">{APP_NAME} · Admin</span>
           </div>
           {state === "ready" && me && (
             <div className="flex items-center gap-3 text-xs text-slate-400">

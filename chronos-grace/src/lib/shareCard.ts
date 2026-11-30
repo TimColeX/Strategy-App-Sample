@@ -98,7 +98,7 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(245,176,65,0.85)";
   ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "10px";
-  ctx.fillText(APP_NAME.toUpperCase(), W / 2, 120);
+  ctx.fillText(APP_NAME, W / 2, 120);
 
   const m = opts.milestone;
   ctx.letterSpacing = "6px";
@@ -201,7 +201,7 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
   ctx.fillStyle = "rgba(245,176,65,0.85)";
   ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "10px";
-  ctx.fillText(APP_NAME.toUpperCase(), W / 2, 150);
+  ctx.fillText(APP_NAME, W / 2, 150);
   if (opts.dedication) {
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "rgba(232,213,168,0.9)";

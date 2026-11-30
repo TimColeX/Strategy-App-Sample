@@ -80,7 +80,7 @@ export const IconChevronUp = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M6 14.5 12 9l6 5.5" /></svg>
 );
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="DayStarius" {...p}>
+  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="ASTARiNUS" {...p}>
     <defs>
       <radialGradient id="ds-glow" cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="#FFF3D6" stopOpacity=".9" />
@@ -94,7 +94,7 @@ export const Mark = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
   </svg>
 );
-/** A coin stamped with the DayStarius star: support / give a gift. */
+/** A coin stamped with the ASTARiNUS star: support / give a gift. */
 export const IconCoin = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <circle cx="12" cy="12" r="8.5" />

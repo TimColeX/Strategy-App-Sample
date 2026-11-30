@@ -19,7 +19,7 @@ export const accountsAvailable = () =>
   !!supabase && (EMAIL_ACCOUNTS_LIVE || (import.meta.env.VITE_EMAIL_ACCOUNTS as string | undefined) === "on");
 
 const need = () => {
-  if (!supabase) throw new Error("Accounts need the DayStarius cloud.");
+  if (!supabase) throw new Error("Accounts need the ASTARiNUS cloud.");
   return supabase;
 };
 
@@ -58,7 +58,7 @@ function friendly(e: { message: string; status?: number }) {
   const m = e.message || "";
   if (/expired|invalid/i.test(m)) return new Error("That code didn't work. Check it, or send a new one.");
   if (/rate|too many|seconds/i.test(m)) return new Error("Too many emails just now. Please wait a minute and try again.");
-  if (/signups not allowed|not found|user not found/i.test(m)) return new Error("No DayStarius account uses that email yet.");
+  if (/signups not allowed|not found|user not found/i.test(m)) return new Error("No ASTARiNUS account uses that email yet.");
   if (/invalid.*email|email.*invalid/i.test(m)) return new Error("Please check the email address.");
   return new Error(m || "Something went wrong. Please try again.");
 }

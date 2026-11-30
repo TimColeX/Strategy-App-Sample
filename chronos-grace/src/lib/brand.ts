@@ -1,5 +1,5 @@
 /** Brand constants, shared by the app, the share card and the install manifest. */
-export const APP_NAME = "DayStarius";
+export const APP_NAME = "ASTARiNUS";
 
 /** The public address people are sent to from shared cards and messages. */
 export const APP_URL = ((import.meta.env.VITE_SITE_URL as string | undefined) || "https://daystarius.pages.dev").replace(/\/$/, "");

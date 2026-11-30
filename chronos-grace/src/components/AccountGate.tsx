@@ -43,7 +43,7 @@ export function AccountGate({ profile, onDone, onClose, title }: {
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <div className="mx-auto max-w-md">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2"><Mark width={22} height={22} /><span className="text-[11px] uppercase tracking-[0.3em] text-gold/80">{APP_NAME}</span></span>
+          <span className="flex items-center gap-2"><Mark width={22} height={22} /><span className="text-[11px] tracking-[0.3em] text-gold/80">{APP_NAME}</span></span>
           {onClose && <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full text-slate-400"><IconClose width={20} height={20} /></button>}
         </div>
         <h1 className="mt-10 font-serif text-[36px] leading-tight text-star">{step === "code" ? "Check your email" : title ?? "One last thing"}</h1>

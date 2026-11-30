@@ -1,3 +1,4 @@
+import { APP_NAME } from "../lib/brand";
 import type { ReactNode } from "react";
 
 /** A full-screen tab page over the blurred star sky, scrolling above the tab bar. */
@@ -8,7 +9,7 @@ export function Page({ title, eyebrow, children, actions, badge }: { title: stri
         {badge && <div className="mt-2 flex justify-end">{badge}</div>}
         <header className="mb-6 mt-4 flex items-end justify-between gap-3">
           <div>
-            {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">{eyebrow}</p>}
+            {eyebrow && <p className={`text-[11px] font-medium tracking-[0.3em] text-gold/80 ${eyebrow === APP_NAME ? "" : "uppercase"}`}>{eyebrow}</p>}
             <h1 className="mt-1 font-serif text-[34px] leading-tight text-star">{title}</h1>
           </div>
           {actions}

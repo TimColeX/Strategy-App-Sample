@@ -5,7 +5,7 @@ import type { CircleMember } from "./storage";
 
 /**
  * Day-before reminders by web push. Free to send. On iPhone, web push works
- * only once DayStarius is added to the Home Screen (iOS 16.4 or later).
+ * only once ASTARiNUS is added to the Home Screen (iOS 16.4 or later).
  */
 const VAPID = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
 const FLAG = "daystarius:reminders";

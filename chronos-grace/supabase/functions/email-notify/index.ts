@@ -1,9 +1,9 @@
-// Sends DayStarius emails through Resend: own milestones (a week before and on
+// Sends ASTARiNUS emails through Resend: own milestones (a week before and on
 // the day), the Circle's days (the day before), the Sunday letter, and a
 // "we miss you" note. Run every 30 minutes by a schedule; the database decides
 // what's due (email_due) and the log guarantees nothing is sent twice.
 //
-// Secrets: RESEND_API_KEY, EMAIL_FROM ("DayStarius <hello@your-domain>"),
+// Secrets: RESEND_API_KEY, EMAIL_FROM ("ASTARiNUS <hello@your-domain>"),
 // SITE_URL (https://daystarius.pages.dev), CRON_SECRET; optional EMAIL_DAILY_CAP.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -57,7 +57,7 @@ function layout(o: { pre: string; title: string; body: string; cta: string; href
 <span style="display:none;max-height:0;overflow:hidden">${esc(o.pre)}</span>
 <div style="background:#07090F;padding:32px 16px;font-family:Inter,'Segoe UI',Arial,sans-serif;color:#E7E9F2">
 <div style="max-width:460px;margin:0 auto;background:#0E1220;border:1px solid rgba(245,176,65,.25);border-radius:20px;padding:28px 24px">
-<p style="margin:0 0 6px;font-size:11px;letter-spacing:.3em;color:#F5B041">✦ DAYSTARIUS</p>
+<p style="margin:0 0 6px;font-size:11px;letter-spacing:.3em;color:#F5B041">✦ ASTARiNUS</p>
 <h1 style="font-family:Georgia,serif;font-weight:normal;font-size:27px;line-height:1.2;color:#FFF3D6;margin:6px 0 14px">${o.title}</h1>
 <div style="font-size:15px;line-height:1.65;color:#C9CEDC">${o.body}</div>
 <p style="margin:24px 0 0"><a href="${o.href}" style="display:inline-block;background:#F5B041;color:#111;text-decoration:none;font-weight:600;border-radius:999px;padding:12px 22px">${o.cta}</a></p>
@@ -65,7 +65,7 @@ function layout(o: { pre: string; title: string; body: string; cta: string; href
 <p style="margin:4px 0 0;font-size:11px;color:#F5B041;letter-spacing:.1em">2 PETER 1:19</p>
 </div>
 <p style="text-align:center;font-size:11px;line-height:1.6;color:#646C84;margin:16px auto 0;max-width:460px">
-DayStarius by RADARLADE Solutions.<br>
+ASTARiNUS by RADARLADE Solutions.<br>
 <a href="${o.unsub}" style="color:#9AA2B8">Stop ${o.kindName}</a> · <a href="${o.unsub.replace(/\/[a-z]+$/, "/all")}" style="color:#9AA2B8">Stop all emails</a></p>
 </div></body></html>`;
 }
@@ -88,7 +88,7 @@ function compose(d: Due): { subject: string; html: string } {
         pre: week ? `${title} arrives on ${longDate(String(d.data.date))}.` : `${title}. Every one of your days has been held by grace.`,
         title: week ? `${title} is a week away` : `Today is Day ${fmt(day)}`,
         body: week
-          ? `<p style="margin:0">${name}, on <b style="color:#FFF3D6">${longDate(String(d.data.date))}</b> you reach <b style="color:#FFF3D6">Day ${fmt(day)}</b>: ${esc(title)}.</p><p>You could gather a group blessing from your family and friends before then. Open DayStarius, find the day, and share the link.</p>`
+          ? `<p style="margin:0">${name}, on <b style="color:#FFF3D6">${longDate(String(d.data.date))}</b> you reach <b style="color:#FFF3D6">Day ${fmt(day)}</b>: ${esc(title)}.</p><p>You could gather a group blessing from your family and friends before then. Open ASTARiNUS, find the day, and share the link.</p>`
           : `<p style="margin:0">${name}, today you reach <b style="color:#FFF3D6">${esc(title)}</b>. Every one of those days was numbered, known and loved.</p><p>Your blessing for today is waiting for you.</p>` + verseBlock("Psalm 90:12", "So teach us to number our days, that we may apply our hearts unto wisdom."),
         cta: week ? "See the day" : "Hear today's blessing", href: SITE, unsub, kindName: "milestone emails",
       }),
@@ -101,7 +101,7 @@ function compose(d: Due): { subject: string; html: string } {
       html: layout({
         pre: lines.join(" · "),
         title: "Tomorrow in your Circle",
-        body: `<p style="margin:0">${name}, a quick heads-up so you can be ready:</p><ul style="padding-left:18px;margin:12px 0">${lines.map((l) => `<li style="margin:4px 0;color:#FFF3D6">${esc(l)}</li>`).join("")}</ul><p>Tomorrow, open your Circle in DayStarius to send a blessing.</p>`,
+        body: `<p style="margin:0">${name}, a quick heads-up so you can be ready:</p><ul style="padding-left:18px;margin:12px 0">${lines.map((l) => `<li style="margin:4px 0;color:#FFF3D6">${esc(l)}</li>`).join("")}</ul><p>Tomorrow, open your Circle in ASTARiNUS to send a blessing.</p>`,
         cta: "Open my Circle", href: `${SITE}/#/circle`, unsub, kindName: "Circle emails",
       }),
     };
@@ -118,7 +118,7 @@ function compose(d: Due): { subject: string; html: string } {
         body: `<p style="margin:0">Good morning, ${name}. You have lived <b style="color:#FFF3D6">${fmt(day)} days</b>, each one a star in your sky.</p>`
           + verseBlock(ref, text)
           + (next ? `<p style="margin:18px 0 0">Coming up: <b style="color:#FFF3D6">${esc(next.t)}</b>, in ${fmt(next.n - day)} days.</p>` : ""),
-        cta: "Open DayStarius", href: SITE, unsub, kindName: "the Sunday letter",
+        cta: "Open ASTARiNUS", href: SITE, unsub, kindName: "the Sunday letter",
       }),
     };
   }

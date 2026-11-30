@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "DayStarius",
-        short_name: "DayStarius",
+        name: "ASTARiNUS",
+        short_name: "ASTARiNUS",
         description: "Every day you have lived is a star. Today is your day star.",
         theme_color: "#07090F",
         background_color: "#07090F",

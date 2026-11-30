@@ -14,13 +14,12 @@ export function VoicePicker() {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-slate-500">
-        {name
-          ? matches
-            ? `Uses your phone's voice “${name}”, free and works offline.`
-            : `Your phone doesn't seem to have a ${g} English voice installed, so “${name}” will be used. You can add voices in your phone's accessibility settings.`
-          : "Uses your phone's built-in voice, free and works offline."}
-      </p>
+      {/* Only speak up when the phone lacks a voice of the chosen kind (used when a recording isn't available). */}
+      {name && !matches && (
+        <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          Your phone doesn't seem to have a {g} English voice installed, so “{name}” will be used where there's no recording. You can add voices in your phone's accessibility settings.
+        </p>
+      )}
     </div>
   );
 }

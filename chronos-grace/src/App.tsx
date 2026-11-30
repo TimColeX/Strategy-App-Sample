@@ -647,7 +647,7 @@ export default function App() {
           onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); void supabase?.auth.signOut().catch(() => {}); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}
-          ambient={sound} dayNumber={dayNumber}
+          dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }} />
       )}

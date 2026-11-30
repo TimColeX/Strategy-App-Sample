@@ -13,7 +13,7 @@ import type { UserProfile } from "../lib/storage";
 import { Page } from "./Page";
 import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, ambient, dayNumber, onOpenBible, onTour }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour }: {
   onTour: () => void;
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
@@ -22,7 +22,6 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
   dayNumber: number;
   onOpenBible: () => void;
   onSupport: () => void;
-  ambient: { available: boolean; enabled: boolean; setEnabled: (on: boolean) => void };
 }) {
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
@@ -76,9 +75,6 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         </button>
         {accountsAvailable() && profile.email && <EmailChoices />}
         <VoicePicker />
-        {ambient.available && (
-          <Toggle label="Ambient sound" hint="A quiet background soundtrack. Plays even when your phone is on silent." on={ambient.enabled} onClick={() => ambient.setEnabled(!ambient.enabled)} />
-        )}
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Your Circle is stored on this device; your name, birth date and email are kept with your account so we can send the emails you choose.

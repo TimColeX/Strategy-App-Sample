@@ -293,6 +293,9 @@ export default function App() {
   };
   const backToToday = () => { setSearchOpen(false); setFound(null); setView("today"); scene.current?.focus(todayIndex, true); };
   const showWholeLife = () => { setSearchOpen(false); setFound(null); setView("lifetime"); scene.current?.focus(todayIndex, false); };
+  /** From a found day back out to the whole sky: a gold ring spreads from the star as the camera pulls away. */
+  const [outward, setOutward] = useState(0);
+  const showAllStars = () => { setOutward(Date.now()); showWholeLife(); };
   const foundMilestone = found ? details.find((d) => d.dayNumber === found.dayNumber) : undefined;
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
@@ -463,7 +466,7 @@ export default function App() {
                     {foundMilestone && (
                       <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>
                     )}
-                    <button onClick={backToToday} className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11.5px] text-slate-300">Back to today</button>
+                    <button onClick={showAllStars} className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11.5px] text-slate-300">Show all stars</button>
                   </motion.div>
                 )}
               </motion.div>
@@ -502,6 +505,11 @@ export default function App() {
                 transition={{ duration: 1.1, ease: [0.6, 0, 0.2, 1] }} />
             )}
           </AnimatePresence>
+          {outward > 0 && !found && (
+            <motion.div key={`out-${outward}`} aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-10 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold/70 shadow-[0_0_30px_rgba(245,176,65,0.35)]"
+              initial={{ opacity: 0.9, scale: 0.3 }} animate={{ opacity: 0, scale: 9 }} transition={{ duration: 1.6, ease: [0.2, 0.8, 0.2, 1] }}
+              onAnimationComplete={() => setOutward(0)} />
+          )}
           {landedPulse > 0 && found && (
             <motion.div key={landedPulse} aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold/80"
               initial={{ opacity: 0.9, scale: 0.4 }} animate={{ opacity: 0, scale: 2.6 }} transition={{ duration: 1.6, ease: "easeOut" }} />

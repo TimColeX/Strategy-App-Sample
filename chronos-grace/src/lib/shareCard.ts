@@ -1,4 +1,6 @@
-import { fmt, formatDate } from "./dates";
+import { fmt, formatDate, type YMD } from "./dates";
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 import type { MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
 import type { Snapshot } from "../three/Scene";
@@ -40,6 +42,8 @@ export async function renderShareCard(opts: {
   sceneSnapshot: Snapshot | null;
   /** Shown after the reference, e.g. KJV, WEB, BSB. */
   translation?: string;
+  /** The sharer's birth date: only its day and month are shown, never the year or age. */
+  birth?: YMD;
 }): Promise<Blob> {
   await Promise.all(
     ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
@@ -110,8 +114,9 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(226,232,240,0.75)";
   ctx.font = "400 34px Inter, sans-serif";
   const who = opts.self ? "" : `${opts.name} · `;
-  // Only the date: a person's age stays private on shared cards.
-  ctx.fillText(`${who}${formatDate(m.date)}`, W / 2, 1400);
+  // Birthday (day and month only) and the date: age and birth year stay private.
+  const born = opts.self && opts.birth ? `Born ${opts.birth.d} ${MONTH_NAMES[opts.birth.m - 1]} · ` : "";
+  ctx.fillText(`${who}${born}${formatDate(m.date)}`, W / 2, 1400);
 
   // The day's verse: shrink the type for long verses so it never runs into the closing line.
   ctx.fillStyle = "rgba(255,248,231,0.92)";

@@ -75,6 +75,22 @@ class AmbientSound {
     el.src = AMBIENT.sources[0];
     this.el = el;
     document.addEventListener("visibilitychange", this.onVisibility);
+    // iPhone Safari loads nothing of an <audio> until the first tap, so "canplay" can't be
+    // what shows the sound button. Ask whether the file exists instead (headers only).
+    void this.findSource();
+  }
+
+  private async findSource() {
+    for (let i = 0; i < AMBIENT.sources.length; i++) {
+      try {
+        const res = await fetch(AMBIENT.sources[i], { method: "HEAD", cache: "no-cache" });
+        const type = res.headers.get("content-type") ?? "";
+        if (!res.ok || !type.startsWith("audio")) continue; // a missing file can come back as the app's HTML page
+        if (i !== this.sourceIndex && this.el) { this.sourceIndex = i; this.el.src = AMBIENT.sources[i]; }
+        if (!this.available) { this.available = true; this.emit(); }
+        return;
+      } catch { /* offline or blocked: the element's own events decide */ }
+    }
   }
 
   /** Route the element through a gain node (once). Must run inside a tap the first time. */

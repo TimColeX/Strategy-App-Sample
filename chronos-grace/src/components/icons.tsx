@@ -94,3 +94,11 @@ export const Mark = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
   </svg>
 );
+/** A coin stamped with the DayStarius star: support / give a gift. */
+export const IconCoin = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="6.2" strokeOpacity="0.45" strokeWidth="1" />
+    <path d="M12 8c.3 2.6.9 3.4 3.4 4-2.5.6-3.1 1.4-3.4 4-.3-2.6-.9-3.4-3.4-4 2.5-.6 3.1-1.4 3.4-4z" fill="currentColor" fillOpacity="0.9" strokeWidth="1" />
+  </svg>
+);

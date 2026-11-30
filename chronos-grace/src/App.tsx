@@ -7,7 +7,7 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconChevronUp, IconClose, IconList, IconPlay, IconViewStar, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { IconChevronUp, IconClose, IconList, IconPlay, IconViewStar, IconCoin, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
@@ -453,8 +453,13 @@ export default function App() {
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
-              <button data-tour="about" onClick={() => { setSearchOpen(false); setAboutOpen(true); }} aria-label={`About ${APP_NAME}`} aria-expanded={aboutOpen}
-                className="glass-soft pointer-events-auto grid h-11 w-11 place-items-center rounded-full transition active:scale-95"><Mark width={24} height={24} className="opacity-90" /></button>
+              <div className="pointer-events-auto flex flex-col items-start gap-2">
+                <button data-tour="about" onClick={() => { setSearchOpen(false); setAboutOpen(true); }} aria-label={`About ${APP_NAME}`} aria-expanded={aboutOpen}
+                  className="glass-soft grid h-11 w-11 place-items-center rounded-full transition active:scale-95"><Mark width={24} height={24} className="opacity-90" /></button>
+                <button onClick={() => { setSearchOpen(false); setAboutOpen(false); setOverlay({ kind: "support", source: "home" }); }}
+                  aria-label={`Support ${APP_NAME}`} title={`Support ${APP_NAME}`}
+                  className="glass-soft grid h-11 w-11 place-items-center rounded-full text-[#E8D5A8] transition active:scale-95"><IconCoin width={21} height={21} /></button>
+              </div>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
                 <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>
                 <AnimatePresence mode="wait" initial={false}>

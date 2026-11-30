@@ -65,7 +65,7 @@ export function MosaicSection({ m, ownerName }: { m: MilestoneDetail; ownerName:
     const link = inviteLink(mosaic.id);
     const text = `I reach Day ${fmt(m.dayNumber)} soon. Would you record a 10-second blessing or share a favourite verse? It stays sealed until the morning of the day. 🙏`;
     if (navigator.share) {
-      try { await navigator.share({ text, url: link }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+      try { await navigator.share({ text: `${text}\n${link}` }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
     }
     await navigator.clipboard?.writeText(`${text}\n${link}`).catch(() => {});
     setCopied(true);

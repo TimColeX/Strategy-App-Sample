@@ -1,7 +1,7 @@
 import { fmt } from "./dates";
 import type { Milestone, MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
-import { APP_NAME } from "./brand";
+import { SHARE_SIGNOFF } from "./brand";
 import { numberToWords } from "./milestones";
 import {
   CLOSINGS, DAY_LINES, GREETINGS, MILESTONE_LINES, MILESTONE_PRAYERS, PASTOR_CLOSINGS, PASTOR_GREETINGS, PASTOR_PRAYERS, PRAYERS, VERSE_INTRO, type Line,
@@ -57,9 +57,9 @@ export function dailyBlessing(opts: {
   return { text: pieces.map((p) => p.text).join(" "), pieces };
 }
 
-export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture, self: boolean): string {
+export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture, self: boolean, translation = "KJV"): string {
   const who = self ? "I" : name;
   const verb = m.daysRemaining > 0 ? (self ? "will reach" : "reaches") : m.daysRemaining === 0 ? (self ? "reach" : "reaches") : (self ? "reached" : "reached");
   const when = m.daysRemaining > 0 ? ` in ${fmt(m.daysRemaining)} days` : m.daysRemaining === 0 ? " today" : "";
-  return `✨ ${who} ${verb} Day ${fmt(m.dayNumber)}${when}: ${m.title}.\n\n"${verse.text}" — ${verse.ref} (KJV)\n\n${APP_NAME}`;
+  return `✨ ${who} ${verb} Day ${fmt(m.dayNumber)}${when}: ${m.title}.\n\n"${verse.text}" — ${verse.ref} (${translation})\n\n${SHARE_SIGNOFF}`;
 }

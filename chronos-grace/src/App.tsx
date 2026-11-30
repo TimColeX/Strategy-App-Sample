@@ -19,7 +19,7 @@ import { speak, speechSupported } from "./lib/speech";
 import { mayPromptForTip, noteFirstOpen, notePromptShown } from "./lib/monetization";
 import { track } from "./lib/events";
 import { SupportView, ThankYouView } from "./components/SupportView";
-import { APP_NAME } from "./lib/brand";
+import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { syncReminders } from "./lib/push";
@@ -329,9 +329,12 @@ export default function App() {
 
   const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {
     flash("Preparing your card…");
-    const v = scriptureForMilestone(m);
-    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
-    const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self), `day-${m.dayNumber}.png`);
+    // Today's card carries the verse shown for today; other milestones keep their own.
+    const isToday = who.self && m.daysRemaining === 0;
+    const v = isToday ? verse : scriptureForMilestone(m);
+    const tr = isToday ? verseTranslation : "KJV";
+    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
+    const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self, tr), `day-${m.dayNumber}.png`);
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
   };
@@ -350,7 +353,7 @@ export default function App() {
   const shareVerse = async (text: string, reference: string, translation: string) => {
     flash("Preparing your card…");
     const blob = await renderVerseCard({ text, reference, translation, sceneSnapshot: scene.current?.snapshot() ?? null });
-    const result = await shareOrDownload(blob, `“${text}” ${reference} (${translation})\n\n${APP_NAME}`, `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`);
+    const result = await shareOrDownload(blob, `“${text}” ${reference} (${translation})\n\n${SHARE_SIGNOFF}`, `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`);
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
   };
@@ -360,8 +363,8 @@ export default function App() {
     flash("Preparing your card…");
     const blob = await renderVerseCard({ text, reference, translation, sceneSnapshot: scene.current?.snapshot() ?? null, dedication: member ? `For ${member.name}` : undefined });
     const message = member
-      ? `${member.name}, a verse for you today:\n\n“${text}” ${reference} (${translation})\n\nSent with love through ${APP_NAME} 🙏`
-      : `“${text}” ${reference} (${translation})\n\n${APP_NAME}`;
+      ? `${member.name}, a verse for you today:\n\n“${text}” ${reference} (${translation})\n\nSent with love 🙏\n${SHARE_SIGNOFF}`
+      : `“${text}” ${reference} (${translation})\n\n${SHARE_SIGNOFF}`;
     const file = new File([blob], `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare?.({ files: [file] })) {
@@ -377,7 +380,7 @@ export default function App() {
     if (occasion.kind === "milestone") {
       const m = occasion.m;
       const v = scriptureForMilestone(m);
-      text = shareMessage(member.name, m, v, false) + `\n\nPraying a blessing over you, ${member.name}! 🙏`;
+      text = shareMessage(member.name, m, v, false).replace(`\n\n${SHARE_SIGNOFF}`, "") + `\n\nPraying a blessing over you, ${member.name}! 🙏\n${SHARE_SIGNOFF}`;
       blob = await renderShareCard({ name: member.name, self: false, milestone: m, verse: v, sceneSnapshot: null });
       fileName = `${member.name}-day-${m.dayNumber}.png`;
     } else {
@@ -387,7 +390,7 @@ export default function App() {
       const birthday = occasion.kind === "birthday";
       const dedication = birthday ? `Happy birthday, ${member.name}` : `For ${member.name}, on your milestone day`;
       blob = await renderVerseCard({ text: v.text, reference: v.ref, translation: "KJV", sceneSnapshot: scene.current?.snapshot() ?? null, dedication });
-      text = `${birthday ? `Happy birthday, ${member.name}!` : `${member.name}, today is one of your milestone days ✦`}\n\n“${v.text}” ${v.ref} (KJV)\n\nPraying a blessing over you! 🙏\n${APP_NAME}`;
+      text = `${birthday ? `Happy birthday, ${member.name}!` : `${member.name}, today is one of your milestone days ✦`}\n\n“${v.text}” ${v.ref} (KJV)\n\nPraying a blessing over you! 🙏\n${SHARE_SIGNOFF}`;
       fileName = `${member.name}-blessing.png`;
     }
     const file = new File([blob], fileName, { type: "image/png" });

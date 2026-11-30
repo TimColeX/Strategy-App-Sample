@@ -38,6 +38,8 @@ export async function renderShareCard(opts: {
   milestone: MilestoneDetail;
   verse: Scripture;
   sceneSnapshot: Snapshot | null;
+  /** Shown after the reference, e.g. KJV, WEB, BSB. */
+  translation?: string;
 }): Promise<Blob> {
   await Promise.all(
     ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
@@ -132,7 +134,7 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(245,176,65,0.9)";
   ctx.font = "500 30px Inter, sans-serif";
   ctx.letterSpacing = "4px";
-  ctx.fillText(`${opts.verse.ref.toUpperCase()} · KJV`, W / 2, y + 22);
+  ctx.fillText(`${opts.verse.ref.toUpperCase()} · ${opts.translation ?? "KJV"}`, W / 2, y + 22);
 
   // Closing line: the app's anchor verse, quiet and centred at the base.
   ctx.letterSpacing = "0px";

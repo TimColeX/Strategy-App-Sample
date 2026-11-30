@@ -3,7 +3,7 @@ import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate,
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
 import { circleInviteLink, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable } from "../lib/circleInvites";
-import { APP_NAME } from "../lib/brand";
+import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
 import { DayBadge } from "./DayBadge";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
@@ -358,7 +358,7 @@ async function shareGroupInvite(inviterName: string, people: { name: string; id:
 }
 
 async function shareThanks(name: string, inviterName: string) {
-  await shareText(`Thank you for joining my Circle on ${APP_NAME}, ${name}! I'll be celebrating your special days with you. 🙏${inviterName ? `\n— ${inviterName}` : ""}`);
+  await shareText(`Thank you for joining my Circle on ${APP_NAME}, ${name}! I'll be celebrating your special days with you. 🙏${inviterName ? `\n— ${inviterName}` : ""}\n\n${SHARE_SIGNOFF}`);
 }
 
 /** The group blessing button for a row, shown within 30 days of a birthday or milestone day. */

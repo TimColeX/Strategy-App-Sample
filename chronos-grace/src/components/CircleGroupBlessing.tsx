@@ -13,7 +13,7 @@ export const GROUP_WINDOW_DAYS = 30;
 
 async function shareText(text: string, url: string, flash: (m: string) => void) {
   if (navigator.share) {
-    try { await navigator.share({ text, url }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+    try { await navigator.share({ text: `${text}\n${url}` }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
   }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); flash("Link copied. Paste it into your family group."); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank", "noopener"); }

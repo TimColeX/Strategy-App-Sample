@@ -458,7 +458,7 @@ export default function App() {
                   className="glass-soft grid h-11 w-11 place-items-center rounded-full transition active:scale-95"><Mark width={24} height={24} className="opacity-90" /></button>
                 <button onClick={() => { setSearchOpen(false); setAboutOpen(false); setOverlay({ kind: "support", source: "home" }); }}
                   aria-label={`Support ${APP_NAME}`} title={`Support ${APP_NAME}`}
-                  className="glass-soft grid h-11 w-11 place-items-center rounded-full text-[#E8D5A8] transition active:scale-95"><IconCoin width={21} height={21} /></button>
+                  className="glass-soft grid h-11 w-11 place-items-center rounded-full text-slate-300 transition active:scale-95"><IconCoin width={21} height={21} /></button>
               </div>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
                 <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>

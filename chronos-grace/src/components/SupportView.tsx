@@ -48,7 +48,7 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
       )}
 
       <p className="mt-6 text-center text-xs leading-relaxed text-slate-500">
-        One-time payment, processed securely by Stripe. Tips support {COMPANY}, the company behind {APP_NAME}, and aren't tax-deductible.
+        Each gift is a single payment, never a subscription, processed securely by Stripe. Tips support {COMPANY}, the company behind {APP_NAME}, and aren't tax-deductible.
       </p>
     </Panel>
   );

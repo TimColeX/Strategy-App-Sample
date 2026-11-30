@@ -69,7 +69,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         <button onClick={onSupport} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
           <span>
             <span className="block text-slate-100">Support {APP_NAME}</span>
-            <span className="block text-xs text-slate-500">A one-time gift to help keep the lights on</span>
+            <span className="block text-xs text-slate-500">Give a gift, whenever you're moved to</span>
           </span>
           <span aria-hidden className="text-gold">›</span>
         </button>

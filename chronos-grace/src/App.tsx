@@ -296,6 +296,48 @@ export default function App() {
   /** From a found day back out to the whole sky: a gold ring spreads from the star as the camera pulls away. */
   const [outward, setOutward] = useState(0);
   const showAllStars = () => { setOutward(Date.now()); showWholeLife(); };
+  // --- Visits to today's star ----------------------------------------------
+  // Every ~20 s (18–24 s) the sky flies in to today's star, rests 5 s while the
+  // day count glows, and flies back out to all stars. Waits while the sky is
+  // touched (and 10 s after), while a blessing plays, while parked on a star,
+  // while anything is open, and never runs with Reduce Motion on.
+  const [visiting, setVisiting] = useState(false);
+  const lastTouch = useRef(0);
+  useEffect(() => {
+    const touch = () => { lastTouch.current = performance.now(); };
+    addEventListener("pointerdown", touch, true);
+    return () => removeEventListener("pointerdown", touch, true);
+  }, []);
+  const canVisit = !!profile && tab === "home" && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+    && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
+  useEffect(() => {
+    if (!canVisit) return;
+    let out: number | undefined;
+    let back: number | undefined;
+    const schedule = (ms: number) => {
+      out = window.setTimeout(() => {
+        // Someone touched the sky recently, or the app is in the background: try again shortly.
+        if (document.hidden || performance.now() - lastTouch.current < 10_000) return schedule(4000);
+        setVisiting(true);
+        scene.current?.focus(todayIndex, true);
+        const started = performance.now();
+        // ~1.5 s to fly in, then 5 s resting on today's star.
+        back = window.setTimeout(() => {
+          setVisiting(false);
+          // A touch during the visit means they're exploring: leave the camera where they put it.
+          if (lastTouch.current < started) scene.current?.focus(todayIndex, false);
+          schedule(18_000 + Math.random() * 6_000);
+        }, 6_500);
+      }, ms);
+    };
+    schedule(18_000 + Math.random() * 6_000);
+    return () => {
+      clearTimeout(out); clearTimeout(back);
+      setVisiting((v) => { if (v) scene.current?.focus(todayIndex, false); return false; });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canVisit, todayIndex]);
+
   const foundMilestone = found ? details.find((d) => d.dayNumber === found.dayNumber) : undefined;
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
@@ -464,7 +506,7 @@ export default function App() {
                 <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.p key={found ? `f${found.dayNumber}` : "today"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
-                    className="text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] text-[#F3E3BC] tabular-nums [text-shadow:0_0_24px_rgba(245,176,65,0.25)]">
+                    className={`text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] tabular-nums transition-[color,text-shadow] duration-[1500ms] ${visiting && !found ? "text-[#FFF3D6] [text-shadow:0_0_28px_rgba(245,176,65,0.75),0_0_8px_rgba(255,243,214,0.6)]" : "text-[#F3E3BC] [text-shadow:0_0_24px_rgba(245,176,65,0.25)]"}`}>
                     {fmt(found ? found.dayNumber : shownDay)}
                   </motion.p>
                 </AnimatePresence>

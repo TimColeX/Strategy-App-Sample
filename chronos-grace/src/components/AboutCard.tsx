@@ -33,7 +33,7 @@ export function AboutCard({ dayNumber, onClose }: { dayNumber: number; onClose: 
             <span className="font-serif text-[16px] italic text-star">“Thy word is a lamp unto my feet, and a light unto my path.”</span>{" "}
             <span className="text-[11px] tracking-[0.08em] text-gold">PSALM 119:105</span>
           </p>
-          <p>{APP_NAME} was made to help that light shine into every day of your life.</p>
+          <p>Everything here is made to help that light shine into every day of your life.</p>
           <p>Open the Bible each morning: read it, listen to it, and journey through it chapter by chapter, at your own pace.</p>
           <p>Every day you have lived{dayNumber > 0 ? `, ${fmt(dayNumber)} so far,` : ""} is a star in your sky. Each new day comes with a verse and a spoken blessing, and your milestone days become moments to give thanks.</p>
           <p>Gather the people you love in your Circle, and bless them with Scripture on days nobody else remembers.</p>

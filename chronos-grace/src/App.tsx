@@ -469,9 +469,10 @@ export default function App() {
                   </motion.p>
                 </AnimatePresence>
                 <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : formatAge(age)}</p>
-                {found && (
+                {/* Parked on one star (a found day, or today's star): offer the way back out. */}
+                {(found || view === "today") && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
-                    {foundMilestone && (
+                    {found && foundMilestone && (
                       <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>
                     )}
                     <button onClick={showAllStars} className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11.5px] text-slate-300">Show all stars</button>

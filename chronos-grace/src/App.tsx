@@ -7,7 +7,7 @@ import { CircleView } from "./components/CircleView";
 import { SettingsView } from "./components/SettingsView";
 import { VerseBlock } from "./components/Panel";
 import { AnchorVerse } from "./components/AnchorVerse";
-import { IconChevronUp, IconClose, IconList, IconPlay, IconViewStar, IconCoin, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
+import { IconChevronUp, IconClose, IconPlay, IconViewStar, IconCoin, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
 import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
@@ -449,7 +449,7 @@ export default function App() {
         <>
           {/* Top: mark · day count · view and sound, symmetrical */}
           <motion.header
-            className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))]"
+            className={`pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))] ${expanded ? "invisible [&_*]:!pointer-events-none" : ""}`}
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
@@ -596,11 +596,11 @@ export default function App() {
                 <motion.div key="full" className="glass-soft glass-solid max-h-full min-h-0 overflow-y-auto overscroll-contain rounded-[28px] px-5 pb-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25 }}>
                   {/* Stays pinned at the top while the details scroll. */}
                   <div className="sticky top-0 z-10 -mx-5 mb-1 flex items-center justify-between gap-2 rounded-t-[28px] bg-[#0b101e]/95 px-5 pb-2 pt-3 backdrop-blur">
-                    <button onClick={() => setExpanded(false)} aria-label="Close details" className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-slate-300 hover:bg-white/5">
+                    <span className="h-10 w-10" aria-hidden />
+                    <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">Today</p>
+                    <button onClick={() => setExpanded(false)} aria-label="Close details" className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-slate-300 hover:bg-white/5">
                       <IconClose width={20} height={20} />
                     </button>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-gold/80">Today</p>
-                    <button onClick={() => setOverlay({ kind: "list" })} className="icon-btn -mr-2" aria-label="All milestones"><IconList /></button>
                   </div>
                   <div className="mt-2 text-center">
                     <p className="text-[34px] font-extralight leading-none tracking-[0.04em] text-[#E8D5A8] tabular-nums">DAY {fmt(shownDay)}</p>

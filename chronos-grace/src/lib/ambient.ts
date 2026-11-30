@@ -98,11 +98,16 @@ class AmbientSound {
    */
   unlock() {
     try {
+      // iPhone: both routes to "playback" mode (plays on silent). Safari has the
+      // audioSession setting, but on its own it proved unreliable; the silent
+      // <audio> loop is what made Chrome on iPhone dependable, so use it too.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession) nav.audioSession.type = "playback";
-      else this.startKeepAlive();
+      if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback";
+      this.startKeepAlive();
       this.ctx ??= new AudioContext();
       if (this.ctx.state !== "running") void this.ctx.resume();
+      // A sound that was waiting (file arrived while the audio was asleep) starts now.
+      if (this.unlocked && this.available && this.enabled && !this.source) void this.start();
     } catch { /* no Web Audio: stays silent */ }
     const first = !this.unlocked;
     this.unlocked = true;
@@ -110,16 +115,20 @@ class AmbientSound {
   }
 
   /** Whether audio is fully woken (so the tap listener can stop listening). */
-  get awake() { return !!this.ctx && this.ctx.state === "running"; }
+  get awake() { return !!this.ctx && this.ctx.state === "running" && (!this.keepAlive || !this.keepAlive.paused); }
 
   /** Older iPhones: a silent looping <audio> puts the page in "playback" mode, so Web Audio ignores the silent switch. */
   private startKeepAlive() {
-    if (this.keepAlive || !/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
-    const el = new Audio(SILENCE);
-    el.loop = true;
-    el.setAttribute("playsinline", "");
-    void el.play().catch(() => {});
-    this.keepAlive = el;
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!ios) return;
+    if (!this.keepAlive) {
+      const el = new Audio(SILENCE);
+      el.loop = true;
+      el.setAttribute("playsinline", "");
+      this.keepAlive = el;
+    }
+    // Retried on every tap until it's actually playing (a refused play() leaves it paused).
+    if (this.keepAlive.paused && this.enabled) void this.keepAlive.play().catch(() => {});
   }
 
   private target() {
@@ -175,6 +184,7 @@ class AmbientSound {
 
   setEnabled(on: boolean) {
     this.enabled = on;
+    if (!on) this.keepAlive?.pause(); else if (this.unlocked) this.startKeepAlive();
     try { localStorage.setItem(PREF_KEY, on ? "on" : "off"); } catch { /* ignore */ }
     if (on && this.unlocked) void this.start();
     this.ramp(on ? AMBIENT.fadeInSeconds : AMBIENT.fadeOutSeconds);

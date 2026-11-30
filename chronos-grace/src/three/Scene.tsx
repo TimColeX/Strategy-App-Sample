@@ -72,7 +72,7 @@ export function Scene(props: SceneProps) {
       style={{ position: "absolute", inset: 0, touchAction: "none" }}
     >
       <NebulaBackground />
-      <Stars radius={60} depth={40} count={2600} factor={1.5} saturation={0} fade speed={0.3} />
+      <Stars radius={60} depth={40} count={2600} factor={1.5} saturation={0} fade speed={0.6} />
       <LifeCloud {...props} />
     </Canvas>
   );
@@ -494,14 +494,14 @@ function LifeCloud({
 
     u.uOpacity.value += (1 - u.uOpacity.value) * Math.min(1, dt * 3); // quiet fade-in
 
-    // The Bassline: ~4 minutes per turn, easing to a stop while touched and
-    // resuming 4 s after the last touch; plus a very slow sway for parallax.
+    // The Bassline: ~2 minutes per turn, easing to a stop while touched and
+    // resuming 4 s after the last touch; plus a slow sway for parallax.
     const idle = !interaction.current.down && now - interaction.current.last > 4000;
     const driftOn = autoRotate.current && mode.current === "whole" && idle && !flight.current.active && !reducedMotion;
     const d = drift.current;
     d.amount += ((driftOn ? 1 : 0) - d.amount) * Math.min(1, dt * 0.6);
-    d.clock += dt * d.amount;
-    group.current.rotation.y += 0.025 * d.amount * dt;
+    d.clock += 2 * dt * d.amount; // sway at twice the original pace
+    group.current.rotation.y += 0.05 * d.amount * dt;
     group.current.rotation.x = 0.035 * Math.sin((d.clock * Math.PI * 2) / 47);
     group.current.rotation.z = 0.02 * Math.sin((d.clock * Math.PI * 2) / 61);
     group.current.updateMatrixWorld();

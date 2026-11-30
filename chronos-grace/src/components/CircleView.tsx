@@ -311,7 +311,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
           <div className="flex items-end gap-2">
             <label className="block min-w-0 flex-1">
               <span className="label">{people.length > 1 ? `Person ${i + 1}` : "Their name"}</span>
-              <input className="field" placeholder="e.g. David" value={d.name} onChange={(e) => set(d.key, { name: e.target.value })} maxLength={40} autoComplete="off" />
+              <input className="field" placeholder="e.g. Ruth" value={d.name} onChange={(e) => set(d.key, { name: e.target.value })} maxLength={40} autoComplete="off" />
             </label>
             {people.length > 1 && (
               <button type="button" onClick={() => setPeople((p) => p.filter((x) => x.key !== d.key))} aria-label={`Remove person ${i + 1}`} className="mb-1 rounded-full p-2 text-slate-500 hover:text-slate-300">
@@ -321,7 +321,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
           </div>
           <label className="block">
             <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-            <input className="field" placeholder="e.g. Cousin" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
+            <input className="field" placeholder="e.g. Sister" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
           </label>
         </div>
       ))}

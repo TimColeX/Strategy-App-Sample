@@ -13,7 +13,8 @@ import type { UserProfile } from "../lib/storage";
 import { Page } from "./Page";
 import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, ambient, dayNumber, onOpenBible }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, ambient, dayNumber, onOpenBible, onTour }: {
+  onTour: () => void;
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
   onReset: () => void;
@@ -56,6 +57,13 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
               <span className="block text-slate-100">My milestones</span>
               <span className="block text-xs text-slate-500">Every milestone in your life, past and upcoming</span>
             </span>
+          </span>
+          <span aria-hidden className="text-gold">›</span>
+        </button>
+        <button onClick={onTour} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
+          <span>
+            <span className="block text-slate-100">Show me around</span>
+            <span className="block text-xs text-slate-500">A 30-second tour of the Home screen</span>
           </span>
           <span aria-hidden className="text-gold">›</span>
         </button>

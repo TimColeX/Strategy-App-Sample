@@ -26,6 +26,7 @@ import { syncReminders } from "./lib/push";
 import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
+import { SpotlightTour, tourSeen } from "./components/SpotlightTour";
 import type { DayHit } from "./lib/daySearch";
 import { DaySearch } from "./components/DaySearch";
 import { AboutCard } from "./components/AboutCard";
@@ -91,6 +92,9 @@ export default function App() {
   /** The result shrinking into a point of light on its way to the star. */
   const [flyer, setFlyer] = useState<{ from: DOMRect; key: number } | null>(null);
   const [landedPulse, setLandedPulse] = useState(0);
+  // Welcome tour, and whether the star button still needs to invite a first tap.
+  const [touring, setTouring] = useState(false);
+  const [searchUsed, setSearchUsed] = useState(() => { try { return localStorage.getItem("daystarius:search-used") === "1"; } catch { return false; } });
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
   const [justOnboarded, setJustOnboarded] = useState(false);
@@ -290,6 +294,13 @@ export default function App() {
   const backToToday = () => { setSearchOpen(false); setFound(null); setView("today"); scene.current?.focus(todayIndex, true); };
   const showWholeLife = () => { setSearchOpen(false); setFound(null); setView("lifetime"); scene.current?.focus(todayIndex, false); };
   const foundMilestone = found ? details.find((d) => d.dayNumber === found.dayNumber) : undefined;
+  // The welcome tour starts once, on Home, after the first reveal has settled.
+  useEffect(() => {
+    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || tourSeen()) return;
+    const t = setTimeout(() => setTouring(true), 1800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.birthDate, tab, needsAccount, overlay, justOnboarded]);
   // Leaving Home lets go of a found day.
   useEffect(() => { if (tab !== "home") { setFound(null); setSearchOpen(false); setAboutOpen(false); } }, [tab]);
 
@@ -436,7 +447,7 @@ export default function App() {
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
-              <button onClick={() => { setSearchOpen(false); setAboutOpen(true); }} aria-label={`About ${APP_NAME}`} aria-expanded={aboutOpen}
+              <button data-tour="about" onClick={() => { setSearchOpen(false); setAboutOpen(true); }} aria-label={`About ${APP_NAME}`} aria-expanded={aboutOpen}
                 className="glass-soft pointer-events-auto grid h-11 w-11 place-items-center rounded-full transition active:scale-95"><Mark width={24} height={24} className="opacity-90" /></button>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
                 <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>
@@ -457,8 +468,11 @@ export default function App() {
                 )}
               </motion.div>
               <div className="pointer-events-auto flex flex-col items-end gap-2">
-                <button onClick={() => { setAboutOpen(false); setSearchOpen((o) => !o); }} aria-label="Find a day" aria-expanded={searchOpen} title="Find a day"
-                  className={`glass-soft star-pulse relative grid h-11 w-11 place-items-center rounded-full transition active:scale-95 ${searchOpen ? "text-gold" : "text-[#E8D5A8]"}`}>
+                <button data-tour="find" onClick={() => {
+                    setAboutOpen(false); setSearchOpen((o) => !o);
+                    if (!searchUsed) { setSearchUsed(true); try { localStorage.setItem("daystarius:search-used", "1"); } catch { /* ignore */ } }
+                  }} aria-label="Find a day" aria-expanded={searchOpen} title="Find a day"
+                  className={`glass-soft ${searchUsed ? "" : "star-pulse"} relative grid h-11 w-11 place-items-center rounded-full transition active:scale-95 ${searchOpen ? "text-gold" : "text-[#E8D5A8]"}`}>
                   <IconViewStar width={20} height={20} />
                 </button>
                 {sound.available && (
@@ -538,7 +552,7 @@ export default function App() {
                     )}
                   </AnimatePresence>
                   <div className="glass-soft flex items-center gap-3 rounded-full py-2 pl-2 pr-2">
-                    <button onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
+                    <button data-tour="play" onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
                       className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#F7C266] to-gold text-obsidian shadow-[0_0_22px_rgba(245,176,65,0.35)]">
                       {speaking === "idle" ? <IconPlay width={20} height={20} /> : speaking === "loading" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-obsidian/30 border-t-obsidian" /> : <IconStop width={18} height={18} />}
                     </button>
@@ -623,12 +637,16 @@ export default function App() {
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}
           ambient={sound} dayNumber={dayNumber}
-          onOpenBible={() => goTab("bible")} />
+          onOpenBible={() => goTab("bible")}
+          onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }} />
       )}
       {profile && bibleVisited && (
         <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
       {profile && <TabBar tab={tab} onChange={goTab} />}
+      <AnimatePresence>
+        {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {overlay?.kind === "milestone" && profile && (

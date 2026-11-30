@@ -12,7 +12,7 @@ const TABS: { key: Tab; label: string; Icon: typeof IconHome }[] = [
 /** Frosted tab bar floating above the bottom edge. Its height is the --tabbar CSS variable. */
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2">
+    <nav aria-label="Main" data-tour="tabs" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2">
       <div className="glass-soft mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[26px] p-1.5">
         {TABS.map(({ key, label, Icon }) => {
           const on = tab === key;

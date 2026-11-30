@@ -288,3 +288,54 @@ do $$ begin
 end $$;
 reset role;
 \echo RECORDED STAMP TESTS PASSED
+
+-- Profiles and email notifications
+update auth.users set email = 'ayo@example.com', email_confirmed_at = now() where id = '11111111-1111-1111-1111-111111111111';
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+-- Born so that 2027-01-01 is day 20,000 (exclusive count); 2026-12-25 is a week before.
+insert into profiles (name, birth_date, tz) values ('Ayo', date '2027-01-01' - 20000, 'Africa/Lagos');
+do $$ begin
+  begin insert into profiles (user_id, name, birth_date) values ('22222222-2222-2222-2222-222222222222', 'X', '1990-01-01'); raise exception 'wrote another profile';
+  exception when insufficient_privilege or check_violation then null; end;
+  begin update profiles set tz = 'Mars/Olympus'; raise exception 'bad tz accepted';
+  exception when others then if sqlerrm = 'bad tz accepted' then raise; end if; end;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin if (select count(*) from profiles) <> 0 then raise exception 'saw another profile'; end if; end $$;
+reset role;
+set role service_role;
+do $$ declare r record; n int; begin
+  -- 06:00 Lagos on 25 Dec: too early
+  if (select count(*) from email_due('2026-12-25 05:00Z')) <> 0 then raise exception 'sent before 7am'; end if;
+  -- 08:00 Lagos on 25 Dec (a Friday): the week-before milestone email
+  select * into r from email_due('2026-12-25 07:00Z') where kind = 'milestone';
+  if r.key <> 'milestone:20000:week' or (r.data->>'day')::int <> 20000 or r.email <> 'ayo@example.com' then raise exception 'week email %', r; end if;
+  insert into email_log (user_id, kind, key) values (r.user_id, r.kind, r.key);
+  if exists (select 1 from email_due('2026-12-25 09:00Z') where key = 'milestone:20000:week') then raise exception 'sent twice'; end if;
+  -- On the day
+  if not exists (select 1 from email_due('2027-01-01 08:00Z') where key = 'milestone:20000:day') then raise exception 'day email missing'; end if;
+  -- Sunday letter (27 Dec 2026 is a Sunday)
+  if not exists (select 1 from email_due('2026-12-27 08:00Z') where kind = 'weekly') then raise exception 'weekly missing'; end if;
+  if exists (select 1 from email_due('2026-12-28 08:00Z') where kind = 'weekly') then raise exception 'weekly on monday'; end if;
+  -- Miss you only after 14 quiet days
+  if exists (select 1 from email_due(date_trunc('day', now()) + interval '10 days 9 hours') where kind = 'missyou') then raise exception 'missyou too soon'; end if;
+  if not exists (select 1 from email_due(date_trunc('day', now()) + interval '15 days 9 hours') where kind = 'missyou') then raise exception 'missyou missing'; end if;
+end $$;
+reset role;
+-- One-tap unsubscribe (no sign-in), then nothing of that kind is due
+set role anon;
+do $$ begin
+  if email_unsubscribe((select unsubscribe_token from profiles limit 1), 'weekly') is not null then raise exception 'anon read profile'; end if;
+exception when insufficient_privilege then null; end $$;
+reset role;
+do $$ declare t uuid := (select unsubscribe_token from profiles where name = 'Ayo'); begin
+  perform set_config('test.unsub', t::text, false);
+end $$;
+set role anon;
+do $$ begin if email_unsubscribe(current_setting('test.unsub')::uuid, 'weekly') <> 'Ayo' then raise exception 'unsubscribe failed'; end if; end $$;
+reset role;
+set role service_role;
+do $$ begin if exists (select 1 from email_due('2026-12-27 08:00Z') where kind = 'weekly') then raise exception 'weekly after unsubscribe'; end if; end $$;
+reset role;
+\echo PROFILE AND EMAIL TESTS PASSED

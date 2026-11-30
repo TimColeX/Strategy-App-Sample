@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { accountsAvailable, loadCloudProfile, saveEmailPrefs, type EmailPrefs } from "../lib/account";
+import { AccountGate } from "./AccountGate";
 import { DateField } from "./DateField";
 import { DayBadge } from "./DayBadge";
 import { VoicePicker } from "./VoicePicker";
@@ -24,14 +26,27 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [changingEmail, setChangingEmail] = useState(false);
 
   return (
     <Page eyebrow={APP_NAME} title={profile.name ? profile.name : "You"} badge={<DayBadge day={dayNumber} />}>
       <div className="space-y-5">
         <label className="block">
           <span className="label">First name</span>
-          <input className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => onSave({ ...profile, name: name.trim() })} />
+          <input className="field" value={name} maxLength={40} required onChange={(e) => { setName(e.target.value); setNameError(""); }}
+            onBlur={() => { if (!name.trim()) { setNameError("Your first name is needed."); setName(profile.name); return; } onSave({ ...profile, name: name.trim() }); }} />
+          {nameError && <span className="mt-1 block text-sm text-amber">{nameError}</span>}
         </label>
+        {accountsAvailable() && profile.email && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <span className="min-w-0">
+              <span className="label !mb-0.5">Email</span>
+              <span className="block truncate text-slate-100">{profile.email}</span>
+            </span>
+            <button onClick={() => setChangingEmail(true)} className="shrink-0 text-sm text-gold">Change</button>
+          </div>
+        )}
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
         <BibleJourney onOpen={onOpenBible} />
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
@@ -51,13 +66,14 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
           </span>
           <span aria-hidden className="text-gold">›</span>
         </button>
+        {accountsAvailable() && profile.email && <EmailChoices />}
         <VoicePicker />
         {ambient.available && (
-          <Toggle label="Ambient sound" hint="A quiet background sound. It follows your phone's silent switch." on={ambient.enabled} onClick={() => ambient.setEnabled(!ambient.enabled)} />
+          <Toggle label="Ambient sound" hint="A quiet background soundtrack. Plays even when your phone is on silent." on={ambient.enabled} onClick={() => ambient.setEnabled(!ambient.enabled)} />
         )}
         <Toggle label="Count my birth day as Day 1" hint="Inclusive counting adds one to every day number." on={profile.inclusiveCount} onClick={() => onSave({ ...profile, inclusiveCount: !profile.inclusiveCount })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
-          Scripture quotations are from the King James Version (public domain). Your days and your Circle are stored on this device.
+          Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Your Circle is stored on this device; your name, birth date and email are kept with your account so we can send the emails you choose.
         </div>
         {confirmReset ? (
           <div className="flex gap-2">
@@ -69,6 +85,12 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         )}
         <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>
+      <AnimatePresence>
+        {changingEmail && (
+          <AccountGate key="change" profile={profile} title="Change your email" onClose={() => setChangingEmail(false)}
+            onDone={(p) => { onSave(p); setName(p.name); setChangingEmail(false); }} />
+        )}
+      </AnimatePresence>
     </Page>
   );
 }
@@ -113,5 +135,33 @@ function BibleJourney({ onOpen }: { onOpen: () => void }) {
       {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} />}
     </AnimatePresence>
     </>
+  );
+}
+
+const CHOICES: { key: keyof EmailPrefs; label: string; hint: string }[] = [
+  { key: "email_milestones", label: "My milestone days", hint: "A week before, and on the morning of the day." },
+  { key: "email_circle", label: "My Circle's days", hint: "The day before a birthday or milestone in your Circle." },
+  { key: "email_weekly", label: "Sunday letter", hint: "This week's verse and what's coming up." },
+  { key: "email_missyou", label: "A note if I've been away", hint: "After two quiet weeks, at most once a month." },
+];
+
+/** Which emails to receive. Stored with the account (the server sends them). */
+function EmailChoices() {
+  const [prefs, setPrefs] = useState<EmailPrefs | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { loadCloudProfile().then((p) => p && setPrefs(p)).catch(() => setErr("Email choices are unavailable offline.")); }, []);
+  if (!prefs) return err ? <p className="text-sm text-slate-500">{err}</p> : null;
+  return (
+    <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <p className="label !mb-1">Emails</p>
+      {CHOICES.map((c) => (
+        <Toggle key={c.key} label={c.label} hint={c.hint} on={prefs[c.key]} onClick={() => {
+          const next = { ...prefs, [c.key]: !prefs[c.key] };
+          setPrefs(next);
+          saveEmailPrefs({ [c.key]: next[c.key] }).catch(() => { setPrefs(prefs); setErr("That didn't save. Please try again online."); });
+        }} />
+      ))}
+      {err && <p className="text-sm text-amber">{err}</p>}
+    </div>
   );
 }

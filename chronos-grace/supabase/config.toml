@@ -12,3 +12,7 @@ verify_jwt = false
 # Checks the caller is an admin itself (reads the sign-in token).
 [functions.record-content]
 verify_jwt = false
+
+# Called by the schedule with its own secret header.
+[functions.email-notify]
+verify_jwt = false

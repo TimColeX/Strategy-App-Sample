@@ -23,6 +23,9 @@ import { APP_NAME } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { syncReminders } from "./lib/push";
+import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
+import { supabase } from "./lib/supabase";
+import { AccountGate } from "./components/AccountGate";
 import type { DayHit } from "./lib/daySearch";
 import { DaySearch } from "./components/DaySearch";
 import { AboutCard } from "./components/AboutCard";
@@ -163,7 +166,19 @@ export default function App() {
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
   }, [overlay, expanded, tab]);
 
-  const updateProfile = (p: UserProfile) => { setProfile(p); saveProfile(p); };
+  const updateProfile = (p: UserProfile) => {
+    setProfile(p); saveProfile(p);
+    // The server's copy is what milestone emails are based on.
+    if (p.email) void saveCloudProfile(p).catch(() => {});
+  };
+  // People who started before emails existed are asked once (required) for a name and email.
+  const needsAccount = !!profile && accountsAvailable() && (!profile.email || !profile.name);
+  // Opening the app keeps the "we miss you" email away.
+  useEffect(() => {
+    if (!profile?.email) return;
+    void markSeen().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.email]);
   const updateCircle = (c: CircleMember[]) => { setCircle(c); saveCircle(c); };
 
   // --- Derived life data --------------------------------------------------
@@ -398,12 +413,16 @@ export default function App() {
       </div>
 
       <AnimatePresence>
+        {needsAccount && profile && <AccountGate key="gate" profile={profile} onDone={updateProfile} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {!profile && (
           <Onboarding
             key="onboarding"
-            onDone={(name, birthDate) => {
+            onDone={(p) => {
               setJustOnboarded(true);
-              updateProfile({ name, birthDate, inclusiveCount: false });
+              updateProfile(p);
             }}
           />
         )}
@@ -600,7 +619,7 @@ export default function App() {
       )}
       {profile && tab === "you" && (
         <SettingsView profile={profile} onSave={updateProfile}
-          onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); }}
+          onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); void supabase?.auth.signOut().catch(() => {}); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}
           ambient={sound} dayNumber={dayNumber}

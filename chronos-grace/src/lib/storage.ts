@@ -1,5 +1,7 @@
 export interface UserProfile {
   name: string;
+  /** Confirmed email (with a 6-digit code). Required when the cloud is connected. */
+  email?: string;
   birthDate: string; // YYYY-MM-DD
   inclusiveCount: boolean;
 }
@@ -46,7 +48,7 @@ function write(key: string, value: unknown) {
 export const loadProfile = () => {
   const p = read<UserProfile>(PROFILE_KEY);
   // Profiles saved by older versions may carry view settings that no longer exist; keep only what is used.
-  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount } : null;
+  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount, ...(p.email ? { email: p.email } : {}) } : null;
 };
 export const saveProfile = (p: UserProfile) => write(PROFILE_KEY, p);
 export const clearProfile = () => {

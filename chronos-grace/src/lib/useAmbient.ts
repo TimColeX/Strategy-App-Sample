@@ -5,10 +5,12 @@ import { ambient } from "./ambient";
 export function useAmbient() {
   useEffect(() => {
     void ambient.probe();
-    const unlock = () => ambient.unlock();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("keydown", unlock, { once: true });
-    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+    // iPhone grants sound on a touch's end (touchend/click), not its start. Keep
+    // listening: iPhone can suspend web audio (a call, another app), and a tap wakes it.
+    const events = ["touchend", "click", "keydown"] as const;
+    const unlock = () => { if (!ambient.awake) ambient.unlock(); };
+    events.forEach((e) => window.addEventListener(e, unlock, true));
+    return () => events.forEach((e) => window.removeEventListener(e, unlock, true));
   }, []);
   const snap = useSyncExternalStore(
     (fn) => ambient.subscribe(fn),

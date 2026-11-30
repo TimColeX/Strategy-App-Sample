@@ -7,8 +7,12 @@
  * - Plays only after the first tap (browsers block sound before that), fading
  *   in slowly.
  * - Loops with no gap (decoded into memory and looped sample-accurately).
- * - On iPhone it uses the "ambient" audio session: it respects the silent
- *   switch and mixes with the user's own music instead of stopping it.
+ * - On iPhone it plays even with the ring/silent switch on silent (a
+ *   "playback" audio session, like a music app). Older iPhones get there by
+ *   playing a tiny silent <audio> loop, which switches the page to playback.
+ * - The audio is unlocked on the first tap's *end* (iPhone only counts the
+ *   touch ending as permission), whether or not the file has finished
+ *   downloading; it starts as soon as both have happened.
  * - Ducks to near-silence while a blessing is speaking, and pauses when the
  *   app is in the background.
  * - On by default; the choice is remembered per device.
@@ -27,6 +31,15 @@ export const AMBIENT = {
 };
 
 const PREF_KEY = "chronos-grace:ambient";
+
+/** A tenth of a second of silence (8 kHz mono WAV), for the older-iPhone keep-alive. */
+const SILENCE = (() => {
+  const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
+  const str = (o: number, t: string) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+  return "data:audio/wav;base64," + btoa(String.fromCharCode(...b));
+})();
 
 /** Seconds where sound actually starts and ends (ignores near-silent padding, at most 0.2 s each end). */
 export function audibleRange(buffer: AudioBuffer, threshold = 1e-4): { start: number; end: number } {
@@ -76,11 +89,37 @@ class AmbientSound {
     }
   }
 
-  /** Call on the first user gesture. */
+  private keepAlive: HTMLAudioElement | null = null;
+
+  /**
+   * Call from a tap (it must run inside the gesture). Creates and resumes the
+   * audio context there, so sound can start later once the file arrives.
+   * Safe to call on every tap: it re-wakes audio iPhone has suspended.
+   */
   unlock() {
-    if (this.unlocked) return;
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = "playback";
+      else this.startKeepAlive();
+      this.ctx ??= new AudioContext();
+      if (this.ctx.state !== "running") void this.ctx.resume();
+    } catch { /* no Web Audio: stays silent */ }
+    const first = !this.unlocked;
     this.unlocked = true;
-    if (this.available && this.enabled) void this.start();
+    if (first && this.available && this.enabled) void this.start();
+  }
+
+  /** Whether audio is fully woken (so the tap listener can stop listening). */
+  get awake() { return !!this.ctx && this.ctx.state === "running"; }
+
+  /** Older iPhones: a silent looping <audio> puts the page in "playback" mode, so Web Audio ignores the silent switch. */
+  private startKeepAlive() {
+    if (this.keepAlive || !/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
+    const el = new Audio(SILENCE);
+    el.loop = true;
+    el.setAttribute("playsinline", "");
+    void el.play().catch(() => {});
+    this.keepAlive = el;
   }
 
   private target() {
@@ -98,11 +137,8 @@ class AmbientSound {
   private async start() {
     if (this.source || !this.bytes) { this.ramp(AMBIENT.fadeInSeconds); return; }
     try {
-      // iPhone: behave like ambient app sound (silent switch respected, mixes with music).
-      const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession) nav.audioSession.type = "ambient";
       this.ctx ??= new AudioContext();
-      await this.ctx.resume();
+      if (this.ctx.state !== "running") await this.ctx.resume().catch(() => {});
       const buffer = await this.ctx.decodeAudioData(this.bytes.slice(0));
       this.gain = this.ctx.createGain();
       this.gain.gain.value = 0;
@@ -130,8 +166,9 @@ class AmbientSound {
     if (!this.ctx) return;
     if (document.hidden) {
       this.ramp(0.4);
-      setTimeout(() => { if (document.hidden) void this.ctx?.suspend(); }, 450);
+      setTimeout(() => { if (document.hidden) { void this.ctx?.suspend(); this.keepAlive?.pause(); } }, 450);
     } else {
+      void this.keepAlive?.play().catch(() => {});
       void this.ctx.resume().then(() => this.ramp(AMBIENT.fadeInSeconds));
     }
   };

@@ -1,11 +1,12 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { GuestBless } from "./components/GuestBless";
 import { GuestCircleInvite, GuestCircleRemove } from "./components/GuestCircleInvite";
 import { GuestGift } from "./components/GuestGift";
-import { AdminApp } from "./components/admin/AdminApp";
+// The admin (and its own sign-in client) loads only at ?admin.
+const AdminApp = lazy(() => import("./components/admin/AdminApp").then((m) => ({ default: m.AdminApp })));
 import "./index.css";
 
 registerSW({ immediate: true });
@@ -25,7 +26,7 @@ createRoot(document.getElementById("root")!).render(
       : circleInvite ? <GuestCircleInvite id={circleInvite[1]} />
       : circleRemove ? <GuestCircleRemove token={circleRemove[1]} />
       : gift ? <GuestGift token={gift[1]} />
-      : admin ? <AdminApp />
+      : admin ? <Suspense fallback={null}><AdminApp /></Suspense>
       : <App />}
   </StrictMode>,
 );

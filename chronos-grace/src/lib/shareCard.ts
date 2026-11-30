@@ -1,4 +1,4 @@
-import { fmt, formatAge, formatDate } from "./dates";
+import { fmt, formatDate } from "./dates";
 import type { MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
 import type { Snapshot } from "../three/Scene";
@@ -110,7 +110,8 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(226,232,240,0.75)";
   ctx.font = "400 34px Inter, sans-serif";
   const who = opts.self ? "" : `${opts.name} · `;
-  ctx.fillText(`${who}${formatAge(m.age)} · ${formatDate(m.date)}`, W / 2, 1400);
+  // Only the date: a person's age stays private on shared cards.
+  ctx.fillText(`${who}${formatDate(m.date)}`, W / 2, 1400);
 
   // The day's verse: shrink the type for long verses so it never runs into the closing line.
   ctx.fillStyle = "rgba(255,248,231,0.92)";

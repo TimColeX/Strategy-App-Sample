@@ -114,17 +114,23 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(226,232,240,0.75)";
   ctx.font = "400 34px Inter, sans-serif";
   const who = opts.self ? "" : `${opts.name} · `;
-  // Birthday (day and month only) and the date: age and birth year stay private.
-  const born = opts.self && opts.birth ? `Born ${opts.birth.d} ${MONTH_NAMES[opts.birth.m - 1]} · ` : "";
-  ctx.fillText(`${who}${born}${formatDate(m.date)}`, W / 2, 1400);
+  ctx.fillText(`${who}${formatDate(m.date)}`, W / 2, 1400);
+  // Under the date, in gold: the birthday's month and day only (never the year or age).
+  const birthday = opts.self && opts.birth;
+  if (birthday) {
+    ctx.fillStyle = "rgba(245,176,65,0.95)";
+    ctx.font = "500 32px Inter, sans-serif";
+    ctx.fillText(`Birthday - ${MONTH_NAMES[opts.birth!.m - 1]} ${opts.birth!.d}`, W / 2, 1452);
+  }
 
   // The day's verse: shrink the type for long verses so it never runs into the closing line.
   ctx.fillStyle = "rgba(255,248,231,0.92)";
-  let size = 50, lead = 64, maxLines = 4;
+  // With the birthday line the verse starts lower, so it gets one line less.
+  let size = 50, lead = 64, maxLines = birthday ? 3 : 4;
   ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
   let lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
   if (lines.length > maxLines) {
-    size = 42; lead = 54; maxLines = 5;
+    size = 42; lead = 54; maxLines = birthday ? 4 : 5;
     ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
     lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
   }
@@ -132,7 +138,7 @@ export async function renderShareCard(opts: {
     lines = lines.slice(0, maxLines);
     lines[maxLines - 1] = lines[maxLines - 1].replace(/[\s,;:.]*\S*$/, "") + " …”";
   }
-  let y = 1490;
+  let y = birthday ? 1530 : 1490;
   for (const l of lines) {
     ctx.fillText(l, W / 2, y);
     y += lead;

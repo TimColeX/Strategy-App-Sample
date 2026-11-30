@@ -437,7 +437,7 @@ function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCanc
       </label>
       <label className="block">
         <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-        <input className="field" placeholder="e.g. Sister" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
+        <input className="field" placeholder="e.g. Brother" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
       <DateField value={date} onChange={setDate} />
       {err && <p className="text-sm text-amber">{err}</p>}

@@ -1,8 +1,9 @@
 /**
  * Ambient sound: a very quiet, seamless background loop.
  *
- * - The file lives at public/audio/ambient.mp3. While it's missing, the
- *   feature stays hidden.
+ * - The track is ambient.mp3 in the R2 audio bucket (so it can be replaced
+ *   without an app update), or public/audio/ambient.mp3 as a fallback. While
+ *   neither exists, the feature stays hidden.
  * - Plays only after the first tap (browsers block sound before that), fading
  *   in slowly.
  * - Loops with no gap (decoded into memory and looped sample-accurately).
@@ -12,8 +13,11 @@
  *   app is in the background.
  * - On by default; the choice is remembered per device.
  */
+import { AUDIO_BASE } from "./clips";
+
 export const AMBIENT = {
-  src: "./audio/ambient.mp3",
+  /** Tried in order; the first real audio file wins. */
+  sources: [`${AUDIO_BASE}/ambient.mp3`, "./audio/ambient.mp3"],
   /** Overall loudness (0–1). Kept very low: it should be felt more than heard. */
   volume: 0.14,
   /** Loudness while a blessing is speaking, as a share of `volume`. */
@@ -46,17 +50,21 @@ class AmbientSound {
 
   /** Check whether a sound file has been added; fetch it so it's ready for the first tap. */
   async probe() {
-    try {
-      const res = await fetch(AMBIENT.src, { cache: "force-cache" });
-      const type = res.headers.get("content-type") ?? "";
-      // A missing file can come back as the app's own HTML page; only accept audio.
-      if (!res.ok || type.includes("text/html")) return;
-      this.bytes = await res.arrayBuffer();
-      if (this.bytes.byteLength < 1024) { this.bytes = null; return; }
-      this.available = true;
-      this.emit();
-      if (this.unlocked && this.enabled) void this.start();
-    } catch { /* no file, or offline before first cache: stay hidden */ }
+    for (const src of AMBIENT.sources) {
+      try {
+        const res = await fetch(src, { cache: "no-cache" });
+        const type = res.headers.get("content-type") ?? "";
+        // A missing file can come back as the app's own HTML page; only accept audio.
+        if (!res.ok || type.includes("text/html")) continue;
+        const bytes = await res.arrayBuffer();
+        if (bytes.byteLength < 1024) continue;
+        this.bytes = bytes;
+        this.available = true;
+        this.emit();
+        if (this.unlocked && this.enabled) void this.start();
+        return;
+      } catch { /* missing, or offline before first cache: try the next */ }
+    }
   }
 
   /** Call on the first user gesture. */

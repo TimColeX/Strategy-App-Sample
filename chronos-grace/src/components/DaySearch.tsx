@@ -4,13 +4,12 @@ import { formatDate } from "../lib/dates";
 import { searchDays, type DayHit, type SearchCtx } from "../lib/daySearch";
 import { IconSearch } from "./icons";
 
-const CHIPS: { label: string; q?: string; action?: "today" | "whole" }[] = [
+/** One row of equal pills. Today and All stars move the sky; the other two fill the list. */
+const CHIPS: { label: string; heading?: string; q?: string; action?: "today" | "whole" }[] = [
   { label: "Today", action: "today" },
-  { label: "Whole life", action: "whole" },
-  { label: "Next milestones", q: "" },
-  { label: "Birthdays", q: "birthday" },
-  { label: "Round 1,000s", q: "round" },
-  { label: "Binary days", q: "binary" },
+  { label: "Milestones", heading: "Next milestones", q: "" },
+  { label: "Birthdays", heading: "Next birthdays", q: "birthday" },
+  { label: "All stars", action: "whole" },
 ];
 
 /**
@@ -26,7 +25,7 @@ export function DaySearch({ ctx, onPick, onToday, onWholeLife, onClose }: {
   onClose: () => void;
 }) {
   const [q, setQ] = useState("");
-  const [chip, setChip] = useState("Next milestones");
+  const [chip, setChip] = useState("Milestones");
   const input = useRef<HTMLInputElement>(null);
   const hits = useMemo(() => searchDays(q, ctx), [q, ctx]);
   useEffect(() => {
@@ -49,23 +48,23 @@ export function DaySearch({ ctx, onPick, onToday, onWholeLife, onClose }: {
         <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-white/[0.06] px-3.5 focus-within:ring-1 focus-within:ring-gold/50">
           <IconSearch width={17} height={17} className="shrink-0 text-slate-400" />
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setChip(""); }} inputMode="search" enterKeyHint="search"
-            placeholder="Day number, date or milestone" aria-label="Day number, date or milestone"
+            placeholder="Day, date or milestone" aria-label="Day number, date or milestone"
             onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) onPick(hits[0], (e.currentTarget.closest("[role=dialog]") as HTMLElement).getBoundingClientRect()); }}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-slate-100 placeholder:text-slate-500 focus:outline-none" />
-          {q && <button onClick={() => { setQ(""); setChip("Next milestones"); input.current?.focus(); }} aria-label="Clear" className="text-[13px] text-slate-500">Clear</button>}
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-100 placeholder:text-slate-500 focus:outline-none" />
+          {q && <button onClick={() => { setQ(""); setChip("Milestones"); input.current?.focus(); }} aria-label="Clear" className="text-[13px] text-slate-500">Clear</button>}
         </label>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
           {CHIPS.map((c) => (
             <button key={c.label} onClick={() => {
               if (c.action === "today") return onToday();
               if (c.action === "whole") return onWholeLife();
               setQ(c.q ?? ""); setChip(c.label);
-            }} className={`rounded-full border px-3 py-1.5 text-[12px] transition ${chip === c.label ? "border-gold/40 bg-gold/15 text-gold" : "border-white/10 bg-white/[0.05] text-slate-300"}`}>
+            }} className={`h-9 min-w-0 whitespace-nowrap rounded-full border px-0.5 text-[clamp(11px,3.2vw,13px)] tracking-[-0.01em] transition ${chip === c.label ? "border-gold/40 bg-gold/15 text-gold" : "border-white/10 bg-white/[0.05] text-slate-300"}`}>
               {c.label}
             </button>
           ))}
         </div>
-        <p className="px-2 pb-1 pt-3 text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500">{typed ? "Matches" : chip || "Results"}</p>
+        <p className="px-2 pb-1 pt-3 text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500">{typed ? "Matches" : CHIPS.find((c) => c.label === chip)?.heading ?? "Results"}</p>
         {hits.length === 0 ? (
           <p className="px-2 pb-2 text-[13px] text-slate-400">{typed ? "No day found. Try a number like 20000, a date like 14 Feb 2009, or a word like binary." : "Nothing to show yet."}</p>
         ) : (

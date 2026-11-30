@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; background: #07090F; }
+/*
+ * iPhone Home Screen app (standalone, black-translucent status bar): iOS sizes
+ * the page as if the status bar strip weren't part of the screen, so the app
+ * (and its fixed tab bar) stops that much short of the bottom and a dark strip
+ * shows below. Growing the page by exactly that strip fills the screen.
+ */
+@media (display-mode: standalone) {
+  html { height: calc(100% + env(safe-area-inset-top, 0px)); }
+}
 :root {
   /* Top safe area (notch). A host that already keeps the page clear of it (e.g. a preview viewer) sets this to 0. */
   --sat: env(safe-area-inset-top, 0px);

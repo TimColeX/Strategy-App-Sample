@@ -55,7 +55,7 @@ export function BlessingComposer({ title, initialLine, initialMessage, verse, sn
 
   return (
     <Panel title={title} onClose={onClose}>
-      <div className="mx-auto w-[min(62%,240px)] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f1c]" style={{ aspectRatio: "9 / 16" }}>
+      <div className="mx-auto w-[min(78%,300px)] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f1c]" style={{ aspectRatio: line.trim() ? "4 / 5" : "9 / 16" }}>
         {img ? <img src={img} alt="Your blessing card" className="h-full w-full object-cover" /> : <div className="h-full w-full animate-pulse bg-white/[0.04]" />}
       </div>
       <label className="mt-5 block">

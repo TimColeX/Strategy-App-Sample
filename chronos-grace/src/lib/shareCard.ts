@@ -162,7 +162,144 @@ export async function renderShareCard(opts: {
 }
 
 /** A 9:16 card for one or more Bible verses, with the user's stars faintly behind. */
+/**
+ * The picture sent with a personal blessing (4:5, so chats show all of it):
+ * the sender's star sky on top with the greeting, and a gold sheet and a white
+ * page torn across the lower part, with the verse handwritten on the page.
+ * Every picture tears a little differently.
+ */
+async function renderBlessingPicture(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication: string }): Promise<Blob> {
+  const BW = 1080, BH = 1350, U = 10.8; // the design is drawn on a 100 × 125 grid
+  await Promise.all(
+    ["500 30px Inter", "500 170px 'Cormorant Garamond'", "400 50px 'Homemade Apple'"].map((f) => document.fonts?.load(f).catch(() => null)),
+  );
+  const c = document.createElement("canvas");
+  c.width = BW; c.height = BH;
+  const ctx = c.getContext("2d")!;
+  let seed = Math.floor(Math.random() * 2147483646) + 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // The star sky (the sender's own when we have it), softly blurred.
+  const skyH = Math.round(BH * 0.62);
+  const bg = ctx.createRadialGradient(BW / 2, skyH * 0.5, 30, BW / 2, skyH * 0.6, BW);
+  bg.addColorStop(0, "#1e1b45"); bg.addColorStop(0.5, "#0d1226"); bg.addColorStop(1, "#05070d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, BW, BH);
+  let drewSky = false;
+  if (opts.sceneSnapshot) {
+    try {
+      const img = await loadImage(opts.sceneSnapshot.url);
+      const sc = Math.max(BW / img.width, skyH / img.height) * 1.06;
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.filter = "blur(5px)";
+      ctx.drawImage(img, (BW - img.width * sc) / 2, (skyH - img.height * sc) / 2, img.width * sc, img.height * sc);
+      ctx.restore(); drewSky = true;
+    } catch { /* drawn stars instead */ }
+  }
+  if (!drewSky) {
+    for (const [x, y, r, col] of [[0.3, 0.45, 0.4, "rgba(110,60,160,0.35)"], [0.74, 0.6, 0.36, "rgba(40,80,160,0.3)"]] as const) {
+      const n = ctx.createRadialGradient(BW * x, skyH * y, 0, BW * x, skyH * y, BW * r);
+      n.addColorStop(0, col); n.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = n; ctx.fillRect(0, 0, BW, skyH);
+    }
+    const gs = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+    for (let i = 0; i < 2200; i++) {
+      ctx.fillStyle = `rgba(${rnd() < 0.3 ? "255,225,175" : "215,212,255"},${0.25 + rnd() * 0.6})`;
+      ctx.beginPath(); ctx.arc(BW / 2 + gs() * BW * 0.6, skyH * 0.55 + gs() * skyH * 0.6, rnd() < 0.03 ? 3 : rnd() * 1.8 + 0.4, 0, 7); ctx.fill();
+    }
+    const gl = ctx.createRadialGradient(BW * 0.8, 170, 0, BW * 0.8, 170, 52);
+    gl.addColorStop(0, "rgba(255,250,235,1)"); gl.addColorStop(0.3, "rgba(255,230,170,.6)"); gl.addColorStop(1, "rgba(255,200,120,0)");
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(BW * 0.8, 170, 52, 0, 7); ctx.fill();
+  }
+  const veil = ctx.createLinearGradient(0, 0, 0, skyH);
+  veil.addColorStop(0, "rgba(5,7,13,0.35)"); veil.addColorStop(1, "rgba(5,7,13,0.1)");
+  ctx.fillStyle = veil; ctx.fillRect(0, 0, BW, skyH);
+
+  // The greeting: "Happy birthday, Liz" → small gold "HAPPY BIRTHDAY" over a large "Liz".
+  const line = opts.dedication.trim();
+  const m = line.match(/^(.+?),\s+(.+)$/) ?? line.match(/^(for|to)\s+(.+)$/i);
+  const small = m ? m[1] : "", big = m ? m[2] : line;
+  ctx.textAlign = "left";
+  if (small) {
+    ctx.fillStyle = "#F5B041"; ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "10px";
+    ctx.fillText(small.toUpperCase(), 8 * U, 13.5 * U);
+  }
+  ctx.letterSpacing = "0px"; ctx.fillStyle = "#fff6e4";
+  let size = 173;
+  for (; size > 70; size -= 6) { ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`; if (wrap(ctx, big, BW - 16 * U).length <= (size > 110 ? 1 : 2)) break; }
+  let gy = (small ? 13.5 * U : 8 * U) + size * 0.95;
+  for (const l of wrap(ctx, big, BW - 16 * U).slice(0, 2)) { ctx.fillText(l, 8 * U, gy); gy += size * 0.95; }
+
+  // Torn edges
+  const tear = (y: number, amp: number, tilt: number, phase: number) => {
+    const pts: [number, number][] = []; let off = 0;
+    for (let x = -1; x <= 101; x += 0.7 + rnd() * 1.4) {
+      off += (rnd() - 0.5) * amp; off *= 0.86;
+      pts.push([x * U, (y + off + Math.sin(x / 13 + phase) * amp * 0.9 + (tilt * (x - 50)) / 50) * U]);
+    }
+    pts.push([BW + 30, pts[pts.length - 1][1]]); pts.unshift([-30, pts[0][1]]);
+    return pts;
+  };
+  const shape = (pts: [number, number][]) => {
+    const p = new Path2D(); p.moveTo(-30, BH + 30);
+    for (const [x, y] of pts) p.lineTo(x, y);
+    p.lineTo(BW + 30, BH + 30); p.closePath(); return p;
+  };
+  const fibres = (pts: [number, number][], depth: number) => shape(pts.map(([x, y]) => [x, y - depth * U * (0.35 + rnd() * 0.9)]));
+  const withShadows = (p: Path2D, fill: string, shadows: [number, number, number][]) => {
+    for (const [dy, blur, a] of shadows) {
+      ctx.save(); ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = blur; ctx.shadowOffsetY = dy;
+      ctx.fillStyle = fill; ctx.fill(p); ctx.restore();
+    }
+  };
+  const phase = rnd() * 6, tilt = (rnd() - 0.5) * 4;
+  const y0 = 54;
+  // Gold sheet underneath
+  const under = tear(y0 - 3.2, 2.2, -tilt * 0.6, phase + 2);
+  const underFib = fibres(under, 1.1), underP = shape(under);
+  withShadows(underFib, "#fbf7ee", [[-4, 10, 0.7]]);
+  ctx.fillStyle = "#fbf7ee"; ctx.fill(underFib);
+  ctx.fillStyle = "#e3b25c"; ctx.fill(underP);
+  // The white page over it
+  const top = tear(y0, 1.8, tilt, phase);
+  const fib = fibres(top, 1.3), page = shape(top);
+  withShadows(fib, "#fdfbf6", [[-3, 4, 0.75], [-13, 17, 0.6], [-32, 65, 0.7]]);
+  ctx.fillStyle = "#fdfbf6"; ctx.fill(fib);
+  ctx.fillStyle = "#fbf6ec"; ctx.fill(page);
+  ctx.save(); ctx.clip(page);
+  for (let i = 0; i < 9000; i++) { ctx.fillStyle = `rgba(90,64,32,${rnd() * 0.05})`; ctx.fillRect(rnd() * BW, y0 * U - 40 + rnd() * (BH - y0 * U + 40), 2, 2); }
+  const curl = ctx.createLinearGradient(0, (y0 - 3) * U, 0, (y0 + 14) * U);
+  curl.addColorStop(0, "rgba(90,64,32,0.28)"); curl.addColorStop(0.35, "rgba(90,64,32,0.1)"); curl.addColorStop(1, "rgba(90,64,32,0)");
+  ctx.fillStyle = curl; ctx.fillRect(0, 0, BW, BH);
+  const sides = ctx.createLinearGradient(0, 0, BW, 0);
+  sides.addColorStop(0, "rgba(0,0,0,0.12)"); sides.addColorStop(0.2, "rgba(0,0,0,0)"); sides.addColorStop(0.8, "rgba(0,0,0,0)"); sides.addColorStop(1, "rgba(0,0,0,0.1)");
+  ctx.fillStyle = sides; ctx.fillRect(0, 0, BW, BH);
+  ctx.restore();
+
+  // The verse, handwritten on the page
+  ctx.textAlign = "center"; ctx.fillStyle = "#2e2218";
+  // Capitals are hard to read in handwriting, so “LORD” is written “Lord”, as people write it by hand.
+  const quote = `“${opts.text.replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God")}”`, areaTop = 64 * U, areaBottom = BH - 170;
+  let fs = 54, lines: string[] = [], lead = 0;
+  for (; fs >= 30; fs -= 2) {
+    ctx.font = `400 ${fs}px 'Homemade Apple', 'Segoe Script', cursive`;
+    lines = wrap(ctx, quote, BW - 19 * U); lead = Math.round(fs * 1.75);
+    if (lines.length * lead <= areaBottom - areaTop) break;
+  }
+  const maxLines = Math.floor((areaBottom - areaTop) / lead);
+  if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].replace(/[\s,;:.]*\S*$/, "") + " …”"; }
+  const blockH = lines.length * lead + 40;
+  let vy = areaTop + Math.max(0, (areaBottom - areaTop - blockH) * 0.4) + fs * 0.9;
+  for (const l of lines) { ctx.fillText(l, BW / 2, vy); vy += lead; }
+  ctx.fillStyle = "#a8742a"; ctx.font = "500 28px Inter, sans-serif"; ctx.letterSpacing = "6px";
+  ctx.fillText(`${opts.reference.toUpperCase()} · ${opts.translation}`, BW / 2 + 3, vy - lead + fs * 0.9 + 38);
+
+  // The app name, small, at the foot
+  ctx.fillStyle = "rgba(46,34,24,0.55)"; ctx.font = "500 24px Inter, sans-serif"; ctx.letterSpacing = "8px";
+  ctx.fillText(APP_NAME, BW / 2 + 4, BH - 40);
+  ctx.letterSpacing = "0px";
+  return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
+}
+
 export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication?: string }): Promise<Blob> {
+  if (opts.dedication?.trim()) return renderBlessingPicture({ ...opts, dedication: opts.dedication });
   await Promise.all(
     ["500 30px Inter", "italic 500 34px 'Cormorant Garamond'", "italic 500 52px 'Cormorant Garamond'", "500 22px Inter", "500 64px 'Cormorant Garamond'", "500 40px 'Cormorant Garamond'"]
       .map((f) => document.fonts?.load(f).catch(() => null)),

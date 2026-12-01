@@ -25,6 +25,8 @@ import type { Occasion } from "./components/CircleView";
 import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
 import { afterInstall, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
 import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
+import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
+import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
@@ -180,8 +182,8 @@ export default function App() {
     // The server's copy is what milestone emails are based on.
     if (p.email) void saveCloudProfile(p).catch(() => {});
   };
-  // People who started before emails existed are asked once (required) for a name and email.
-  const needsAccount = !!profile && accountsAvailable() && (!profile.email || !profile.name);
+  // A first name is needed (for cards and blessings); email is optional and offered later ("Keep your stars safe").
+  const needsAccount = !!profile && accountsAvailable() && !profile.name;
   // Opening the app keeps the "we miss you" email away.
   useEffect(() => {
     if (!profile?.email) return;
@@ -252,6 +254,7 @@ export default function App() {
 
   // --- Notification prompts: one at a time, at the right moment, never more than one a day.
   const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
+  const [keepSafe, setKeepSafe] = useState(false);
   const showPrompt = (p: NotifyPromptKind) => { markShown(); setNotify(p); };
   /** Right after someone is added to the Circle: offer reminders (on iPhone, the Home Screen guide first). */
   const offerReminders = async (name: string) => {
@@ -297,6 +300,13 @@ export default function App() {
   }, [dayNumber, justOnboarded]);
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 2600); };
+  // Just arrived from the old address with everything carried across.
+  useEffect(() => {
+    if (!takeJustMoved()) return;
+    markShown(); // the welcome counts as today's one prompt
+    setToast("Welcome to astarinus.com. Add it to your Home Screen for the new icon.");
+    setTimeout(() => setToast(""), 6000);
+  }, []);
 
   // --- Actions ------------------------------------------------------------
   const openMilestone = useCallback((m: MilestoneDetail) => {
@@ -386,7 +396,7 @@ export default function App() {
   useEffect(() => {
     if (!profile) return;
     recordOpen();
-    if (tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || !tourSeen()) return;
+    if (tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || !tourSeen() || onOldAddress()) return;
     const t = setTimeout(async () => {
       const want = afterInstall();
       if (want && isIOS() && isStandalone()) {
@@ -394,6 +404,8 @@ export default function App() {
         if (want === "reminders" && circle.length && (await pushStatus()) === "off") return showPrompt({ kind: "reminders", name: circle[circle.length - 1].name });
         if (want === "morning" && (await morningStatus()).status === "off") return showPrompt({ kind: "morning", mornings: morningsThisWeek(), sample: morningLines()[0] ?? { title: "Today's verse ✦", body: "" } });
       }
+      // No email yet, and now there's something worth keeping (a Circle, or a milestone day).
+      if (accountsAvailable() && !profile.email && (circle.length > 0 || milestoneToday) && canPrompt("email")) { markShown(); setKeepSafe(true); return; }
       const mornings = morningsThisWeek();
       if (mornings < 3) return;
       const m = await morningStatus().catch(() => ({ status: "unavailable" as const }));
@@ -661,6 +673,13 @@ export default function App() {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  {onOldAddress() && (
+                    <div className="glass-soft mb-2 rounded-2xl border border-gold/25 px-4 py-3">
+                      <span className="block text-[13px] font-semibold leading-snug text-star">{APP_NAME} has a new home: astarinus.com</span>
+                      <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-300">Bring your days, your Circle and your Bible journey with you in one tap.</span>
+                      <button onClick={moveNow} className="mt-2 rounded-full bg-gold/15 px-4 py-1.5 text-[13px] font-medium text-gold">Move to astarinus.com</button>
+                    </div>
+                  )}
                   <AnimatePresence>
                     {announcement && !tipPrompt && (
                       <motion.div key={announcement.id} className="glass-soft mb-2 flex items-start gap-3 rounded-2xl py-3 pl-4 pr-2"
@@ -778,6 +797,13 @@ export default function App() {
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {keepSafe && profile && (
+          <KeepSafePrompt key="keep" profile={profile}
+            onLater={() => { snooze("email"); setKeepSafe(false); }}
+            onDone={(p) => { finishPrompt("email"); setKeepSafe(false); updateProfile(p); flash("Your stars are safe. Use this email on a new phone."); }} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {notify && (
           <NotifyPrompt key="notify" prompt={notify}

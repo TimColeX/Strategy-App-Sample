@@ -3,7 +3,7 @@
  * that makes the reason obvious, never more than one a day, and "Not now"
  * waits at least two weeks before asking again. Kept on this device.
  */
-export type PromptKind = "reminders" | "morning" | "install";
+export type PromptKind = "reminders" | "morning" | "install" | "email";
 
 const KEY = "astarinus:prompts";
 const MORNINGS = "astarinus:morning-opens";

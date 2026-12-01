@@ -43,13 +43,13 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
             onBlur={() => { if (!name.trim()) { setNameError("Your first name is needed."); setName(profile.name); return; } onSave({ ...profile, name: name.trim() }); }} />
           {nameError && <span className="mt-1 block text-sm text-amber">{nameError}</span>}
         </label>
-        {accountsAvailable() && profile.email && (
+        {accountsAvailable() && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
             <span className="min-w-0">
               <span className="label !mb-0.5">Email</span>
-              <span className="block truncate text-slate-100">{profile.email}</span>
+              <span className={`block truncate ${profile.email ? "text-slate-100" : "text-sm text-slate-400"}`}>{profile.email ?? "Add one to keep your days safe on a new phone"}</span>
             </span>
-            <button onClick={() => setChangingEmail(true)} className="shrink-0 text-sm text-gold">Change</button>
+            <button onClick={() => setChangingEmail(true)} className="shrink-0 text-sm text-gold">{profile.email ? "Change" : "Add"}</button>
           </div>
         )}
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
@@ -97,7 +97,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
       </div>
       <AnimatePresence>
         {changingEmail && (
-          <AccountGate key="change" profile={profile} title="Change your email" onClose={() => setChangingEmail(false)}
+          <AccountGate key="change" profile={profile} title={profile.email ? "Change your email" : "Add your email"} onClose={() => setChangingEmail(false)}
             onDone={(p) => { onSave(p); setName(p.name); setChangingEmail(false); }} />
         )}
       </AnimatePresence>

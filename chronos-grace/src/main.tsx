@@ -8,6 +8,7 @@ import { GuestUnsubscribe } from "./components/GuestUnsubscribe";
 // The admin (and its own sign-in client) loads only at ?admin.
 const AdminApp = lazy(() => import("./components/admin/AdminApp").then((m) => ({ default: m.AdminApp })));
 import "./index.css";
+import { importFromLink, redirectFromOldAddress } from "./lib/move";
 
 registerSW({ immediate: true });
 
@@ -23,7 +24,10 @@ const unsub = /^#\/unsubscribe\/([0-9a-f-]{36})(?:\/([a-z]+))?$/i.exec(location.
 const admin = new URLSearchParams(location.search).has("admin") || /^#\/admin\b/.test(location.hash);
 window.addEventListener("hashchange", () => location.reload());
 
-createRoot(document.getElementById("root")!).render(
+// astarinus.com: save days carried from the old address. The old address: send people on.
+const leaving = importFromLink() || redirectFromOldAddress();
+
+if (!leaving) createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {sign ? <GuestSign id={sign[1]} />
       : card ? <GuestCard token={card[1]} />

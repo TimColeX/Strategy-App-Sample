@@ -8,8 +8,8 @@ import type { UserProfile } from "../lib/storage";
 import { EmailCode } from "./EmailCode";
 
 /**
- * First run: birth date, first name and email (all required), then a 6-digit
- * code to confirm the email. "Already use ASTARiNUS?" signs in with an email
+ * First run: birth date and first name, and an optional email (confirmed with
+ * a 6-digit code). Without an email, "Keep your stars safe" offers it later. "Already use ASTARiNUS?" signs in with an email
  * code and brings the profile back from the cloud.
  * Without the cloud (a local preview), only the birth date and name are asked.
  */
@@ -28,8 +28,8 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
     if (toUTCDay(b) > toUTCDay(localToday())) return setError("That date is still in the future.");
     if (b.y < 1900) return setError("Please choose a date after 1900.");
     if (!name.trim()) return setError("Please add your first name.");
-    if (!cloud) return onDone({ name: name.trim(), birthDate: date, inclusiveCount: false });
-    if (!EMAIL_RE.test(email.trim())) return setError("Please add a valid email address.");
+    if (!cloud || !email.trim()) return onDone({ name: name.trim(), birthDate: date, inclusiveCount: false });
+    if (!EMAIL_RE.test(email.trim())) return setError("Please check your email address, or leave it empty.");
     setError("");
     setStep("code");
   };
@@ -66,13 +66,13 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
             </label>
             {cloud && (
               <label className="block">
-                <span className="label">Email</span>
-                <input value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="field" maxLength={120} required />
-                <span className="mt-1.5 block text-[12px] leading-snug text-slate-500">For your milestone days and your Circle's, and to restore your days on a new phone.</span>
+                <span className="label">Email <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
+                <input value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" className="field" maxLength={120} />
+                <span className="mt-1.5 block text-[12px] leading-snug text-slate-500">Keeps your days safe if you change phones, and tells you before milestone days. You can add it later.</span>
               </label>
             )}
             {error && <p className="text-sm text-amber">{error}</p>}
-            <button type="submit" className="btn-primary w-full">{cloud ? "Continue" : "Reveal my days"}</button>
+            <button type="submit" className="btn-primary w-full">{cloud && email.trim() ? "Continue" : "Reveal my days"}</button>
             {cloud && <button type="button" onClick={() => { setError(""); setStep("signin"); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Already use {APP_NAME}? Sign in</button>}
           </form>
         )}

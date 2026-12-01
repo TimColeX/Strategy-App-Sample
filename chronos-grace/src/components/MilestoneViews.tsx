@@ -66,11 +66,19 @@ export function MilestoneList({ items, onPick, onClose }: { items: MilestoneDeta
   }, [items, filter, showPast]);
   return (
     <Panel title="Milestones" onClose={onClose}>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button key={f.key} onClick={() => setFilter(f.key)} className={`chip ${filter === f.key ? "chip-on" : ""}`}>{f.label}</button>
-        ))}
-        <button onClick={() => setShowPast((v) => !v)} className={`chip ml-auto ${showPast ? "chip-on" : ""}`}>{showPast ? "Past" : "Upcoming"}</button>
+      {/* Two equal rows: when (upcoming or past), then which kind. */}
+      <div className="mb-4 space-y-2">
+        <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Upcoming or past">
+          {[false, true].map((past) => (
+            <button key={String(past)} role="tab" aria-selected={showPast === past} onClick={() => setShowPast(past)}
+              className={`chip whitespace-nowrap text-center ${showPast === past ? "chip-on" : ""}`}>{past ? "Past" : "Upcoming"}</button>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {FILTERS.map((f) => (
+            <button key={f.key} onClick={() => setFilter(f.key)} className={`chip whitespace-nowrap px-1 text-center ${filter === f.key ? "chip-on" : ""}`}>{f.label}</button>
+          ))}
+        </div>
       </div>
       <ul className="divide-y divide-white/5">
         {(showPast ? [...list].reverse() : list).map((m) => (

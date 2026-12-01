@@ -27,7 +27,8 @@ import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
 import { SpotlightTour, tourSeen } from "./components/SpotlightTour";
-import { BlessingComposer } from "./components/BlessingComposer";
+import { verseChoices } from "./lib/cards";
+import { BlessingComposer, type ComposerVerse } from "./components/BlessingComposer";
 import type { DayHit } from "./lib/daySearch";
 import { DaySearch } from "./components/DaySearch";
 import { AboutCard } from "./components/AboutCard";
@@ -432,7 +433,7 @@ export default function App() {
   };
 
   /** Circle blessings open a preview first: the sender can change the card's line and the message. */
-  const [composer, setComposer] = useState<null | { title: string; line: string; message: string; verse: { text: string; ref: string; translation: string }; snapshot: ReturnType<NonNullable<typeof scene.current>["snapshot"]> }>(null);
+  const [composer, setComposer] = useState<null | { title: string; line: string; message: string; verses: ComposerVerse[]; snapshot: ReturnType<NonNullable<typeof scene.current>["snapshot"]> }>(null);
   const blessMember = (member: CircleMember, occasion: Occasion) => {
     const pray = `Praying a blessing over you today! 🙏`;
     let v: { text: string; ref: string }, line: string, opening: string, title: string;
@@ -451,9 +452,11 @@ export default function App() {
       opening = birthday ? `Happy birthday, ${member.name}! 🎉` : `${member.name}, today is one of your milestone days ✦`;
       title = birthday ? `Birthday blessing for ${member.name}` : `Blessing for ${member.name}`;
     }
+    // The suggested verse first, then a few more that suit the day.
+    const more = verseChoices(occasion.kind === "birthday" ? "birthday" : "milestone").filter((x) => x.ref !== v.ref);
     setComposer({
-      title, line, verse: { ...v, translation: "KJV" }, snapshot: scene.current?.snapshot() ?? null,
-      message: `${opening}\n\n“${v.text}” ${v.ref} (KJV)\n\n${pray}`,
+      title, line, verses: [v, ...more].slice(0, 4).map((x) => ({ text: x.text, ref: x.ref, translation: "KJV" })), snapshot: scene.current?.snapshot() ?? null,
+      message: `${opening}\n\n${pray}`,
     });
   };
 
@@ -724,7 +727,7 @@ export default function App() {
 
       <AnimatePresence>
         {composer && (
-          <BlessingComposer key="compose" title={composer.title} initialLine={composer.line} initialMessage={composer.message} verse={composer.verse} snapshot={composer.snapshot}
+          <BlessingComposer key="compose" title={composer.title} initialLine={composer.line} initialMessage={composer.message} verses={composer.verses} signer={profile?.name ?? ""} snapshot={composer.snapshot}
             onClose={() => setComposer(null)} onSent={() => { track("share", { kind: "sent_to_someone" }); setComposer(null); }} />
         )}
       </AnimatePresence>

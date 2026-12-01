@@ -168,7 +168,7 @@ export async function renderShareCard(opts: {
  * page torn across the lower part, with the verse handwritten on the page.
  * Every picture tears a little differently.
  */
-async function renderBlessingPicture(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication: string }): Promise<Blob> {
+async function renderBlessingPicture(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication: string; note?: string; signature?: string }): Promise<Blob> {
   const BW = 1080, BH = 1350, U = 10.8; // the design is drawn on a 100 × 125 grid
   await Promise.all(
     ["500 30px Inter", "500 170px 'Cormorant Garamond'", "400 50px 'Homemade Apple'"].map((f) => document.fonts?.load(f).catch(() => null)),
@@ -273,23 +273,38 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
   ctx.fillStyle = sides; ctx.fillRect(0, 0, BW, BH);
   ctx.restore();
 
-  // The verse, handwritten on the page
-  ctx.textAlign = "center"; ctx.fillStyle = "#2e2218";
+  // The verse, the sender's note and their name, handwritten on the page.
+  // Everything shrinks together until it fits; long verses are cut short last.
+  ctx.textAlign = "center";
+  const hand = (px: number) => `400 ${px}px 'Homemade Apple', 'Segoe Script', cursive`;
   // Capitals are hard to read in handwriting, so “LORD” is written “Lord”, as people write it by hand.
-  const quote = `“${opts.text.replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God")}”`, areaTop = 64 * U, areaBottom = BH - 170;
-  let fs = 54, lines: string[] = [], lead = 0;
-  for (; fs >= 30; fs -= 2) {
-    ctx.font = `400 ${fs}px 'Homemade Apple', 'Segoe Script', cursive`;
-    lines = wrap(ctx, quote, BW - 19 * U); lead = Math.round(fs * 1.75);
-    if (lines.length * lead <= areaBottom - areaTop) break;
+  const quote = `“${opts.text.replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God")}”`;
+  const note = opts.note?.trim() ?? "", sign = opts.signature?.trim() ?? "";
+  const areaTop = (note || sign ? 61 : 64) * U, areaBottom = BH - 120, maxW = BW - 19 * U;
+  const REF_H = 70;
+  let fs = 54, lines: string[] = [], noteLines: string[] = [], lead = 0, nfs = 0, nlead = 0, total = 0;
+  for (; fs >= 28; fs -= 2) {
+    ctx.font = hand(fs); lines = wrap(ctx, quote, maxW); lead = Math.round(fs * 1.75);
+    nfs = Math.round(fs * 0.82); nlead = Math.round(nfs * 1.7);
+    ctx.font = hand(nfs); noteLines = note ? wrap(ctx, note, maxW) : [];
+    total = lines.length * lead + REF_H + (note ? 30 + noteLines.length * nlead : 0) + (sign ? 24 + nlead : 0);
+    if (total <= areaBottom - areaTop) break;
   }
-  const maxLines = Math.floor((areaBottom - areaTop) / lead);
-  if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].replace(/[\s,;:.]*\S*$/, "") + " …”"; }
-  const blockH = lines.length * lead + 40;
-  let vy = areaTop + Math.max(0, (areaBottom - areaTop - blockH) * 0.4) + fs * 0.9;
+  if (total > areaBottom - areaTop) {
+    const spare = areaBottom - areaTop - (total - lines.length * lead), max = Math.max(1, Math.floor(spare / lead));
+    if (lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = lines[max - 1].replace(/[\s,;:.]*\S*$/, "") + " …”"; }
+    total = lines.length * lead + (total - lines.length * lead);
+  }
+  let vy = areaTop + Math.max(0, (areaBottom - areaTop - total) * 0.4) + fs * 0.9;
+  ctx.fillStyle = "#2e2218"; ctx.font = hand(fs);
   for (const l of lines) { ctx.fillText(l, BW / 2, vy); vy += lead; }
+  let ny = vy - lead + fs * 0.9 + 38; // the reference sits just under the verse
   ctx.fillStyle = "#a8742a"; ctx.font = "500 28px Inter, sans-serif"; ctx.letterSpacing = "6px";
-  ctx.fillText(`${opts.reference.toUpperCase()} · ${opts.translation}`, BW / 2 + 3, vy - lead + fs * 0.9 + 38);
+  ctx.fillText(`${opts.reference.toUpperCase()} · ${opts.translation}`, BW / 2 + 3, ny);
+  ctx.letterSpacing = "0px";
+  ctx.fillStyle = "#24305e"; ctx.font = hand(nfs);
+  if (note) { ny += 30; for (const l of noteLines) { ny += nlead; ctx.fillText(l, BW / 2, ny); } }
+  if (sign) { ny += 24 + nlead; ctx.textAlign = "right"; ctx.fillText(`— ${sign}`, BW - 9.5 * U, ny); ctx.textAlign = "center"; }
 
   // The app name, small, at the foot
   ctx.fillStyle = "rgba(46,34,24,0.55)"; ctx.font = "500 24px Inter, sans-serif"; ctx.letterSpacing = "8px";
@@ -298,7 +313,7 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
   return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
 }
 
-export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication?: string }): Promise<Blob> {
+export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication?: string; note?: string; signature?: string }): Promise<Blob> {
   if (opts.dedication?.trim()) return renderBlessingPicture({ ...opts, dedication: opts.dedication });
   await Promise.all(
     ["500 30px Inter", "italic 500 34px 'Cormorant Garamond'", "italic 500 52px 'Cormorant Garamond'", "500 22px Inter", "500 64px 'Cormorant Garamond'", "500 40px 'Cormorant Garamond'"]

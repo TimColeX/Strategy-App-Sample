@@ -4,11 +4,11 @@
 // what's due (email_due) and the log guarantees nothing is sent twice.
 //
 // Secrets: RESEND_API_KEY, EMAIL_FROM ("ASTARiNUS <hello@your-domain>"),
-// SITE_URL (https://daystarius.pages.dev), CRON_SECRET; optional EMAIL_DAILY_CAP.
+// SITE_URL (https://astarinus.com), CRON_SECRET; optional EMAIL_DAILY_CAP.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const SITE = (Deno.env.get("SITE_URL") ?? "https://daystarius.pages.dev").replace(/\/$/, "");
+const SITE = (Deno.env.get("SITE_URL") ?? "https://astarinus.com").replace(/\/$/, "");
 const FROM = Deno.env.get("EMAIL_FROM") ?? "";
 const CAP = Number(Deno.env.get("EMAIL_DAILY_CAP") ?? 90); // Resend free plan: 100 a day
 

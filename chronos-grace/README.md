@@ -29,7 +29,7 @@ npm run build:single  # one self-contained HTML file for quick phone previews
 
 Cloudflare Pages builds and serves the app straight from GitHub; every push redeploys it.
 
-**Live now:** https://daystarius.pages.dev, deployed from the `claude/chronos-grace-spec-review-u7y8ft` branch, with the Supabase project `ASTARiNUS-app` (us-east-1). Database migrations, anonymous sign-in, the `circle-reminders` and `mosaic-gift` functions, their secrets and the 15-minute reminder schedule are all in place. Sign-in links for the admin point at this address.
+**Live now:** https://astarinus.com (also still at https://daystarius.pages.dev), deployed from the `claude/chronos-grace-spec-review-u7y8ft` branch, with the Supabase project `ASTARiNUS-app` (us-east-1). Database migrations, anonymous sign-in, the `circle-reminders` and `mosaic-gift` functions, their secrets and the 15-minute reminder schedule are all in place. Sign-in links for the admin point at this address.
 
 1. Cloudflare dashboard → **Workers & Pages** → **Create**. On the new "Create an app" screen, click **Continue to Pages** (the Pages workflow), then **Import an existing Git repository** → pick this repository.
 2. Build settings:
@@ -77,7 +77,7 @@ No listen ever triggers a paid recording. The Bible uses free human recordings (
 - Pay-once safeguards (migration `20261205000000_audio_clips.sql`): before recording, a clip is checked in R2 and claimed in `audio_clips`, so it is never recorded twice, even by two runs at once. Every attempt is logged in `audio_log`. Each day has a limit (`AUDIO_DAILY_CAP_BYTES`, default 200,000 bytes of text), a clip that fails 3 times is left alone, and at most 4 Fish requests run at once.
 - **Recording the library**: `node scripts/record-clips.mjs --dry-run` shows what's missing; run it without `--dry-run` to record. `--set-voices --model s2.1-pro-free --female <id> --male <id>` publishes `voices.json`.
 - **Admin content**: approving a blessing line or scheduled verse calls the `record-content` function (admins only), which records it in both voices and marks it recorded.
-- R2: bucket `daystarius-audio`, public at `https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev`, readable by `daystarius.pages.dev` (CORS). Supabase secrets: `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` (R2 edit), `CF_ACCOUNT_ID`, `R2_BUCKET`, `AUDIO_PUBLIC_BASE`, `AUDIO_DAILY_CAP_BYTES`.
+- R2: bucket `daystarius-audio`, public at `https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev`, readable by `astarinus.com`, `www.astarinus.com` and `daystarius.pages.dev` (CORS). Supabase secrets: `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` (R2 edit), `CF_ACCOUNT_ID`, `R2_BUCKET`, `AUDIO_PUBLIC_BASE`, `AUDIO_DAILY_CAP_BYTES`.
 - The free model (`s2.1-pro-free`) is for non-commercial use. Before launching publicly or taking tips, switch `voices.json` to a paid model and re-record. The whole library costs about $0.80 once at $15 per million bytes.
 
 **Translations**: KJV and WEB come from npm packages. **BSB** text, Psalm titles and narrator links are downloaded from `https://bible.helloao.org/api/BSB/complete.json` at build time (cached in `node_modules/.cache/daystarius`; if the download fails, the build continues without BSB). Inside a proxied sandbox, run the build with `NODE_USE_ENV_PROXY=1`.
@@ -157,7 +157,7 @@ These switch on automatically when the Supabase settings below are present. With
 3. Copy `.env.example` to `.env.local` and fill in the project URL and **anon** key (Project Settings → API). Then rebuild.
 4. **Reminders (web push).** Generate a key pair once with `npx web-push generate-vapid-keys`. Put the **public** key in `.env.local` as `VITE_VAPID_PUBLIC_KEY`. Then set the server secrets and deploy the two functions:
    ```bash
-   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=https://daystarius.app CRON_SECRET=<any long random text>
+   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=https://astarinus.com CRON_SECRET=<any long random text>
    supabase functions deploy circle-reminders
    supabase functions deploy mosaic-gift
    ```

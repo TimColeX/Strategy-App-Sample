@@ -103,8 +103,12 @@ reset role;
 \echo CIRCLE PART 2 TESTS PASSED
 reset role;
 set role anon;
-do $$ begin
+do $$ declare r record; begin
+  select * into r from circle_share_info(current_setting('test.tok')::uuid);
+  if r.inviter_name is null or r.birth_date is null then raise exception 'share info missing %', r; end if;
+  if exists (select 1 from circle_share_info(gen_random_uuid())) then raise exception 'share info for a wrong token'; end if;
   if not circle_share_remove(current_setting('test.tok')::uuid) then raise exception 'remove failed'; end if;
+  if exists (select 1 from circle_share_info(current_setting('test.tok')::uuid)) then raise exception 'share info after removal'; end if;
 end $$;
 reset role;
 do $$ begin if (select count(*) from circle_shared) <> 0 then raise exception 'not removed'; end if; end $$;

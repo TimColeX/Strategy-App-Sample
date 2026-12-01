@@ -5,6 +5,25 @@ import { ANCHOR_VERSE, APP_NAME } from "../lib/brand";
 import { COMPANY } from "../lib/monetization";
 import { IconClose, Mark } from "./icons";
 
+/** The About words: shared by the About card and the pages friends open from links. */
+export function AboutText({ dayNumber = 0, livedLabel = "you have lived" }: { dayNumber?: number; livedLabel?: string }) {
+  return (
+    <>
+      <h2 className="mt-2 font-serif text-[30px] leading-tight text-star">Your days, lit by the Word</h2>
+      <div className="mt-2 space-y-2.5 text-[14px] leading-relaxed text-slate-300">
+        <p>
+          <span className="font-serif text-[16px] italic text-star">“Thy word is a lamp unto my feet, and a light unto my path.”</span>{" "}
+          <span className="text-[11px] tracking-[0.08em] text-gold">PSALM 119:105</span>
+        </p>
+        <p>Everything here is made to help that light shine into every day of your life.</p>
+        <p>Open the Bible each morning: read it, listen to it, and journey through it chapter by chapter, at your own pace.</p>
+        <p>Every day {livedLabel}{dayNumber > 0 ? `, ${fmt(dayNumber)} so far,` : ""} is a star in your sky. Each new day comes with a verse and a spoken blessing, and your milestone days become moments to give thanks.</p>
+        <p>Gather the people you love in your Circle, and bless them with Scripture on days nobody else remembers.</p>
+      </div>
+    </>
+  );
+}
+
 /** What ASTARiNUS is, unfolding from the gold mark at the top left. */
 export function AboutCard({ dayNumber, onClose }: { dayNumber: number; onClose: () => void }) {
   useEffect(() => {
@@ -27,17 +46,7 @@ export function AboutCard({ dayNumber, onClose }: { dayNumber: number; onClose: 
             <IconClose width={18} height={18} />
           </button>
         </div>
-        <h2 className="mt-2 font-serif text-[30px] leading-tight text-star">Your days, lit by the Word</h2>
-        <div className="mt-2 space-y-2.5 text-[14px] leading-relaxed text-slate-300">
-          <p>
-            <span className="font-serif text-[16px] italic text-star">“Thy word is a lamp unto my feet, and a light unto my path.”</span>{" "}
-            <span className="text-[11px] tracking-[0.08em] text-gold">PSALM 119:105</span>
-          </p>
-          <p>Everything here is made to help that light shine into every day of your life.</p>
-          <p>Open the Bible each morning: read it, listen to it, and journey through it chapter by chapter, at your own pace.</p>
-          <p>Every day you have lived{dayNumber > 0 ? `, ${fmt(dayNumber)} so far,` : ""} is a star in your sky. Each new day comes with a verse and a spoken blessing, and your milestone days become moments to give thanks.</p>
-          <p>Gather the people you love in your Circle, and bless them with Scripture on days nobody else remembers.</p>
-        </div>
+        <AboutText dayNumber={dayNumber} />
         <p className="mt-4 border-t border-white/10 pt-3 font-serif text-[17px] italic leading-snug text-star">
           {ANCHOR_VERSE.text}
           <span className="mt-1 block font-sans text-[11px] not-italic tracking-[0.12em] text-gold">{ANCHOR_VERSE.ref.toUpperCase()}</span>

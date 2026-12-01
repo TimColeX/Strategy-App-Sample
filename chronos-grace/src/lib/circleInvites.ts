@@ -63,4 +63,12 @@ export async function removeSharedBirthday(token: string): Promise<boolean> {
   return !!data;
 }
 
+export interface ShareInfo { inviter_name: string; invitee_name: string; birth_date: string; shared_at: string }
+/** For the removal page: who it was shared with, when, and the friend's own birth date. Null once removed. */
+export async function getShareInfo(token: string): Promise<ShareInfo | null> {
+  const { data, error } = await need().rpc("circle_share_info", { p_token: token });
+  if (error) throw error;
+  return ((data ?? []) as ShareInfo[])[0] ?? null;
+}
+
 export const removalLink = (token: string) => `${location.origin}${location.pathname}#/circle-remove/${token}`;

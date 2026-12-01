@@ -1,19 +1,20 @@
 import { FormEvent, useEffect, useState } from "react";
-import { acceptCircleInvite, getCircleInvite, removalLink, removeSharedBirthday } from "../lib/circleInvites";
+import { acceptCircleInvite, getCircleInvite, getShareInfo, removalLink, removeSharedBirthday, type ShareInfo } from "../lib/circleInvites";
 import { cloudEnabled } from "../lib/supabase";
-import { localToday, parseISODate, toUTCDay } from "../lib/dates";
+import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { APP_NAME } from "../lib/brand";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { Mark } from "./icons";
+import { AboutText } from "./AboutCard";
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, compact }: { children: React.ReactNode; compact?: boolean }) {
   return (
     <main className="relative min-h-[100dvh] overflow-y-auto bg-obsidian px-5 pb-12 pt-[max(1.5rem,var(--sat))] text-slate-100">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(60,32,96,0.55),transparent_75%)]" />
-      <div className="pointer-events-none absolute left-1/2 top-24 h-36 w-36 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,243,214,0.9)_0%,rgba(245,176,65,0.35)_30%,transparent_70%)] blur-sm" />
+      <div className={`pointer-events-none absolute left-1/2 top-24 h-36 w-36 ${compact ? "hidden" : ""} -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,243,214,0.9)_0%,rgba(245,176,65,0.35)_30%,transparent_70%)] blur-sm`} />
       <div className="relative mx-auto max-w-md">
         <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] font-medium tracking-[0.3em] text-gold/80">{APP_NAME}</span></div>
-        <div className="mt-40">{children}</div>
+        <div className={compact ? "mt-10" : "mt-40"}>{children}</div>
       </div>
     </main>
   );
@@ -116,29 +117,120 @@ export function GuestCircleInvite({ id }: { id: string }) {
   );
 }
 
-/** The friend's private link to take their birthday back. */
+/** Three small pictures of the app: the star sky, the morning verse, a blessing. */
+function AppPreview() {
+  const tile = "relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10";
+  return (
+    <div className="grid grid-cols-3 gap-2.5">
+      <figure>
+        <div className={`${tile} bg-[radial-gradient(70%_50%_at_50%_45%,rgba(88,52,140,0.7),transparent_75%),#07090F]`}>
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(1px_1px_at_20%_30%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_70%_20%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_40%_70%,#ffe2a6_50%,transparent_51%),radial-gradient(1px_1px_at_80%_60%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_30%_50%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_60%_85%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_15%_80%,#ffe2a6_50%,transparent_51%),radial-gradient(1px_1px_at_85%_35%,#fff_50%,transparent_51%),radial-gradient(1px_1px_at_55%_40%,#fff_50%,transparent_51%)] opacity-90" />
+          <div aria-hidden className="absolute left-1/2 top-[45%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,#fffaeb_0%,rgba(255,226,160,0.7)_22%,transparent_70%)]" />
+        </div>
+        <figcaption className="mt-1.5 text-center text-[11px] leading-tight text-slate-400">Your days as stars</figcaption>
+      </figure>
+      <figure>
+        <div className={`${tile} flex flex-col justify-center bg-[rgba(14,18,32,0.9)] px-2.5`}>
+          <p className="text-[8px] tracking-[0.2em] text-gold">TODAY</p>
+          <p className="mt-1 font-serif text-[12.5px] leading-snug text-star">“This is the day which the LORD hath made.”</p>
+          <p className="mt-1 text-[7.5px] tracking-[0.14em] text-gold/80">PSALM 118:24</p>
+        </div>
+        <figcaption className="mt-1.5 text-center text-[11px] leading-tight text-slate-400">A verse each morning</figcaption>
+      </figure>
+      <figure>
+        <div className={`${tile} bg-[radial-gradient(60%_40%_at_50%_25%,rgba(88,52,140,0.7),transparent_75%),#07090F]`}>
+          <p className="absolute left-2.5 top-3 text-[7px] tracking-[0.2em] text-gold">HAPPY BIRTHDAY</p>
+          <p className="absolute left-2.5 top-[1.35rem] font-serif text-[20px] text-star">Ada</p>
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[52%] bg-[#e3b25c] [clip-path:polygon(0_10%,9%_4%,17%_11%,27%_2%,38%_9%,47%_3%,58%_10%,68%_1%,79%_8%,89%_3%,100%_9%,100%_100%,0_100%)]" />
+          <div className="absolute inset-x-0 bottom-0 flex h-[47%] items-center justify-center bg-[#fbf6ec] px-2 text-center shadow-[0_-4px_10px_rgba(0,0,0,0.5)] [clip-path:polygon(0_8%,7%_2%,15%_9%,24%_1%,33%_7%,44%_0,53%_8%,63%_2%,74%_9%,85%_1%,93%_7%,100%_2%,100%_100%,0_100%)]">
+            <p className="font-serif text-[10px] italic leading-tight text-[#2e2218]">“The LORD bless thee, and keep thee”</p>
+          </div>
+        </div>
+        <figcaption className="mt-1.5 text-center text-[11px] leading-tight text-slate-400">Bless your Circle</figcaption>
+      </figure>
+    </div>
+  );
+}
+
+/**
+ * The friend's private link to take their birthday back. It also shows what
+ * ASTARiNUS is, so someone new can see the app before deciding; removing is a
+ * quiet step at the bottom, with a confirmation.
+ */
 export function GuestCircleRemove({ token }: { token: string }) {
-  const [state, setState] = useState<"ask" | "busy" | "done" | "gone">("ask");
+  const [info, setInfo] = useState<ShareInfo | null | "loading">("loading");
+  const [state, setState] = useState<"idle" | "confirm" | "busy" | "done" | "error">("idle");
+  useEffect(() => {
+    if (!cloudEnabled) { setInfo(null); return; }
+    getShareInfo(token).then(setInfo).catch(() => setInfo(null));
+  }, [token]);
   const go = async () => {
     setState("busy");
-    try { setState((await removeSharedBirthday(token)) ? "done" : "gone"); } catch { setState("ask"); }
+    try { await removeSharedBirthday(token); setState("done"); } catch { setState("error"); }
   };
+  if (info === "loading") return <Shell><p className="text-center text-slate-400">Opening…</p></Shell>;
+
+  const shared = info && state !== "done" ? info : null;
+  const birth = shared ? parseISODate(shared.birth_date) : null;
+  const days = birth ? daysLived(birth, localToday()) : 0;
+  const when = shared ? new Date(shared.shared_at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+
   return (
-    <Shell>
-      <div className="text-center">
-        {state === "done" || state === "gone" ? (
-          <>
-            <h1 className="font-serif text-[32px] leading-tight text-star">{state === "done" ? "Your birthday has been removed." : "Nothing to remove."}</h1>
-            <p className="mt-3 text-slate-400">{state === "done" ? "It's no longer stored or shared." : "It was already removed."}</p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-serif text-[32px] leading-tight text-star">Remove your birthday?</h1>
-            <p className="mt-3 text-slate-400">It will be deleted and no longer shared.</p>
-            <button onClick={go} disabled={state === "busy"} className="btn-primary mt-8 w-full">{state === "busy" ? "Removing…" : "Remove my birthday"}</button>
-          </>
-        )}
-      </div>
+    <Shell compact>
+      {state === "done" ? (
+        <div className="text-center">
+          <p className="text-[13px] text-gold">✦ Done</p>
+          <h1 className="mt-2 font-serif text-[30px] leading-tight text-star">Your birthday has been removed.</h1>
+          <p className="mt-2 text-slate-400">It's no longer stored or shared.</p>
+        </div>
+      ) : shared ? (
+        <div className="text-center">
+          <p className="text-[11px] uppercase tracking-[0.26em] text-slate-400">Hello {shared.invitee_name}</p>
+          <h1 className="mt-2 font-serif text-[30px] leading-tight text-star">You shared your birthday with {shared.inviter_name}</h1>
+          <p className="mt-2 text-sm text-slate-400">on {when}, so {shared.inviter_name} can bless you on your special days.</p>
+          {days > 0 && (
+            <div className="mt-7 rounded-3xl border border-gold/20 bg-gold/[0.05] px-5 py-5">
+              <p className="text-[11px] tracking-[0.24em] text-gold">YOU HAVE LIVED</p>
+              <p className="mt-1 font-serif text-[46px] leading-none text-star">{fmt(days)} days</p>
+              <p className="mt-2 text-sm text-slate-300">In ASTARiNUS, every one of them is a star.</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="text-center">
+          <h1 className="font-serif text-[30px] leading-tight text-star">Nothing to remove.</h1>
+          <p className="mt-2 text-slate-400">This birthday has already been removed.</p>
+        </div>
+      )}
+
+      <section className="glass mt-8 rounded-3xl p-5">
+        <AboutText livedLabel="you have lived" dayNumber={shared ? days : 0} />
+      </section>
+      <div className="mt-6"><AppPreview /></div>
+      <a href={location.pathname} className="btn-primary mt-7 block text-center">Count your own days</a>
+      <p className="mt-2 text-center text-xs text-slate-500">Free. No sign-up needed to start.</p>
+
+      {shared && (
+        <section className="mt-14 border-t border-white/10 pt-6 text-center">
+          {state === "confirm" || state === "busy" ? (
+            <>
+              <p className="font-medium text-star">Remove your birthday?</p>
+              <p className="mt-1 text-sm text-slate-400">It will be deleted, and {shared.inviter_name} won't see it or be reminded of it any more.</p>
+              <div className="mt-4 flex gap-2">
+                <button onClick={() => setState("idle")} disabled={state === "busy"} className="btn-ghost flex-1">Keep it</button>
+                <button onClick={() => void go()} disabled={state === "busy"} className="flex-1 rounded-full border border-rose-300/40 px-4 py-3 text-sm font-medium text-rose-200 hover:bg-rose-300/10">{state === "busy" ? "Removing…" : "Yes, remove"}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-slate-400">Changed your mind about sharing?</p>
+              <button onClick={() => setState("confirm")} className="mt-3 w-full rounded-full border border-white/15 px-4 py-3 text-sm text-slate-300 hover:bg-white/[0.04]">Remove my birthday</button>
+              {state === "error" && <p className="mt-2 text-sm text-amber">That didn't go through. Please try again.</p>}
+            </>
+          )}
+        </section>
+      )}
+      <p className="mt-10 text-center text-[11px] text-slate-500">{APP_NAME} by RADARLADE Solutions</p>
     </Shell>
   );
 }

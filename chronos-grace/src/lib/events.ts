@@ -12,10 +12,36 @@ export type EventName =
   | "tip_completed"
   | "tip_prompt_shown"
   | "tip_prompt_dismissed"
-  | "tip_prompt_accepted";
+  | "tip_prompt_accepted"
+  | "app_open"          // once a day per device
+  | "blessing_played"   // { recorded: true when the recorded voices played }
+  | "share";            // { kind: "day_card" | "verse_card" | "sent_to_someone" }
 
 const LOG_KEY = "chronos-grace:events";
 const SESSION = Math.random().toString(36).slice(2, 10);
+
+/**
+ * A random id for this device, so the admin dashboard can count people
+ * (devices) without knowing who anyone is. Created once, kept on the phone.
+ */
+const DEVICE = (() => {
+  try {
+    let id = localStorage.getItem("astarinus:device");
+    if (!id || !/^[a-z0-9-]{8,40}$/.test(id)) {
+      id = (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).toLowerCase();
+      localStorage.setItem("astarinus:device", id);
+    }
+    return id;
+  } catch { return null; }
+})();
+
+/** Records "app_open" at most once per local day. */
+export function trackDailyOpen() {
+  const today = new Date().toDateString();
+  try { if (localStorage.getItem("astarinus:last-open") === today) return; localStorage.setItem("astarinus:last-open", today); } catch { /* count it anyway */ }
+  const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  track("app_open", { installed: standalone });
+}
 
 export function track(name: EventName, props: Record<string, string | number | boolean> = {}) {
   const entry = { name, props, at: new Date().toISOString() };
@@ -30,7 +56,7 @@ export function track(name: EventName, props: Record<string, string | number | b
       method: "POST",
       keepalive: true,
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ name, props, session: SESSION }),
+      body: JSON.stringify({ name, props, session: SESSION, device: DEVICE }),
     }).catch(() => { /* offline: the on-device log still has it */ });
   }
 }

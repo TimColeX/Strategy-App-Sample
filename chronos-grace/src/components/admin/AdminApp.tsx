@@ -1,3 +1,4 @@
+import { Dashboard } from "./Dashboard";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminDb, currentStaff, deleteContent, listContent, listLog, listStaff, requestRecording, saveContent, sendSignInLink, signOut, signedInEmail, upsertStaff,
@@ -10,7 +11,7 @@ import { APP_NAME } from "../../lib/brand";
 import { DateField } from "../DateField";
 import { Mark } from "../icons";
 
-type Section = "review" | "verse_pick" | "announcement" | "blessing_line" | "team" | "log";
+type Section = "dashboard" | "review" | "verse_pick" | "announcement" | "blessing_line" | "team" | "log";
 
 const SLOT_LABEL: Record<BlessingSlot, string> = {
   greeting: "Greeting", day: "Day line", prayer: "Prayer", milestone_prayer: "Milestone prayer", closing: "Closing",
@@ -57,7 +58,7 @@ export function AdminApp() {
 
   return (
     <main className="min-h-[100dvh] bg-[#0a0e19] text-slate-100">
-      <div className="mx-auto max-w-3xl px-4 pb-16 pt-[max(1rem,var(--sat))]">
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-[max(1rem,var(--sat))]">
         <header className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Mark />
@@ -117,7 +118,7 @@ function SignIn() {
 // =============================================================================
 function Console({ me }: { me: Staff }) {
   const isAdmin = me.role === "admin";
-  const [section, setSection] = useState<Section>(isAdmin ? "review" : "verse_pick");
+  const [section, setSection] = useState<Section>(isAdmin ? "dashboard" : "verse_pick");
   const [items, setItems] = useState<ContentItem[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [editing, setEditing] = useState<Partial<ContentItem> & { kind: Kind } | null>(null);
@@ -135,6 +136,7 @@ function Console({ me }: { me: Staff }) {
   const nameOf = (email: string) => staff.find((s) => s.email === email)?.display_name || email;
   const queue = items.filter((i) => i.status === "submitted");
   const sections: { key: Section; label: string; adminOnly?: boolean; badge?: number }[] = [
+    { key: "dashboard", label: "Dashboard", adminOnly: true },
     { key: "review", label: "Review", adminOnly: true, badge: queue.length },
     { key: "verse_pick", label: "Verse picks" },
     { key: "announcement", label: "Announcements" },
@@ -167,6 +169,8 @@ function Console({ me }: { me: Staff }) {
         ))}
       </nav>
 
+      <div className={section === "dashboard" ? "" : "mx-auto max-w-3xl"}>
+      {section === "dashboard" && isAdmin && <Dashboard />}
       {section === "team" && <Team staff={staff} me={me} onChange={reload} flash={flash} />}
       {section === "log" && <Activity nameOf={nameOf} />}
 
@@ -180,7 +184,7 @@ function Console({ me }: { me: Staff }) {
           onSaved={async () => { setEditing(null); await reload(); }} />
       )}
 
-      {section !== "team" && section !== "log" && !editing && (
+      {section !== "team" && section !== "log" && section !== "dashboard" && !editing && (
         <ul className="space-y-3">
           {list.length === 0 && (
             <li className="rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-8 text-center text-sm text-slate-500">
@@ -194,6 +198,8 @@ function Console({ me }: { me: Staff }) {
           ))}
         </ul>
       )}
+
+      </div>
 
       {toast && <div className="glass fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-slate-200">{toast}</div>}
     </>

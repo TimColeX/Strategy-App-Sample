@@ -339,3 +339,47 @@ set role service_role;
 do $$ begin if exists (select 1 from email_due('2026-12-27 08:00Z') where kind = 'weekly') then raise exception 'weekly after unsubscribe'; end if; end $$;
 reset role;
 \echo PROFILE AND EMAIL TESTS PASSED
+
+-- Admin dashboard: anonymous events in, an admin-only summary out
+-- (past events inserted directly; the app's own events are always stamped "now")
+insert into app_events (name, props, device, created_at) values
+  ('app_open', '{}', 'dev-aaaa1111', now() - interval '10 days'),
+  ('app_open', '{}', 'dev-aaaa1111', now() - interval '8 days'),   -- came back within 7 days
+  ('app_open', '{}', 'dev-bbbb2222', now() - interval '2 days');
+set role anon;
+insert into app_events (name, props, device, created_at) values
+  ('app_open', '{}', 'dev-aaaa1111', now()),
+  ('app_open', '{}', 'dev-cccc3333', now()),
+  ('blessing_played', '{"recorded":true}', 'dev-aaaa1111', now()),
+  ('blessing_played', '{"recorded":false}', 'dev-cccc3333', now()),
+  ('share', '{"kind":"day_card"}', 'dev-aaaa1111', now()),
+  ('share', '{"kind":"verse_card"}', 'dev-cccc3333', now());
+do $$ begin
+  begin perform 1 from app_events; raise exception 'anon read events';
+  exception when insufficient_privilege then null; end;
+  insert into app_events (name, device, created_at) values ('test_backdate', 'dev-zzzz9999', now() - interval '300 days');
+  begin insert into app_events (name, device) values ('app_open', 'BAD DEVICE!'); raise exception 'bad device id accepted';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"email":"ade@example.com","is_anonymous":false}';
+do $$ begin
+  begin perform admin_dashboard('Africa/Lagos'); raise exception 'pastor saw the dashboard';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claims = '{"email":"admin@example.com","is_anonymous":false}';
+do $$ declare j jsonb := admin_dashboard('Africa/Lagos'); begin
+  if (j->>'total_people')::int <> 3 then raise exception 'total %', j->>'total_people'; end if;
+  if (j->>'active_today')::int <> 2 then raise exception 'active today %', j->>'active_today'; end if;
+  if (j->>'active_7')::int <> 3 then raise exception 'active 7 %', j->>'active_7'; end if;
+  if (j->>'blessings_7')::int <> 2 then raise exception 'blessings %', j->>'blessings_7'; end if;
+  if (j->'shares_7'->>'day_card')::int <> 1 then raise exception 'shares %', j->'shares_7'; end if;
+  if jsonb_array_length(j->'active_by_day') <> 30 or jsonb_array_length(j->'new_by_week') <> 12 then raise exception 'series lengths'; end if;
+  -- dev-aaaa1111 joined 10 days ago and came back 2 days later
+  if not exists (select 1 from jsonb_array_elements(j->'back_by_week') x where (x->>1)::int = 1 and (x->>2)::int = 1) then raise exception 'coming back %', j->'back_by_week'; end if;
+  if (j->'health'->>'db_bytes')::bigint <= 0 then raise exception 'health'; end if;
+end $$;
+reset role;
+do $$ begin if (select created_at from app_events where name = 'test_backdate') < now() - interval '1 minute' then raise exception 'app backdated an event'; end if; end $$;
+\echo ADMIN DASHBOARD TESTS PASSED

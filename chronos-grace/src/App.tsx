@@ -17,7 +17,7 @@ import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveC
 import { dailyBlessing, shareMessage } from "./lib/blessing";
 import { speak, speechSupported } from "./lib/speech";
 import { mayPromptForTip, noteFirstOpen, notePromptShown } from "./lib/monetization";
-import { track } from "./lib/events";
+import { track, trackDailyOpen } from "./lib/events";
 import { SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
@@ -339,6 +339,16 @@ export default function App() {
   }, [canVisit, todayIndex]);
 
   const foundMilestone = found ? details.find((d) => d.dayNumber === found.dayNumber) : undefined;
+  // Count one "open" per device per day (anonymous), including when the app is brought back the next day.
+  useEffect(() => {
+    if (!profile) return;
+    trackDailyOpen();
+    const onShow = () => { if (!document.hidden) trackDailyOpen(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile]);
+
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
     if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || tourSeen()) return;
@@ -359,7 +369,7 @@ export default function App() {
     const { text, pieces } = dailyBlessing({ dayNumber, verse, milestoneToday, extra: published.blessingLines });
     setSpeaking("loading");
     stopSpeech.current = speak(text, pulse, {
-      onStart: () => setSpeaking("playing"),
+      onStart: (recorded) => { setSpeaking("playing"); track("blessing_played", { recorded }); },
       onEnd: () => {
         setSpeaking("idle");
         stopSpeech.current = null;
@@ -377,6 +387,7 @@ export default function App() {
     const tr = isToday ? verseTranslation : "KJV";
     const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
     const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self, tr), `day-${m.dayNumber}.png`);
+    if (result !== "cancelled") track("share", { kind: "day_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
   };
@@ -396,6 +407,7 @@ export default function App() {
     flash("Preparing your card…");
     const blob = await renderVerseCard({ text, reference, translation, sceneSnapshot: scene.current?.snapshot() ?? null });
     const result = await shareOrDownload(blob, `“${text}” ${reference} (${translation})\n\n${SHARE_SIGNOFF}`, `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`);
+    if (result !== "cancelled") track("share", { kind: "verse_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
   };
@@ -410,10 +422,11 @@ export default function App() {
     const file = new File([blob], `${reference.replace(/[^A-Za-z0-9]+/g, "-")}.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare?.({ files: [file] })) {
-      try { await nav.share({ files: [file], text: message }); setToast(""); return; } catch (e) { if ((e as Error).name === "AbortError") { setToast(""); return; } }
+      try { await nav.share({ files: [file], text: message }); setToast(""); track("share", { kind: member ? "sent_to_someone" : "verse_card" }); return; } catch (e) { if ((e as Error).name === "AbortError") { setToast(""); return; } }
     }
-    if (member) { setToast(""); window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener"); return; }
+    if (member) { setToast(""); track("share", { kind: "sent_to_someone" }); window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener"); return; }
     const result = await shareOrDownload(blob, message, file.name);
+    if (result !== "cancelled") track("share", { kind: "verse_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
   };
 
@@ -438,8 +451,9 @@ export default function App() {
     const file = new File([blob], fileName, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare?.({ files: [file] })) {
-      try { await nav.share({ files: [file], text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+      try { await nav.share({ files: [file], text }); track("share", { kind: "sent_to_someone" }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
     }
+    track("share", { kind: "sent_to_someone" });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 

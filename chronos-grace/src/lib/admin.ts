@@ -114,3 +114,27 @@ export async function requestRecording(item: ContentItem) {
   const { error } = await db().functions.invoke("record-content", { body: { id: item.id, texts: [text] } });
   if (error) throw error;
 }
+
+/** Everything the admin dashboard shows (admin only; refused for anyone else). */
+export interface Dashboard {
+  today: string;
+  counting_since: string | null;
+  total_people: number;
+  new_this_week: number; new_prev_week: number; new_30: number; new_prev_30: number;
+  active_today: number; active_week_ago: number; active_7: number; active_30: number;
+  active_by_day: [string, number][];
+  new_by_week: [string, number][];
+  back_by_week: [string, number, number][]; // week, new, came back within 7 days
+  blessings_by_day: [string, number][];
+  blessings_7: number; blessings_prev_7: number; blessings_30: number; blessings_prev_30: number;
+  shares_7: Record<string, number>; shares_30: Record<string, number>; shares_prev_7: number; shares_prev_30: number;
+  invites_by_week: [string, number, number][]; // week, sent, accepted
+  health: { clips_ready: number; clips_failed_7: number; voice_model: string | null; emails_24h: number; db_bytes: number };
+}
+
+export async function loadDashboard(): Promise<Dashboard> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data, error } = await db().rpc("admin_dashboard", { p_tz: tz });
+  if (error) throw error;
+  return data as Dashboard;
+}

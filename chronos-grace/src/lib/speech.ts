@@ -49,12 +49,12 @@ function speakWithBrowser(text: string, pulse: Pulse, onEnd: () => void): Stop {
  * voice. `onStart` fires when sound begins. Returns a stop function that works
  * at any stage. Call it straight from the tap, so iPhone allows the audio.
  */
-export function speak(text: string, pulse: Pulse, handlers: { onStart: () => void; onEnd: () => void }, pieces?: string[]): Stop {
+export function speak(text: string, pulse: Pulse, handlers: { onStart: (recorded: boolean) => void; onEnd: () => void }, pieces?: string[]): Stop {
   let stopped = false;
   let stopInner: Stop | null = null;
   const device = () => {
     if (!("speechSynthesis" in window)) { handlers.onEnd(); return; }
-    handlers.onStart();
+    handlers.onStart(false);
     stopInner = speakWithBrowser(text, pulse, handlers.onEnd);
   };
   if (pieces?.length && unlockAudio()) {
@@ -63,7 +63,7 @@ export function speak(text: string, pulse: Pulse, handlers: { onStart: () => voi
     void loadClips(pieces, getVoiceGender()).then((buffers) => {
       if (stopped) return;
       if (!buffers) return device();
-      handlers.onStart();
+      handlers.onStart(true);
       stopInner = playClips(buffers, pulse, handlers.onEnd);
     });
   } else {

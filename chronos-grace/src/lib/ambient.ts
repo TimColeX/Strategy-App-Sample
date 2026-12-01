@@ -21,6 +21,9 @@
  *   app update), or public/audio/ambient.mp3 as a fallback. While neither
  *   exists, the sound button stays hidden.
  * - On by default; the choice is remembered per device.
+ * - Added to the iPhone Home Screen, WebKit can play a media element routed
+ *   through Web Audio as silence. There the track is downloaded once and
+ *   looped from memory (an AudioBuffer), the way the spoken blessings play.
  */
 import { AUDIO_BASE } from "./clips";
 
@@ -37,6 +40,14 @@ export const AMBIENT = {
 
 const PREF_KEY = "chronos-grace:ambient";
 
+/** iPhone/iPad app opened from the Home Screen. */
+const homeScreenIOS = () => {
+  if (typeof navigator === "undefined") return false;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return ios && standalone;
+};
+
 type Listener = () => void;
 
 class AmbientSound {
@@ -50,6 +61,11 @@ class AmbientSound {
   private ducked = false;
   private unlocked = false;
   private listeners = new Set<Listener>();
+  // Home Screen iPhone: the track as a decoded buffer, looped from memory.
+  private bufferMode = homeScreenIOS();
+  private buffer: AudioBuffer | null = null;
+  private loading = false;
+  private node: AudioBufferSourceNode | null = null;
 
   constructor() {
     try { this.enabled = localStorage.getItem(PREF_KEY) !== "off"; } catch { /* default on */ }
@@ -64,7 +80,7 @@ class AmbientSound {
     const el = new Audio();
     el.crossOrigin = "anonymous"; // needed to route a file from R2 through Web Audio
     el.loop = true;
-    el.preload = "auto";
+    el.preload = this.bufferMode ? "none" : "auto"; // Home Screen iPhone plays the downloaded copy instead
     el.setAttribute("playsinline", "");
     el.addEventListener("canplay", () => { if (!this.available) { this.available = true; this.emit(); } });
     el.addEventListener("error", () => {
@@ -99,6 +115,13 @@ class AmbientSound {
     this.wired = true;
     try {
       this.ctx = new AudioContext();
+      if (this.bufferMode) {
+        this.gain = this.ctx.createGain();
+        this.gain.gain.value = 0;
+        this.gain.connect(this.ctx.destination);
+        void this.loadBuffer();
+        return true;
+      }
       const src = this.ctx.createMediaElementSource(this.el!);
       this.gain = this.ctx.createGain();
       this.gain.gain.value = 0;
@@ -108,6 +131,37 @@ class AmbientSound {
       this.ctx = null; this.gain = null; // no Web Audio: plain playback, no fades
       return false;
     }
+  }
+
+  /** Home Screen iPhone: download and decode the track once, then start it. */
+  private async loadBuffer() {
+    if (this.buffer || this.loading || !this.ctx) return;
+    this.loading = true;
+    try {
+      const res = await fetch(AMBIENT.sources[this.sourceIndex]);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.arrayBuffer();
+      this.buffer = await new Promise<AudioBuffer>((ok, fail) => this.ctx!.decodeAudioData(data, ok, fail));
+      this.startBuffer();
+    } catch { /* stays quiet; a later tap tries again */ }
+    finally { this.loading = false; }
+  }
+
+  private startBuffer() {
+    if (!this.ctx || !this.gain || !this.buffer || this.node || !this.enabled || !this.unlocked) return;
+    const node = this.ctx.createBufferSource();
+    node.buffer = this.buffer;
+    node.loop = true;
+    node.connect(this.gain);
+    node.start();
+    this.node = node;
+    this.ramp(AMBIENT.fadeInSeconds);
+  }
+
+  private stopBuffer() {
+    try { this.node?.stop(); } catch { /* already stopped */ }
+    this.node?.disconnect();
+    this.node = null;
   }
 
   /**
@@ -122,6 +176,12 @@ class AmbientSound {
     if (!this.enabled || !this.el) return;
     this.wire();
     if (this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+    if (this.bufferMode) {
+      if (!this.buffer) void this.loadBuffer();
+      else if (!this.node) this.startBuffer();
+      else this.ramp(AMBIENT.fadeInSeconds);
+      return;
+    }
     if (this.el.paused) {
       this.el.muted = false; // an unmuted play is what Safari counts as permission
       void this.el.play().then(() => this.ramp(AMBIENT.fadeInSeconds), () => { /* refused: the next tap tries again */ });
@@ -131,6 +191,7 @@ class AmbientSound {
   /** Playing for real (so the tap listener can rest). */
   get awake() {
     if (!this.enabled) return this.unlocked;
+    if (this.bufferMode) return !!this.node && !!this.ctx && this.ctx.state === "running";
     return !!this.el && !this.el.paused && (!this.ctx || this.ctx.state === "running");
   }
 
@@ -153,6 +214,7 @@ class AmbientSound {
     } else {
       // Back in front: wake the context and the track. If iPhone refuses, the next tap does it.
       void this.ctx?.resume().catch(() => {});
+      if (this.bufferMode) { if (this.node) this.ramp(AMBIENT.fadeInSeconds); else this.startBuffer(); return; }
       if (this.el.paused) void this.el.play().then(() => this.ramp(AMBIENT.fadeInSeconds), () => {});
       else this.ramp(AMBIENT.fadeInSeconds);
     }
@@ -166,7 +228,7 @@ class AmbientSound {
     else {
       this.ramp(AMBIENT.fadeOutSeconds);
       const el = this.el;
-      setTimeout(() => { if (!this.enabled) el?.pause(); }, AMBIENT.fadeOutSeconds * 1000 + 100);
+      setTimeout(() => { if (!this.enabled) { el?.pause(); this.stopBuffer(); } }, AMBIENT.fadeOutSeconds * 1000 + 100);
     }
     this.emit();
   }

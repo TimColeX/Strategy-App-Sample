@@ -4,6 +4,8 @@ export interface UserProfile {
   email?: string;
   birthDate: string; // YYYY-MM-DD
   inclusiveCount: boolean;
+  /** Show the day number on shared cards and messages (off: no number, so nothing hints at age). */
+  showDayCount?: boolean;
 }
 
 export interface CircleMember {
@@ -48,7 +50,7 @@ function write(key: string, value: unknown) {
 export const loadProfile = () => {
   const p = read<UserProfile>(PROFILE_KEY);
   // Profiles saved by older versions may carry view settings that no longer exist; keep only what is used.
-  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount, ...(p.email ? { email: p.email } : {}) } : null;
+  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount, ...(p.showDayCount === false ? { showDayCount: false } : {}), ...(p.email ? { email: p.email } : {}) } : null;
 };
 export const saveProfile = (p: UserProfile) => write(PROFILE_KEY, p);
 export const clearProfile = () => {

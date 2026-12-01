@@ -44,6 +44,8 @@ export async function renderShareCard(opts: {
   translation?: string;
   /** The sharer's birth date: only its day and month are shown, never the year or age. */
   birth?: YMD;
+  /** Your own cards: show the day number (default) or leave it out. */
+  showCount?: boolean;
 }): Promise<Blob> {
   await Promise.all(
     ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
@@ -101,15 +103,33 @@ export async function renderShareCard(opts: {
   ctx.fillText(APP_NAME, W / 2, 120);
 
   const m = opts.milestone;
-  ctx.letterSpacing = "6px";
-  ctx.fillStyle = "#FFF8E7";
-  ctx.font = "600 128px Inter, sans-serif";
-  ctx.fillText(`DAY ${fmt(m.dayNumber)}`, W / 2, 1250);
+  const showCount = opts.showCount !== false;
+  // Your own card for today reads "Today is a gift"; the day number is a small line (or left out).
+  // With the count off, other days of your own drop the number too, so nothing hints at your age.
+  const ownToday = opts.self && m.daysRemaining === 0;
+  if (ownToday || (opts.self && !showCount)) {
+    const headline = ownToday ? "Today is a gift" : m.daysRemaining > 0 ? "A day to look forward to" : "A day to give thanks";
+    const sub = showCount ? `Day ${fmt(m.dayNumber)} · ${m.title}` : (m.title === "A Day of Grace" ? m.title : "A milestone day of grace");
+    ctx.letterSpacing = "0px";
+    ctx.fillStyle = "#FFF8E7";
+    let hs = 124;
+    for (; hs > 70; hs -= 4) { ctx.font = `500 ${hs}px 'Cormorant Garamond', Georgia, serif`; if (ctx.measureText(headline).width <= W - 140) break; }
+    ctx.fillText(headline, W / 2, 1250);
+    ctx.fillStyle = "#F5B041";
+    let ss = 58;
+    for (; ss > 36; ss -= 2) { ctx.font = `italic 500 ${ss}px 'Cormorant Garamond', Georgia, serif`; if (ctx.measureText(sub).width <= W - 140) break; }
+    ctx.fillText(sub, W / 2, 1335);
+  } else {
+    ctx.letterSpacing = "6px";
+    ctx.fillStyle = "#FFF8E7";
+    ctx.font = "600 128px Inter, sans-serif";
+    ctx.fillText(`DAY ${fmt(m.dayNumber)}`, W / 2, 1250);
 
-  ctx.letterSpacing = "0px";
-  ctx.fillStyle = "#F5B041";
-  ctx.font = "italic 500 58px 'Cormorant Garamond', Georgia, serif";
-  ctx.fillText(m.title, W / 2, 1335);
+    ctx.letterSpacing = "0px";
+    ctx.fillStyle = "#F5B041";
+    ctx.font = "italic 500 58px 'Cormorant Garamond', Georgia, serif";
+    ctx.fillText(m.title, W / 2, 1335);
+  }
 
   ctx.fillStyle = "rgba(226,232,240,0.75)";
   ctx.font = "400 34px Inter, sans-serif";

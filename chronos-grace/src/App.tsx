@@ -387,8 +387,8 @@ export default function App() {
     const isToday = who.self && m.daysRemaining === 0;
     const v = isToday ? verse : scriptureForMilestone(m);
     const tr = isToday ? verseTranslation : "KJV";
-    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
-    const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self, tr), `day-${m.dayNumber}.png`);
+    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, showCount: profile?.showDayCount !== false, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
+    const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self, tr, profile?.showDayCount !== false), `day-${m.dayNumber}.png`);
     if (result !== "cancelled") track("share", { kind: "day_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");

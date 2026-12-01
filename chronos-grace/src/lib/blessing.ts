@@ -1,4 +1,4 @@
-import { fmt } from "./dates";
+import { fmt, formatDate } from "./dates";
 import type { Milestone, MilestoneDetail } from "./milestones";
 import type { Scripture } from "../data/scriptures";
 import { SHARE_SIGNOFF } from "./brand";
@@ -57,7 +57,19 @@ export function dailyBlessing(opts: {
   return { text: pieces.map((p) => p.text).join(" "), pieces };
 }
 
-export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture, self: boolean, translation = "KJV"): string {
+export function shareMessage(name: string, m: MilestoneDetail, verse: Scripture, self: boolean, translation = "KJV", showCount = true): string {
+  const tail = `"${verse.text}" — ${verse.ref} (${translation})\n\n${SHARE_SIGNOFF}`;
+  // Your own day: "Today is a gift", with the day number only when you've chosen to show it.
+  if (self && m.daysRemaining === 0) {
+    return showCount
+      ? `✨ Today is a gift: Day ${fmt(m.dayNumber)}, ${m.title}. Grateful for every day He's given me.\n\n${tail}`
+      : `✨ Today is a gift, and I'm grateful for every day He's given me.\n\n${tail}`;
+  }
+  if (self && !showCount) {
+    return m.daysRemaining > 0
+      ? `✨ A milestone day of grace is coming on ${formatDate(m.date)}.\n\n${tail}`
+      : `✨ Looking back with thanks on a milestone day of grace.\n\n${tail}`;
+  }
   const who = self ? "I" : name;
   const verb = m.daysRemaining > 0 ? (self ? "will reach" : "reaches") : m.daysRemaining === 0 ? (self ? "reach" : "reaches") : (self ? "reached" : "reached");
   const when = m.daysRemaining > 0 ? ` in ${fmt(m.daysRemaining)} days` : m.daysRemaining === 0 ? " today" : "";

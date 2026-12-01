@@ -39,7 +39,7 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
     const address = email.trim().toLowerCase();
     if (mode === "signin") {
       const cp = await loadCloudProfile();
-      if (cp) return onDone({ name: cp.name, birthDate: cp.birth_date, inclusiveCount: cp.inclusive, email: address });
+      if (cp) return onDone({ name: cp.name, birthDate: cp.birth_date, inclusiveCount: false, email: address });
       if (step === "signin-code") { setStep("details"); setError("Signed in. Please add your birth date and name to finish."); return; }
     }
     onDone({ name: name.trim(), birthDate: date, inclusiveCount: false, email: address });

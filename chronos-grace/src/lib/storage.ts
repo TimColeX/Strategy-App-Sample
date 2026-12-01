@@ -3,6 +3,10 @@ export interface UserProfile {
   /** Confirmed email (with a 6-digit code). Required when the cloud is connected. */
   email?: string;
   birthDate: string; // YYYY-MM-DD
+  /**
+   * Count the birth day as Day 1. The setting is retired for now (everyone counts
+   * the birth day as Day 0); kept in the type so it can come back if people ask.
+   */
   inclusiveCount: boolean;
   /** Show the day number on shared cards and messages (off: no number, so nothing hints at age). */
   showDayCount?: boolean;
@@ -50,7 +54,7 @@ function write(key: string, value: unknown) {
 export const loadProfile = () => {
   const p = read<UserProfile>(PROFILE_KEY);
   // Profiles saved by older versions may carry view settings that no longer exist; keep only what is used.
-  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: !!p.inclusiveCount, ...(p.showDayCount === false ? { showDayCount: false } : {}), ...(p.email ? { email: p.email } : {}) } : null;
+  return p ? { name: p.name ?? "", birthDate: p.birthDate, inclusiveCount: false, ...(p.showDayCount === false ? { showDayCount: false } : {}), ...(p.email ? { email: p.email } : {}) } : null;
 };
 export const saveProfile = (p: UserProfile) => write(PROFILE_KEY, p);
 export const clearProfile = () => {

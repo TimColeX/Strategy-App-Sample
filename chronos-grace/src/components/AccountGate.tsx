@@ -33,7 +33,7 @@ export function AccountGate({ profile, onDone, onClose, title }: {
     // Signing in to an existing account brings its name and days with it.
     if (mode === "signin") {
       const cp = await loadCloudProfile();
-      if (cp) return onDone({ ...profile, name: cp.name, birthDate: cp.birth_date, inclusiveCount: cp.inclusive, email: address });
+      if (cp) return onDone({ ...profile, name: cp.name, birthDate: cp.birth_date, inclusiveCount: false, email: address });
     }
     onDone({ ...profile, name: name.trim(), email: address });
   };

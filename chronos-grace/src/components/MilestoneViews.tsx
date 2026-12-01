@@ -4,7 +4,7 @@ import type { MilestoneDetail, MilestoneKind } from "../lib/milestones";
 import { scriptureForMilestone } from "../lib/scripture";
 import { Panel, VerseBlock } from "./Panel";
 import { IconShare } from "./icons";
-import { MosaicSection } from "./MosaicSection";
+import { CARD_WINDOW_DAYS, SignedCardPanel } from "./SignedCardPanel";
 
 export function countdownLabel(d: number) {
   if (d === 0) return "Today";
@@ -35,7 +35,9 @@ export function MilestoneCard({ m, onClose, onShare, isToday, ownerName }: { m: 
           ✦ You can share this on {formatDate(m.date)}, the day it arrives.
         </p>
       ) : null}
-      {m.title !== "Today" && <MosaicSection m={m} ownerName={ownerName} />}
+      {m.title !== "Today" && m.daysRemaining >= -7 && m.daysRemaining <= CARD_WINDOW_DAYS && (
+        <SignedCardPanel self honoree={ownerName || "You"} organizer={ownerName} occasion={{ date: m.date, daysAway: m.daysRemaining, dayNumber: m.dayNumber, title: m.title }} flash={() => {}} />
+      )}
     </Panel>
   );
 }

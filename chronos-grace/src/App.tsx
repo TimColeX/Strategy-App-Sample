@@ -27,6 +27,7 @@ import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
 import { SpotlightTour, tourSeen } from "./components/SpotlightTour";
+import { BlessingComposer } from "./components/BlessingComposer";
 import type { DayHit } from "./lib/daySearch";
 import { DaySearch } from "./components/DaySearch";
 import { AboutCard } from "./components/AboutCard";
@@ -430,32 +431,32 @@ export default function App() {
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
   };
 
-  const blessMember = async (member: CircleMember, occasion: Occasion) => {
-    let blob: Blob, text: string, fileName: string;
+  /** Circle blessings open a preview first: the sender can change the card's line and the message. */
+  const [composer, setComposer] = useState<null | { title: string; line: string; message: string; verse: { text: string; ref: string; translation: string }; snapshot: ReturnType<NonNullable<typeof scene.current>["snapshot"]> }>(null);
+  const blessMember = (member: CircleMember, occasion: Occasion) => {
+    const pray = `Praying a blessing over you today! 🙏`;
+    let v: { text: string; ref: string }, line: string, opening: string, title: string;
     if (occasion.kind === "milestone") {
       const m = occasion.m;
-      const v = scriptureForMilestone(m);
-      text = shareMessage(member.name, m, v, false).replace(`\n\n${SHARE_SIGNOFF}`, "") + `\n\nPraying a blessing over you, ${member.name}! 🙏\n${SHARE_SIGNOFF}`;
-      blob = await renderShareCard({ name: member.name, self: false, milestone: m, verse: v, sceneSnapshot: null });
-      fileName = `${member.name}-day-${m.dayNumber}.png`;
+      v = scriptureForMilestone(m);
+      line = `${member.name}, Day ${fmt(m.dayNumber)}`;
+      opening = `✨ ${member.name}, today you reach Day ${fmt(m.dayNumber)}: ${m.title}!`;
+      title = `Milestone blessing for ${member.name}`;
     } else {
       // Friends who shared through an invite: no day number or age, just the occasion and a verse.
       const pool = SCRIPTURES.filter((x) => x.tags.includes("milestone"));
-      const v = pool[(today.m * 31 + today.d + member.name.length) % pool.length];
+      v = pool[(today.m * 31 + today.d + member.name.length) % pool.length];
       const birthday = occasion.kind === "birthday";
-      const dedication = birthday ? `Happy birthday, ${member.name}` : `For ${member.name}, on your milestone day`;
-      blob = await renderVerseCard({ text: v.text, reference: v.ref, translation: "KJV", sceneSnapshot: scene.current?.snapshot() ?? null, dedication });
-      text = `${birthday ? `Happy birthday, ${member.name}!` : `${member.name}, today is one of your milestone days ✦`}\n\n“${v.text}” ${v.ref} (KJV)\n\nPraying a blessing over you! 🙏\n${SHARE_SIGNOFF}`;
-      fileName = `${member.name}-blessing.png`;
+      line = birthday ? `Happy birthday, ${member.name}` : `For ${member.name}, on your milestone day`;
+      opening = birthday ? `Happy birthday, ${member.name}! 🎉` : `${member.name}, today is one of your milestone days ✦`;
+      title = birthday ? `Birthday blessing for ${member.name}` : `Blessing for ${member.name}`;
     }
-    const file = new File([blob], fileName, { type: "image/png" });
-    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-    if (nav.canShare?.({ files: [file] })) {
-      try { await nav.share({ files: [file], text }); track("share", { kind: "sent_to_someone" }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
-    }
-    track("share", { kind: "sent_to_someone" });
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    setComposer({
+      title, line, verse: { ...v, translation: "KJV" }, snapshot: scene.current?.snapshot() ?? null,
+      message: `${opening}\n\n“${v.text}” ${v.ref} (KJV)\n\n${pray}`,
+    });
   };
+
 
 
 
@@ -719,6 +720,13 @@ export default function App() {
       {profile && <TabBar tab={tab} onChange={goTab} />}
       <AnimatePresence>
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {composer && (
+          <BlessingComposer key="compose" title={composer.title} initialLine={composer.line} initialMessage={composer.message} verse={composer.verse} snapshot={composer.snapshot}
+            onClose={() => setComposer(null)} onSent={() => { track("share", { kind: "sent_to_someone" }); setComposer(null); }} />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>

@@ -264,3 +264,63 @@ export async function shareOrDownload(blob: Blob, text: string, filename: string
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return "downloaded";
 }
+
+/**
+ * The signed card the honoree saves: a 9:16 picture with a star field, their
+ * greeting, the date, the verse, and every name that signed. Drawn on the
+ * phone, so nothing is stored on the server.
+ */
+export async function renderSignedCard(opts: { title: string; subtitle?: string | null; dateLabel: string; verse: string; reference: string; names: string[] }): Promise<Blob> {
+  await Promise.all(
+    ["500 30px Inter", "500 72px 'Cormorant Garamond'", "500 44px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
+      .map((f) => document.fonts?.load(f).catch(() => null)),
+  );
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const ctx = c.getContext("2d")!;
+  const bg = ctx.createRadialGradient(W / 2, H * 0.3, 40, W / 2, H * 0.4, H * 0.9);
+  bg.addColorStop(0, "#1b1838"); bg.addColorStop(0.45, "#0c1122"); bg.addColorStop(1, "#07090F");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // A small cluster of stars in the upper part, with one bright day star.
+  let s = 20261130; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  for (let i = 0; i < 2200; i++) {
+    const x = W / 2 + g() * W * 0.42, y = 470 + g() * 300, warm = Math.hypot(x - W / 2, y - 470) < 190;
+    ctx.fillStyle = warm ? `rgba(255,225,170,${0.45 + rnd() * 0.5})` : `rgba(215,212,255,${0.25 + rnd() * 0.55})`;
+    ctx.beginPath(); ctx.arc(x, y, rnd() < 0.04 ? 2.6 : rnd() * 1.5 + 0.5, 0, 7); ctx.fill();
+  }
+  const glow = ctx.createRadialGradient(W * 0.7, 380, 0, W * 0.7, 380, 34);
+  glow.addColorStop(0, "rgba(255,250,235,1)"); glow.addColorStop(0.3, "rgba(255,230,170,.6)"); glow.addColorStop(1, "rgba(255,200,120,0)");
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(W * 0.7, 380, 34, 0, 7); ctx.fill();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(245,176,65,0.85)"; ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "10px";
+  ctx.fillText(APP_NAME, W / 2, 130);
+  ctx.letterSpacing = "0px";
+  let y = 920;
+  ctx.fillStyle = "#FFF3D6"; ctx.font = "500 72px 'Cormorant Garamond', Georgia, serif";
+  for (const l of wrap(ctx, opts.title, W - 160)) { ctx.fillText(l, W / 2, y); y += 80; }
+  ctx.fillStyle = "rgba(245,176,65,0.95)"; ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "4px";
+  ctx.fillText([opts.subtitle, opts.dateLabel].filter(Boolean).join(" · ").toUpperCase(), W / 2, y + 6);
+  ctx.letterSpacing = "0px";
+  y += 90;
+  ctx.fillStyle = "rgba(255,248,231,0.92)"; ctx.font = "500 44px 'Cormorant Garamond', Georgia, serif";
+  const vl = wrap(ctx, `“${opts.verse}”`, W - 200).slice(0, 5);
+  for (const l of vl) { ctx.fillText(l, W / 2, y); y += 56; }
+  ctx.fillStyle = "rgba(245,176,65,0.9)"; ctx.font = "500 26px Inter, sans-serif"; ctx.letterSpacing = "5px";
+  ctx.fillText(`${opts.reference.toUpperCase()} · KJV`, W / 2, y + 10);
+  // The names, like a card passed around.
+  y += 100;
+  ctx.fillStyle = "rgba(203,213,225,0.7)"; ctx.font = "500 22px Inter, sans-serif"; ctx.letterSpacing = "6px";
+  ctx.fillText(`SIGNED WITH LOVE BY ${opts.names.length} ${opts.names.length === 1 ? "PERSON" : "PEOPLE"}`, W / 2, y);
+  ctx.letterSpacing = "0px";
+  y += 64;
+  let nameSize = 44;
+  for (; nameSize >= 28; nameSize -= 4) { ctx.font = `500 ${nameSize}px 'Cormorant Garamond', Georgia, serif`; if (wrap(ctx, opts.names.join("  ·  "), W - 160).length * nameSize * 1.35 <= H - 200 - y) break; }
+  ctx.fillStyle = "#FFF3D6";
+  for (const l of wrap(ctx, opts.names.join("  ·  "), W - 160)) { if (y > H - 190) break; ctx.fillText(l, W / 2, y); y += Math.round(nameSize * 1.35); }
+  ctx.fillStyle = "rgba(203,213,225,0.55)"; ctx.font = "italic 500 34px 'Cormorant Garamond', Georgia, serif";
+  ctx.fillText(`“${ANCHOR_VERSE.text}”`, W / 2, H - 112);
+  ctx.fillStyle = "rgba(148,163,184,0.6)"; ctx.font = "500 22px Inter, sans-serif"; ctx.letterSpacing = "5px";
+  ctx.fillText(ANCHOR_VERSE.ref.toUpperCase(), W / 2, H - 70);
+  return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
+}

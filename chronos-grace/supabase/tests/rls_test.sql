@@ -2,73 +2,6 @@
 \set ON_ERROR_STOP on
 insert into auth.users values ('11111111-1111-1111-1111-111111111111'), ('22222222-2222-2222-2222-222222222222');
 
--- Owner creates a sealed mosaic and an already-unlocked one.
-set role authenticated;
-set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-insert into mosaics (id, honoree_name, day_number, milestone_title, unlock_at)
-values ('aaaaaaaa-0000-0000-0000-000000000001', 'Rotimi', 20000, 'Twenty Thousand Days of Grace', now() + interval '10 days'),
-       ('aaaaaaaa-0000-0000-0000-000000000002', 'Rotimi', 19000, 'Nineteen Thousand Days of Grace', now() + interval '10 days');
-reset role;
-
--- Guest (anon) can read the invite and add entries + audio while sealed.
-set role anon;
-set request.jwt.claim.sub = '';
-do $$ begin
-  if (select count(*) from mosaic_invite('aaaaaaaa-0000-0000-0000-000000000001')) <> 1 then raise exception 'invite not visible'; end if;
-end $$;
-insert into mosaic_entries (mosaic_id, author_name, message) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Ayo', 'Happy day!');
-insert into mosaic_entries (mosaic_id, author_name, audio_path) values ('aaaaaaaa-0000-0000-0000-000000000002', 'Ayo', 'aaaaaaaa-0000-0000-0000-000000000002/a.webm');
-insert into storage.objects (bucket_id, name) values ('mosaic-audio', 'aaaaaaaa-0000-0000-0000-000000000002/a.webm');
-do $$ begin
-  begin
-    perform 1 from mosaics; raise exception 'anon must not read mosaics table';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into mosaic_entries (mosaic_id, author_name, audio_path) values ('aaaaaaaa-0000-0000-0000-000000000001', 'X', 'bbbbbbbb-0000-0000-0000-000000000000/x.webm');
-    raise exception 'audio_path outside mosaic folder accepted';
-  exception when check_violation then null; end;
-end $$;
-reset role;
-
--- Owner: sees the count but cannot read entries early.
-set role authenticated;
-set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-do $$ begin
-  if mosaic_entry_count('aaaaaaaa-0000-0000-0000-000000000001') <> 1 then raise exception 'count wrong'; end if;
-  if (select count(*) from mosaic_entries) <> 0 then raise exception 'entries readable before unlock'; end if;
-  if (select count(*) from storage.objects) <> 0 then raise exception 'audio readable before unlock'; end if;
-end $$;
-reset role;
-
--- Time passes: mosaic 2 unlocks.
-update mosaics set unlock_at = now() - interval '1 minute' where id = 'aaaaaaaa-0000-0000-0000-000000000002';
-
-set role authenticated;
-set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-do $$ begin
-  if (select count(*) from mosaic_entries) <> 1 then raise exception 'owner cannot read unlocked entries'; end if;
-  if (select count(*) from storage.objects) <> 1 then raise exception 'owner cannot read unlocked audio'; end if;
-end $$;
--- A different signed-in user sees nothing.
-set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
-do $$ begin
-  if (select count(*) from mosaics) <> 0 then raise exception 'stranger sees mosaics'; end if;
-  if (select count(*) from mosaic_entries) <> 0 then raise exception 'stranger sees entries'; end if;
-  if mosaic_entry_count('aaaaaaaa-0000-0000-0000-000000000001') <> 0 then raise exception 'stranger sees count'; end if;
-end $$;
-reset role;
-
--- Guests can no longer add to an unlocked capsule.
-set role anon;
-set request.jwt.claim.sub = '';
-do $$ begin
-  begin
-    insert into mosaic_entries (mosaic_id, author_name, message) values ('aaaaaaaa-0000-0000-0000-000000000002', 'Late', 'hi');
-    raise exception 'entry accepted after unlock';
-  exception when insufficient_privilege then null; end;
-end $$;
-reset role;
-
 -- TTS quota.
 do $$ begin
   if not tts_take_quota('11111111-1111-1111-1111-111111111111', 2) then raise exception 'quota 1'; end if;
@@ -167,21 +100,6 @@ do $$ declare r record; n int; begin
   if (select count(*) from push_take_joins()) <> 0 then raise exception 'join told twice'; end if;
 end $$;
 reset role;
--- Group blessing for a Circle member, opened with a gift link
-set role authenticated;
-set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-insert into mosaics (id, honoree_name, day_number, milestone_title, unlock_at, organizer_name, member_key, gift_token)
-values ('aaaaaaaa-0000-0000-0000-000000000009', 'Ayo', null, 'Birthday', now() + interval '3 days', 'Rotimi', 'm-ayo', 'dddddddd-0000-0000-0000-000000000009');
-reset role;
-set role anon;
-do $$ declare r record; begin
-  select * into r from mosaic_invite('aaaaaaaa-0000-0000-0000-000000000009');
-  if r.organizer_name <> 'Rotimi' or r.day_number is not null or not r.is_open then raise exception 'gift invite %', r; end if;
-  select * into r from mosaic_gift_info('dddddddd-0000-0000-0000-000000000009');
-  if r.honoree_name <> 'Ayo' then raise exception 'gift info %', r; end if;
-  if (select count(*) from mosaic_gift_info(gen_random_uuid())) <> 0 then raise exception 'guessed gift'; end if;
-end $$;
-insert into mosaic_entries (mosaic_id, author_name, message) values ('aaaaaaaa-0000-0000-0000-000000000009', 'Bisi', 'Happy birthday!');
 \echo CIRCLE PART 2 TESTS PASSED
 reset role;
 set role anon;
@@ -383,3 +301,53 @@ end $$;
 reset role;
 do $$ begin if (select created_at from app_events where name = 'test_backdate') < now() - interval '1 minute' then raise exception 'app backdated an event'; end if; end $$;
 \echo ADMIN DASHBOARD TESTS PASSED
+
+-- Signed cards: name-only signatures, organiser control, honoree link, closing a week after the day
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into cards (id, gift_token, member_key, honoree_name, organizer_name, occasion, title, occasion_date, verse_ref, verse_text)
+values ('cccccccc-1111-0000-0000-000000000001', 'dddddddd-1111-0000-0000-000000000001', 'm-liz', 'Liz', 'Rotimi', 'birthday', 'Happy birthday, Liz', current_date, 'Numbers 6:24-25', 'The LORD bless thee, and keep thee');
+insert into card_signatures (card_id, name) values ('cccccccc-1111-0000-0000-000000000001', 'Rotimi');
+do $$ begin
+  if (select closes_at from cards) <> (current_date + 8)::timestamptz then raise exception 'closes_at not set'; end if;
+  begin insert into cards (honoree_name, organizer_name, occasion, title, occasion_date, verse_ref, verse_text) values ('X', 'Y', 'birthday', 'T', current_date - 30, 'R', 'V'); raise exception 'past day accepted';
+  exception when sqlstate '22023' then null; end;
+end $$;
+reset role;
+set role anon;
+set request.jwt.claim.sub = '';
+do $$ declare r record; n text[]; begin
+  begin perform 1 from cards; raise exception 'anon read cards'; exception when insufficient_privilege then null; end;
+  begin perform 1 from card_signatures; raise exception 'anon read names'; exception when insufficient_privilege then null; end;
+  select * into r from card_invite('cccccccc-1111-0000-0000-000000000001');
+  if r.signed <> 1 or not r.is_open or r.honoree_name <> 'Liz' then raise exception 'invite %', r; end if;
+  n := card_sign('cccccccc-1111-0000-0000-000000000001', '  Ruth   A. ');
+  if n <> array['Rotimi', 'Ruth A.'] then raise exception 'names after signing %', n; end if;
+  begin perform card_sign('cccccccc-1111-0000-0000-000000000001', '   '); raise exception 'blank name accepted'; exception when sqlstate '22023' then null; end;
+  begin perform card_sign(gen_random_uuid(), 'X'); raise exception 'unknown card signed'; exception when sqlstate 'P0002' then null; end;
+  select * into r from card_gift('dddddddd-1111-0000-0000-000000000001');
+  if r.names <> array['Rotimi', 'Ruth A.'] or r.verse_ref <> 'Numbers 6:24-25' then raise exception 'gift %', r; end if;
+  if (select count(*) from card_gift(gen_random_uuid())) <> 0 then raise exception 'guessed gift link'; end if;
+end $$;
+reset role;
+-- The organiser removes a name; a stranger can't see or remove anything
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  if (select count(*) from cards) + (select count(*) from card_signatures) <> 0 then raise exception 'stranger sees cards'; end if;
+  delete from card_signatures; -- removes nothing (not theirs)
+end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+delete from card_signatures where name = 'Ruth A.';
+do $$ begin if (select count(*) from card_signatures) <> 1 then raise exception 'organiser could not remove a name'; end if; end $$;
+reset role;
+-- A week after the day the card closes: no signing, and the honoree's page shows no names
+update cards set occasion_date = current_date - 9;
+set role anon;
+do $$ declare r record; begin
+  begin perform card_sign('cccccccc-1111-0000-0000-000000000001', 'Late'); raise exception 'signed a closed card'; exception when sqlstate 'P0001' then null; end;
+  select * into r from card_gift('dddddddd-1111-0000-0000-000000000001');
+  if r.is_open or cardinality(r.names) <> 0 then raise exception 'closed card still shows names'; end if;
+end $$;
+reset role;
+\echo SIGNED CARD TESTS PASSED

@@ -11,7 +11,7 @@ import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
 import { upcomingCircleEvents } from "../lib/circleEvents";
 import { disableReminders, enableReminders, pushStatus, type PushStatus } from "../lib/push";
-import { CircleGroupBlessing, GROUP_WINDOW_DAYS, type GroupOccasion } from "./CircleGroupBlessing";
+import { CARD_WINDOW_DAYS, SignedCardPanel, type CardOccasion } from "./SignedCardPanel";
 import { INVITE_BACK_KEY } from "./GuestCircleInvite";
 
 /** What a blessing is for. Friends who shared through an invite never reveal their day number. */
@@ -361,9 +361,9 @@ async function shareThanks(name: string, inviterName: string) {
   await shareText(`Thank you for joining my Circle on ${APP_NAME}, ${name}! I'll be celebrating your special days with you. 🙏${inviterName ? `\n— ${inviterName}` : ""}\n\n${SHARE_SIGNOFF}`);
 }
 
-/** The group blessing button for a row, shown within 30 days of a birthday or milestone day. */
+/** The signed card for a row, offered within 30 days of a birthday or milestone day. */
 function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: string; flash: (m: string) => void }) {
-  let occasion: GroupOccasion | null = null;
+  let occasion: CardOccasion | null = null;
   if (row.type === "known") {
     const ms = row.next.daysRemaining <= row.birthday.days
       ? { date: row.next.date, daysAway: row.next.daysRemaining, dayNumber: row.next.dayNumber, title: row.next.title }
@@ -372,8 +372,8 @@ function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: stri
   } else if (row.type === "shared") {
     occasion = { date: row.birthday.date, daysAway: row.birthday.days, dayNumber: null, title: "Birthday" };
   }
-  if (!occasion || occasion.daysAway > GROUP_WINDOW_DAYS) return null;
-  return <CircleGroupBlessing member={row.member} occasion={occasion} organizerName={organizerName} flash={flash} />;
+  if (!occasion || occasion.daysAway > CARD_WINDOW_DAYS) return null;
+  return <SignedCardPanel honoree={row.member.name} organizer={organizerName} memberKey={row.member.id} occasion={occasion} flash={flash} />;
 }
 
 /** "Remind me the day before": web push, sent the evening before. */

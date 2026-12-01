@@ -3,39 +3,49 @@ import { getGift, getInvite, longDay, signCard, type Gift, type Invite } from ".
 import { cloudEnabled } from "../lib/supabase";
 import { renderSignedCard, shareOrDownload } from "../lib/shareCard";
 import { APP_NAME } from "../lib/brand";
-import { AnchorVerse } from "./AnchorVerse";
-import { Mark } from "./icons";
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, plain }: { children: ReactNode; plain?: boolean }) {
   return (
-    <main className="relative min-h-[100dvh] overflow-y-auto bg-obsidian px-5 pb-12 pt-[max(1.5rem,var(--sat))] text-slate-100">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(60,32,96,0.55),transparent_75%)]" />
-      <div className="relative mx-auto max-w-md">
-        <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] font-medium tracking-[0.3em] text-gold/80">{APP_NAME}</span></div>
-        <div className="mt-8">{children}</div>
-        <AnchorVerse className="mt-12" />
-      </div>
+    <main className={`relative flex min-h-[100dvh] flex-col overflow-y-auto px-5 pt-[max(1.5rem,var(--sat))] text-slate-100 ${plain ? "bg-[#0d0f14]" : "bg-obsidian"}`}>
+      {!plain && <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(60,32,96,0.55),transparent_75%)]" />}
+      <div className="relative mx-auto w-full max-w-md flex-1">{children}</div>
+      {/* The app name, small, at the foot of every guest page. */}
+      <p className="relative pb-[max(1rem,env(safe-area-inset-bottom))] pt-10 text-center text-[8.5px] tracking-[0.3em] text-slate-100/55">{APP_NAME}</p>
     </main>
   );
 }
 
-/** The card itself: greeting, date, verse and the names. */
-function CardFace({ title, subtitle, date, verse, reference, names, highlight }: { title: string; subtitle?: string | null; date: string; verse: string; reference: string; names: string[]; highlight?: string }) {
+/** A small calendar page, so the date can only read as a day (never an age). */
+function CalendarTile({ iso }: { iso: string }) {
+  const d = new Date(iso + "T12:00:00");
   return (
-    <div>
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(60%_34%_at_50%_28%,rgba(255,226,170,0.25),transparent_60%),radial-gradient(70%_40%_at_30%_25%,rgba(88,52,140,0.6),transparent_70%),linear-gradient(#0b0f1c_55%,#070a12)] px-5 pb-6 pt-28 text-center">
-        <div aria-hidden className="absolute left-1/2 top-12 h-16 w-16 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,250,235,1)_0%,rgba(255,230,170,0.55)_30%,transparent_70%)]" />
-        <h1 className="font-serif text-[34px] leading-tight text-star">{title}</h1>
-        <p className="mt-1 text-[11px] tracking-[0.14em] text-gold">{[subtitle, date].filter(Boolean).join(" · ").toUpperCase()}</p>
-        <p className="mt-4 font-serif text-[19px] leading-snug text-star/90">“{verse}”</p>
-        <p className="mt-2 text-[10.5px] tracking-[0.16em] text-gold/90">{reference.toUpperCase()} · KJV</p>
-      </div>
-      <div className="mt-5 text-center">
-        <p className="text-[10px] uppercase tracking-[0.24em] text-slate-400">Signed with love by {names.length} {names.length === 1 ? "person" : "people"}</p>
-        <ul className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 font-serif text-[19px] text-star">
-          {names.map((n, i) => <li key={`${n}-${i}`} className={highlight && n === highlight && i === names.lastIndexOf(highlight) ? "text-gold" : ""}>{n}</li>)}
-        </ul>
-      </div>
+    <div className="mx-auto w-[92px] overflow-hidden rounded-[14px] bg-[#f6f2ea] text-center text-[#14161c] shadow-[0_12px_28px_rgba(0,0,0,0.45)]" aria-label={longDay(iso)}>
+      <div className="bg-gold py-[5px] text-[11px] font-bold tracking-[0.22em] text-[#1b1408]">{d.toLocaleDateString("en-GB", { month: "short" }).slice(0, 3).toUpperCase()}</div>
+      <div className="pt-2 text-[44px] font-semibold leading-none tracking-[-0.03em]">{d.getDate()}</div>
+      <div className="pb-[9px] pt-1 text-[9px] tracking-[0.2em] text-[#6b6f7a]">{d.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase()}</div>
+    </div>
+  );
+}
+
+/** The card itself: calendar page, greeting, verse and the names. */
+function CardFace({ title, subtitle, iso, verse, reference, names, highlight }: { title: string; subtitle?: string | null; iso: string; verse?: string; reference?: string; names: string[]; highlight?: number }) {
+  return (
+    <div className="pt-6">
+      <CalendarTile iso={iso} />
+      <h1 className="mt-6 whitespace-pre-line text-balance text-center text-[27px] font-semibold leading-[1.15] tracking-[-0.01em] text-[#f1f1f1]">{title.replace(/, /, ",\n")}</h1>
+      {subtitle && <p className="mt-2 text-center text-[11px] tracking-[0.2em] text-slate-400">{subtitle.toUpperCase()}</p>}
+      {verse && <>
+        <p className="mt-6 border-l-2 border-gold pl-3 font-serif text-[17px] leading-[1.45] text-[#cfd2da]">“{verse}”</p>
+        <p className="ml-[14px] mt-1.5 text-[9.5px] tracking-[0.18em] text-gold">{reference?.toUpperCase()} · KJV</p>
+      </>}
+      <p className="mt-7 text-[9.5px] tracking-[0.26em] text-slate-400">SIGNED BY {names.length}</p>
+      <ul className="mt-1.5 columns-2 gap-4 text-[14.5px] text-[#f1f1f1]">
+        {names.map((n, i) => (
+          <li key={`${n}-${i}`} className={`break-inside-avoid truncate border-b border-white/[0.07] py-1.5 ${i === highlight ? "text-gold" : ""}`}>
+            <span className="mr-2 align-[1px] text-[9px] text-gold">✦</span>{n}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -72,17 +82,10 @@ export function GuestSign({ id }: { id: string }) {
   };
 
   if (names) return (
-    <Shell>
-      <p className="mb-4 text-center text-[13px] text-gold">✦ You've signed {inv.honoree_name}'s card</p>
-      <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-5 text-center">
-        <p className="font-serif text-[28px] leading-tight text-star">{inv.title}</p>
-        <p className="mt-1 text-[11px] tracking-[0.14em] text-gold">{longDay(inv.occasion_date).toUpperCase()}</p>
-        <p className="mt-5 text-[10px] uppercase tracking-[0.24em] text-slate-400">Signed with love by {names.length} {names.length === 1 ? "person" : "people"}</p>
-        <ul className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 font-serif text-[19px] text-star">
-          {names.map((n, i) => <li key={`${n}-${i}`} className={i === names.length - 1 ? "text-gold" : ""}>{n}</li>)}
-        </ul>
-      </div>
-      <p className="mt-4 text-center text-[13px] text-slate-400">{inv.organizer_name} will send {inv.honoree_name} the card with everyone's names.</p>
+    <Shell plain>
+      <p className="mt-2 text-center text-[13px] text-gold">✦ You've signed {inv.honoree_name}'s card</p>
+      <CardFace title={inv.title} iso={inv.occasion_date} names={names} highlight={names.length - 1} />
+      <p className="mt-6 text-center text-[13px] text-slate-400">{inv.organizer_name} will send {inv.honoree_name} the card with everyone's names.</p>
       <a href={location.pathname} className="btn-ghost mt-6 block text-center">Count your own days</a>
     </Shell>
   );
@@ -91,7 +94,8 @@ export function GuestSign({ id }: { id: string }) {
   return (
     <Shell>
       <form onSubmit={submit}>
-        <p className="mt-16 text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">You're invited to sign</p>
+        <div className="mt-8"><CalendarTile iso={inv.occasion_date} /></div>
+        <p className="mt-8 text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">You're invited to sign</p>
         <h1 className="mt-2 text-center font-serif text-[38px] leading-tight text-star">{inv.honoree_name}'s {inv.occasion === "birthday" ? "birthday card" : "card"}</h1>
         <p className="mt-2 text-center text-sm text-gold">{others ? `Join ${others} ${others === 1 ? "other" : "others"} in blessing ${inv.honoree_name}` : `Be the first to bless ${inv.honoree_name}`}</p>
         <p className="mt-3 text-center text-sm text-slate-400">{inv.organizer_name} is gathering names for {inv.title.replace(/^Happy birthday, .+$/, `${inv.honoree_name}'s birthday`)} on {longDay(inv.occasion_date)}.</p>
@@ -132,7 +136,7 @@ export function GuestCard({ token }: { token: string }) {
   const save = async () => {
     setSaving(true); setNote("");
     try {
-      const blob = await renderSignedCard({ title: gift.title, subtitle: gift.subtitle, dateLabel: longDay(gift.occasion_date), verse: gift.verse_text, reference: gift.verse_ref, names: gift.names });
+      const blob = await renderSignedCard({ title: gift.title, subtitle: gift.subtitle, dateISO: gift.occasion_date, verse: gift.verse_text, reference: gift.verse_ref, names: gift.names });
       const r = await shareOrDownload(blob, `${gift.title} ✦`, `${gift.honoree_name}-card.png`);
       if (r === "downloaded") setNote("Saved to your downloads.");
     } finally { setSaving(false); }
@@ -140,12 +144,12 @@ export function GuestCard({ token }: { token: string }) {
   const closes = new Date(gift.closes_at); closes.setDate(closes.getDate() - 1);
 
   return (
-    <Shell>
-      <CardFace title={gift.title} subtitle={gift.subtitle} date={longDay(gift.occasion_date)} verse={gift.verse_text} reference={gift.verse_ref} names={gift.names} />
+    <Shell plain>
+      <CardFace title={gift.title} subtitle={gift.subtitle} iso={gift.occasion_date} verse={gift.verse_text} reference={gift.verse_ref} names={gift.names} />
       <button onClick={() => void save()} disabled={saving} className="btn-primary mt-6 w-full">{saving ? "Preparing…" : "Save card"}</button>
       {note && <p className="mt-2 text-center text-xs text-slate-400">{note}</p>}
       <p className="mt-3 text-center text-xs text-slate-500">This page is open until {closes.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. Your saved card is yours to keep.</p>
-      <a href={location.pathname} className="btn-ghost mt-6 block text-center">Count your own days on {APP_NAME}</a>
+      <a href={location.pathname} className="btn-ghost mt-6 block text-center">Count your own days</a>
     </Shell>
   );
 }

@@ -25,7 +25,7 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
           {APP_NAME} is free, and its heart always will be.
         </p>
         <p className="mt-2 max-w-[22rem] text-sm leading-relaxed text-slate-400">
-          If it has blessed you, a gift helps keep the lights on: new features, the spoken blessings, and the servers that keep your friends' voice notes safe.
+          If it has blessed you, a gift helps keep the lights on: new features, the spoken blessings, and the servers that send your reminders and keep your Circle safe.
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
       )}
 
       <p className="mt-6 text-center text-xs leading-relaxed text-slate-500">
-        Each gift is a single payment, never a subscription, processed securely by Stripe. Tips support {COMPANY}, the company behind {APP_NAME}, and aren't tax-deductible.
+        Each gift is a single payment, never a subscription. Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Tips support {COMPANY}, the company behind {APP_NAME}, and aren't tax-deductible.
       </p>
     </Panel>
   );

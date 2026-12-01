@@ -1,4 +1,5 @@
-// Circle reminders: run every 15 minutes by a schedule (see README).
+// Circle reminders and the morning verse: run every 15 minutes by a schedule (see README).
+// - At each device's chosen morning time, today's verse (if it asked for one).
 // - The evening before a Circle member's birthday or milestone day (from 7 pm
 //   in each device's own time zone), sends one push notification per device.
 // - When an invited friend adds their birthday, tells the person who invited them.
@@ -33,8 +34,14 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get("CRON_SECRET");
   if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
 
-  const tally = { reminders: 0, joins: 0, gone: 0, failed: 0 };
-  const count = (r: string, key: "reminders" | "joins") => { if (r === "sent") tally[key]++; else if (r === "gone") tally.gone++; else tally.failed++; };
+  const tally = { morning: 0, reminders: 0, joins: 0, gone: 0, failed: 0 };
+  const count = (r: string, key: "morning" | "reminders" | "joins") => { if (r === "sent") tally[key]++; else if (r === "gone") tally.gone++; else tally.failed++; };
+
+  const { data: morning, error: e0 } = await db.rpc("push_take_morning");
+  if (e0) return new Response(e0.message, { status: 500 });
+  for (const row of (morning ?? []) as (Sub & { for_date: string; title: string; body: string })[]) {
+    count(await send(row, { title: row.title, body: row.body, tag: `morning-${row.for_date}`, url: "./" }), "morning");
+  }
 
   const { data: due, error } = await db.rpc("push_take_due");
   if (error) return new Response(error.message, { status: 500 });

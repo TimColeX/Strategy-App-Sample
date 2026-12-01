@@ -36,9 +36,11 @@ type Row =
   | { type: "pending"; member: CircleMember; sortKey: number };
 
 export function CircleView({
-  members, inclusive, onChange, onBless, dayNumber, inviterName, flash,
+  members, inclusive, onChange, onAdded, onBless, dayNumber, inviterName, flash,
 }: {
   members: CircleMember[];
+  /** Someone was just added (the moment to offer reminders). */
+  onAdded?: (name: string) => void;
   inclusive: boolean;
   onChange: (m: CircleMember[]) => void;
   onBless: (member: CircleMember, occasion: Occasion) => void;
@@ -171,12 +173,13 @@ export function CircleView({
       </ul>
 
       {mode === "add" && (
-        <AddForm onCancel={members.length ? () => setMode("none") : undefined} onAdd={(m) => { onChange([...members, m]); setMode("none"); }} />
+        <AddForm onCancel={members.length ? () => setMode("none") : undefined} onAdd={(m) => { onChange([...members, m]); setMode("none"); onAdded?.(m.name); }} />
       )}
       {mode === "invite" && (
         <InviteForm inviterName={inviterName} flash={flash} initialName={prefill} onCancel={() => { setMode("none"); setPrefill(""); }}
           onCreated={(added) => {
             onChange([...members, ...added]); setMode("none");
+            if (added.length) onAdded?.(added[added.length - 1].name);
             if (prefill && added.some((m) => m.name === prefill)) clearInviteBack();
             setPrefill("");
           }} />

@@ -355,3 +355,35 @@ do $$ declare r record; begin
 end $$;
 reset role;
 \echo SIGNED CARD TESTS PASSED
+
+-- Morning verse and separate evening reminders
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  perform push_subscribe('https://push.example.com/m', 'km', 'am', 'UTC');
+  perform push_settings('https://push.example.com/m', false, '07:00',
+    '[{"date":"2027-01-05","title":"Day 100 ✦","body":"“Blessed is the man” Psalm 1:1"},{"date":"bad","title":"x"}]');
+  if (select jsonb_array_length(morning_lines) from push_subscriptions where endpoint = 'https://push.example.com/m') <> 1 then raise exception 'morning lines not cleaned'; end if;
+end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  begin perform push_settings('https://push.example.com/m', true, null); raise exception 'changed someone else''s device';
+  exception when others then if sqlerrm like 'changed%' then raise; end if; end;
+  begin perform * from push_take_morning(); raise exception 'app may not run the morning job';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+insert into content (kind, status, author_email, payload, starts_on) values ('verse_pick', 'approved', 'admin@example.com', '{"ref":"Psalm 23:1","translation":"kjv"}', '2027-01-08');
+do $$ declare r record; n int; begin
+  if exists (select 1 from push_take_morning('2027-01-05 06:30Z') where endpoint = 'https://push.example.com/m') then raise exception 'sent before the chosen time'; end if;
+  select * into r from push_take_morning('2027-01-05 07:10Z') where endpoint = 'https://push.example.com/m';
+  if r.title is distinct from 'Day 100 ✦' or r.body not like '%Psalm 1:1' then raise exception 'morning line wrong %', r; end if;
+  if exists (select 1 from push_take_morning('2027-01-05 08:00Z') where endpoint = 'https://push.example.com/m') then raise exception 'morning sent twice'; end if;
+  select * into r from push_take_morning('2027-01-06 07:10Z') where endpoint = 'https://push.example.com/m';
+  if r.title is distinct from 'Today''s verse ✦' then raise exception 'fallback missing %', r; end if;
+  if exists (select 1 from push_take_morning('2027-01-07 11:00Z') where endpoint = 'https://push.example.com/m') then raise exception 'sent too late in the day'; end if;
+  select * into r from push_take_morning('2027-01-08 07:05Z') where endpoint = 'https://push.example.com/m';
+  if r.body not like 'Today''s verse is Psalm 23:1%' then raise exception 'published pick ignored %', r; end if;
+  if exists (select 1 from push_take_due('2027-01-05 19:30Z') where endpoint = 'https://push.example.com/m') then raise exception 'evening reminder sent with reminders off'; end if;
+end $$;
+\echo MORNING VERSE TESTS PASSED

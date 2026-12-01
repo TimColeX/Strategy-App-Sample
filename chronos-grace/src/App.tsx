@@ -10,7 +10,7 @@ import { AnchorVerse } from "./components/AnchorVerse";
 import { IconChevronUp, IconClose, IconPlay, IconViewStar, IconCoin, IconShare, IconSound, IconSoundOff, IconStop, Mark } from "./components/icons";
 import { useAmbient } from "./lib/useAmbient";
 import { ambient } from "./lib/ambient";
-import { ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
+import { addDays, ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
 import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
 import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
@@ -22,7 +22,9 @@ import { SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
-import { syncReminders } from "./lib/push";
+import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
+import { afterInstall, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
+import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
@@ -96,6 +98,7 @@ export default function App() {
   const [landedPulse, setLandedPulse] = useState(0);
   // Welcome tour, and whether the star button still needs to invite a first tap.
   const [touring, setTouring] = useState(false);
+  const [composer, setComposer] = useState<null | { title: string; line: string; message: string; verses: ComposerVerse[]; snapshot: ReturnType<NonNullable<typeof scene.current>["snapshot"]> }>(null);
   const [searchUsed, setSearchUsed] = useState(() => { try { return localStorage.getItem("daystarius:search-used") === "1"; } catch { return false; } });
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
@@ -229,6 +232,33 @@ export default function App() {
   const verse = usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
   const verseTranslation = usePick ? pickedVerse!.translation : "KJV";
   const verseCredit = usePick ? pickedVerse!.credit : null;
+
+  // --- Morning verse: the next two weeks of notifications, written here (only this phone knows the birth date).
+  const showCount = profile?.showDayCount !== false;
+  const morningLines = (): MorningLine[] => {
+    if (!birth) return [];
+    return Array.from({ length: 14 }, (_, i) => {
+      const date = addDays(today, i), n = dayNumber + i;
+      const ms = details.find((m) => m.daysRemaining === i);
+      const v = i === 0 ? verse : scriptureForDay(n, ageOn(birth, date).years, ms);
+      const title = showCount ? `Day ${fmt(n)} ✦${ms ? ` ${ms.title}` : ""}` : ms ? "A milestone day of grace ✦" : "Today's verse ✦";
+      const text = v.text.length > 170 ? v.text.slice(0, 168).replace(/\s\S*$/, "") + "…" : v.text;
+      return { date: toISO(date), title, body: `“${text}” ${v.ref}` };
+    });
+  };
+  useEffect(() => { if (profile) void syncMorning(morningLines()).catch(() => {}); /* once a day; skipped if already sent */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, todayISO, showCount]);
+
+  // --- Notification prompts: one at a time, at the right moment, never more than one a day.
+  const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
+  const showPrompt = (p: NotifyPromptKind) => { markShown(); setNotify(p); };
+  /** Right after someone is added to the Circle: offer reminders (on iPhone, the Home Screen guide first). */
+  const offerReminders = async (name: string) => {
+    const s = await pushStatus().catch(() => "unavailable" as const);
+    if (s === "off" && canPrompt("reminders")) showPrompt({ kind: "reminders", name });
+    else if (s === "install-first" && canPrompt("install")) { setAfterInstall("reminders"); showPrompt({ kind: "install", after: "reminders" }); }
+  };
   // Announcements the user hasn't dismissed.
   const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("chronos-grace:dismissed") ?? "[]"); } catch { return []; } });
   const announcement = published.announcements.find((a) => !dismissed.includes(a.id));
@@ -351,6 +381,29 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!profile]);
 
+  // On Home, a few seconds after opening: the morning-verse offer (for people who come back
+  // in the mornings), or, once the app is opened from the Home Screen icon, what they wanted.
+  useEffect(() => {
+    if (!profile) return;
+    recordOpen();
+    if (tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || !tourSeen()) return;
+    const t = setTimeout(async () => {
+      const want = afterInstall();
+      if (want && isIOS() && isStandalone()) {
+        setAfterInstall(undefined);
+        if (want === "reminders" && circle.length && (await pushStatus()) === "off") return showPrompt({ kind: "reminders", name: circle[circle.length - 1].name });
+        if (want === "morning" && (await morningStatus()).status === "off") return showPrompt({ kind: "morning", mornings: morningsThisWeek(), sample: morningLines()[0] ?? { title: "Today's verse ✦", body: "" } });
+      }
+      const mornings = morningsThisWeek();
+      if (mornings < 3) return;
+      const m = await morningStatus().catch(() => ({ status: "unavailable" as const }));
+      if (m.status === "off" && canPrompt("morning")) showPrompt({ kind: "morning", mornings, sample: morningLines()[0] ?? { title: "Today's verse ✦", body: "" } });
+      else if (m.status === "install-first" && canPrompt("install")) { setAfterInstall("morning"); showPrompt({ kind: "install", after: "morning" }); }
+    }, 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer]);
+
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
     if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || tourSeen()) return;
@@ -433,7 +486,6 @@ export default function App() {
   };
 
   /** Circle blessings open a preview first: the sender can change the card's line and the message. */
-  const [composer, setComposer] = useState<null | { title: string; line: string; message: string; verses: ComposerVerse[]; snapshot: ReturnType<NonNullable<typeof scene.current>["snapshot"]> }>(null);
   const blessMember = (member: CircleMember, occasion: Occasion) => {
     const pray = `Praying a blessing over you today! 🙏`;
     let v: { text: string; ref: string }, line: string, opening: string, title: string;
@@ -706,7 +758,7 @@ export default function App() {
       )}
 
       {profile && tab === "circle" && (
-        <CircleView members={circle} inclusive={inclusive} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} flash={flash} />
+        <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} flash={flash} />
       )}
       {profile && tab === "you" && (
         <SettingsView profile={profile} onSave={updateProfile}
@@ -715,7 +767,8 @@ export default function App() {
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
-          onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }} />
+          onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
+          morningLines={morningLines} flash={flash} />
       )}
       {profile && bibleVisited && (
         <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
@@ -723,6 +776,24 @@ export default function App() {
       {profile && <TabBar tab={tab} onChange={goTab} />}
       <AnimatePresence>
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {notify && (
+          <NotifyPrompt key="notify" prompt={notify}
+            onLater={() => { snooze(notify.kind); setNotify(null); }}
+            onYes={async (time) => {
+              const p = notify;
+              if (p.kind === "install") { setNotify(null); return; }
+              try {
+                const s = p.kind === "reminders" ? await enableReminders(circle, inclusive) : await enableMorning(time ?? "07:00", morningLines());
+                setNotify(null);
+                if (s === "on") { finishPrompt(p.kind); flash(p.kind === "reminders" ? "Reminders are on. We'll tell you the evening before." : `Your verse will arrive each morning.`); }
+                else if (s === "denied") { finishPrompt(p.kind); flash("Notifications are blocked. You can allow them in your phone's settings."); }
+                else snooze(p.kind);
+              } catch { setNotify(null); flash("Couldn't turn that on. Please try again online."); }
+            }} />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>

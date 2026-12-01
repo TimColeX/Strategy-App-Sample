@@ -10,11 +10,16 @@ import { AnimatePresence } from "framer-motion";
 import { APP_NAME } from "../lib/brand";
 import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
+import { disableMorning, enableMorning, morningStatus, type MorningLine, type PushStatus } from "../lib/push";
+import { finish as finishPrompt } from "../lib/prompts";
 import { Page } from "./Page";
 import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash }: {
   onTour: () => void;
+  /** The coming days' morning notifications, for the morning verse. */
+  morningLines: () => MorningLine[];
+  flash: (m: string) => void;
   profile: UserProfile;
   onSave: (p: UserProfile) => void;
   onReset: () => void;
@@ -75,6 +80,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         </button>
         {accountsAvailable() && profile.email && <EmailChoices />}
         <VoicePicker />
+        <MorningVerse lines={morningLines} flash={flash} />
         <Toggle label="Show my day count when I share" hint="Off: your cards and messages leave out the day number, so they don't hint at your age." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Your Circle is stored on this device; your name, birth date and email are kept with your account so we can send the emails you choose.
@@ -110,6 +116,57 @@ function Toggle({ label, hint, on, onClick }: { label: string; hint: string; on:
         <span className={`absolute top-1 h-5 w-5 rounded-full bg-star transition-all ${on ? "left-6" : "left-1"}`} />
       </span>
     </button>
+  );
+}
+
+const MORNING_TIMES = ["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00"];
+const label12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+
+/** Morning verse: on or off, and when. */
+function MorningVerse({ lines, flash }: { lines: () => MorningLine[]; flash: (m: string) => void }) {
+  const [state, setState] = useState<{ status: PushStatus; time: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { morningStatus().then(setState).catch(() => setState({ status: "unavailable", time: null })); }, []);
+  if (!state || state.status === "unavailable") return null;
+  const on = state.status === "on";
+  const turnOn = async (time: string) => {
+    setBusy(true);
+    try {
+      const s = await enableMorning(time, lines());
+      setState({ status: s, time: s === "on" ? time : null });
+      if (s === "on") finishPrompt("morning");
+      flash(s === "on" ? `Your verse will arrive each morning at ${label12(time)}.` : s === "denied" ? "Notifications are blocked in your phone's settings." : "The morning verse wasn't turned on.");
+    } catch { flash("Couldn't change that. Please try again online."); }
+    finally { setBusy(false); }
+  };
+  const turnOff = async () => {
+    setBusy(true);
+    try { await disableMorning(); setState({ status: "off", time: null }); flash("Morning verse is off."); }
+    catch { flash("Couldn't change that. Please try again online."); }
+    finally { setBusy(false); }
+  };
+  if (state.status === "install-first" || state.status === "denied") return (
+    <div>
+      <span className="block text-slate-100">Morning verse</span>
+      <span className="block text-xs text-slate-500">{state.status === "denied"
+        ? "Notifications are blocked for ASTARiNUS. Allow them in your phone's settings."
+        : "On iPhone, add ASTARiNUS to your Home Screen first (Share, then Add to Home Screen), then open it from there."}</span>
+    </div>
+  );
+  return (
+    <div>
+      <Toggle label="Morning verse" hint={on ? "Today's verse, sent to you each morning." : "Get today's verse as a notification each morning."} on={on}
+        onClick={() => { if (!busy) void (on ? turnOff() : turnOn(state.time ?? "07:00")); }} />
+      {on && (
+        <label className="mt-2 flex items-center justify-between gap-3 text-sm text-slate-400">
+          <span>Arrives at</span>
+          <select value={state.time ?? "07:00"} disabled={busy} onChange={(e) => void turnOn(e.target.value)}
+            className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[16px] text-slate-100 [color-scheme:dark]">
+            {[...new Set([...MORNING_TIMES, state.time ?? "07:00"])].sort().map((t) => <option key={t} value={t}>{label12(t)}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
   );
 }
 

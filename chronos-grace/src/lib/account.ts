@@ -14,7 +14,7 @@ import type { UserProfile } from "./storage";
  * to Supabase). Until then the app works as before, with no email step.
  * Turn on here, or with VITE_EMAIL_ACCOUNTS=on for a test build.
  */
-export const EMAIL_ACCOUNTS_LIVE = false;
+export const EMAIL_ACCOUNTS_LIVE = true;
 export const accountsAvailable = () =>
   !!supabase && (EMAIL_ACCOUNTS_LIVE || (import.meta.env.VITE_EMAIL_ACCOUNTS as string | undefined) === "on");
 

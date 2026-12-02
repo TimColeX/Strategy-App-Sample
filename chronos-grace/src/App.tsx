@@ -29,7 +29,7 @@ import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 
-import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
+import { accountsAvailable, loadCloudProfile, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
 import { SpotlightTour, tourSeen } from "./components/SpotlightTour";
@@ -81,6 +81,9 @@ const BLOOM_KEY = "chronos-grace:last-bloom";
 
 const readBloomDay = () => { try { return localStorage.getItem(BLOOM_KEY); } catch { return null; } };
 const writeBloomDay = (iso: string) => { try { localStorage.setItem(BLOOM_KEY, iso); } catch { /* ignore */ } };
+
+/** Set while a profile change hasn't reached the account yet (sent before pulling). */
+const UNSAVED_KEY = "astarinus:profile-unsaved";
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
@@ -183,9 +186,42 @@ export default function App() {
     // A corrected birth date reaches everyone you share it with.
     if (profile && p.birthDate !== profile.birthDate) void updateMySharedBirth(p.birthDate).catch(() => {});
     setProfile(p); saveProfile(p);
-    // The server's copy is what milestone emails are based on.
-    if (p.email) void saveCloudProfile(p).catch(() => {});
+    // The server's copy is what milestone emails are based on, and what other devices pick up.
+    if (p.email) {
+      try { localStorage.setItem(UNSAVED_KEY, "1"); } catch { /* ignore */ }
+      void saveCloudProfile(p).then(() => { try { localStorage.removeItem(UNSAVED_KEY); } catch { /* ignore */ } }, () => {});
+    }
   };
+  // Signed in with an email: the account holds the name and birth date. On opening (and coming
+  // back to the app), take the account's copy, so a change made on another device or in Safari
+  // shows here too. A change from here that hasn't reached the account yet is sent first.
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  useEffect(() => {
+    if (!profile?.email || !accountsAvailable()) return;
+    let busy = false;
+    const sync = async () => {
+      const cur = profileRef.current;
+      if (busy || !cur?.email || document.hidden) return;
+      busy = true;
+      try {
+        let unsaved = false;
+        try { unsaved = localStorage.getItem(UNSAVED_KEY) === "1"; } catch { /* ignore */ }
+        if (unsaved) { await saveCloudProfile(cur); try { localStorage.removeItem(UNSAVED_KEY); } catch { /* ignore */ } return; }
+        const cp = await loadCloudProfile();
+        const now = profileRef.current;
+        if (!cp || !now?.email || (cp.name === now.name && cp.birth_date === now.birthDate)) return;
+        const next = { ...now, name: cp.name, birthDate: cp.birth_date };
+        setProfile(next); saveProfile(next);
+        flash("Updated from your account.");
+      } catch { /* offline: try next time */ }
+      finally { busy = false; }
+    };
+    void sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.email]);
   // A first name is needed (for cards and blessings); email is optional and offered later ("Keep your stars safe").
   const needsAccount = !!profile && accountsAvailable() && !profile.name;
   // Opening the app keeps the "we miss you" email away.
@@ -784,7 +820,7 @@ export default function App() {
         <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} flash={flash} />
       )}
       {profile && tab === "you" && (
-        <SettingsView profile={profile} onSave={updateProfile}
+        <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile}
           onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); void supabase?.auth.signOut().catch(() => {}); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}

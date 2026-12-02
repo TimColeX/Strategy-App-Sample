@@ -86,9 +86,9 @@ function nextFor(row: Row): { what: string; days: number | null; when: string; t
   return { what: expired ? "Invite expired" : "Invite sent", days: null, when: expired ? "Send a new one" : "Waiting for them", today: false };
 }
 
-const pill = "inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition";
-const pillOn = "border-gold/50 bg-gold/[0.14] text-[#FFE7B8]";
-const pillOff = "border-white/12 text-slate-300 hover:border-white/25";
+const pill = "inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium leading-none transition";
+const pillOn = "border-gold/50 bg-gold/[0.16] text-[#FFE7B8]";
+const pillOff = "border-white/[0.10] bg-white/[0.03] text-slate-300 hover:border-white/20";
 const twin = "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition active:scale-[0.98]";
 const twinPrimary = `${twin} bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] text-[#111]`;
 const twinGhost = `${twin} border border-white/15 bg-white/[0.03] font-medium text-slate-100`;
@@ -98,11 +98,11 @@ function GroupPicker({ value, onChange, from }: { value: CircleGroup | null; onC
   return (
     <fieldset className="min-w-0">
       <legend className="label">Group</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-5 gap-1.5">
         {GROUPS.map((g) => (
           <button type="button" key={g.key} onClick={() => onChange(g.key)} aria-pressed={value === g.key}
-            className={`${pill} h-10 px-4 text-[14px] ${value === g.key ? pillOn : pillOff}`}>
-            {value === g.key && <span aria-hidden className="mr-1.5">✓</span>}{g.label}
+            className={`${pill} h-9 w-full px-0 text-[12.5px] ${value === g.key ? pillOn : pillOff}`}>
+            {g.label}
           </button>
         ))}
       </div>
@@ -249,7 +249,7 @@ export function CircleView({
 
   const settingsButton = (
     <button onClick={() => setSheet({ kind: "settings" })} aria-label="Circle settings"
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 hover:text-slate-100">
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/[0.12] bg-white/[0.04] text-slate-300 hover:text-slate-100">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
     </button>
   );
@@ -324,9 +324,15 @@ export function CircleView({
           <section>
             <SectionHead title={filter ? `${GROUPS.find((g) => g.key === filter)!.label} · ${listed.length}` : `Everyone · ${members.length + unmatched.length}`} />
             <div className="-mx-5 mb-2 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Sort and filter">
-              <button onClick={() => setSort("soonest")} aria-pressed={sort === "soonest"} className={`${pill} snap-start ${sort === "soonest" ? pillOn : pillOff}`}>Soonest</button>
-              <button onClick={() => setSort("az")} aria-pressed={sort === "az"} className={`${pill} snap-start ${sort === "az" ? pillOn : pillOff}`}>A–Z</button>
-              {counts.length > 1 && <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-white/12" />}
+              <div role="group" aria-label="Sort" className="inline-flex h-8 shrink-0 snap-start items-center rounded-full border border-white/[0.10] bg-white/[0.03] p-0.5">
+                {(["soonest", "az"] as const).map((k) => (
+                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k}
+                    className={`h-full rounded-full px-3 text-[13px] font-medium leading-none transition ${sort === k ? "bg-gold/[0.18] text-[#FFE7B8]" : "text-slate-400"}`}>
+                    {k === "soonest" ? "Soonest" : "A–Z"}
+                  </button>
+                ))}
+              </div>
+              {counts.length > 1 && <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 self-center bg-white/[0.12]" />}
               {counts.length > 1 && counts.map((g) => (
                 <button key={g.key} onClick={() => setFilter(filter === g.key ? null : g.key)} aria-pressed={filter === g.key}
                   className={`${pill} snap-start ${filter === g.key ? pillOn : pillOff}`}>{g.label}<span className="ml-1.5 tabular-nums opacity-70">{g.n}</span></button>
@@ -452,7 +458,7 @@ function Notice({ title, text, left, right }: { title: string; text: string; lef
 /** The two ways to add someone. */
 function AddChoices({ onKnow, onInvite }: { onKnow: () => void; onInvite?: () => void }) {
   const option = (icon: ReactNode, title: string, text: string, onClick: () => void, gold: boolean) => (
-    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-3xl border p-4 text-left transition active:scale-[0.99] ${gold ? "border-gold/30 bg-gold/[0.06]" : "border-white/12 bg-white/[0.03]"}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-3xl border p-4 text-left transition active:scale-[0.99] ${gold ? "border-gold/30 bg-gold/[0.06]" : "border-white/[0.12] bg-white/[0.03]"}`}>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${gold ? "bg-gold/[0.14] text-gold" : "bg-[#6EA8FF]/[0.14] text-[#9BC2FF]"}`}>{icon}</span>
       <span className="min-w-0"><span className="block text-[15.5px] font-semibold text-slate-100">{title}</span><span className="mt-0.5 block text-[13px] leading-snug text-slate-400">{text}</span></span>
     </button>

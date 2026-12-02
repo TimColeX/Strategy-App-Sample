@@ -25,8 +25,10 @@ attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
 attribute float aHalo;
-/** 2 = a day that matters, now a memory (rose-gold, bright, sparkling). */
+/** 1 = a day in the Word (gold glow, twinkling); 2 = a day that matters, now a memory (rose-gold, bright, sparkling). */
 attribute float aMark;
+/** Twinkle strength for Word stars (0 under Reduce Motion). */
+uniform float uTwinkle;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -81,6 +83,13 @@ void main() {
     col = mix(col, vec3(1.0), 0.35);
     size = max(size, 0.042) * (0.95 + 0.05 * breathPhase);
     alpha = 1.0;
+  }
+  // A day in the Word: a warm gold glow that twinkles gently, each star on its own rhythm.
+  if (aMark > 0.5 && aMark < 1.5) {
+    col = vec3(1.0, 0.76, 0.36);
+    size = max(size, 0.075);
+    alpha = (0.8 + 0.2 * h2) * (1.0 - uTwinkle * 0.35 * (0.5 + 0.5 * sin(uTime * (1.2 + h2) + h * 40.0)));
+    facing = max(facing, 0.6);
   }
   // A day that matters, now behind: a bright rose-gold memory star with a sparkle.
   if (aMark > 1.5) {

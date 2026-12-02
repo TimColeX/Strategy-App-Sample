@@ -36,6 +36,8 @@ export interface SceneProps {
   memoryIndices?: number[];
   /** Today is a day that matters: the day star turns rose-gold. */
   todaySpecial?: boolean;
+  /** Days with a chapter read or heard: gold, twinkling Word stars. */
+  wordIndices?: number[];
   /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
   revealDurationMs: number;
   /** False while a blessing plays: the voice drives the glow instead of the breath. */
@@ -179,7 +181,7 @@ function scatterLayout(n: number): Float32Array {
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
   pulse, viewport, frameBottom, frameTop, handle, onSelect, breathing, reducedMotion, paused,
-  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false,
+  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, wordIndices = NONE,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
@@ -234,9 +236,10 @@ function LifeCloud({
   useEffect(() => {
     const attr = geom.getAttribute("aMark") as THREE.BufferAttribute;
     (attr.array as Float32Array).fill(0);
+    for (const i of wordIndices) if (i >= 0 && i < total) attr.array[i] = 1;
     for (const i of memoryIndices) if (i >= 0 && i < total) attr.array[i] = 2;
     attr.needsUpdate = true;
-  }, [geom, memoryIndices, total]);
+  }, [geom, memoryIndices, wordIndices, total]);
 
   const material = useMemo(
     () =>
@@ -249,7 +252,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTwinkle: { value: 1 },
         },
       }),
     [],
@@ -326,6 +329,7 @@ function LifeCloud({
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
   useEffect(() => { material.uniforms.uTodaySpecial.value = todaySpecial ? 1 : 0; }, [todaySpecial, material]);
+  useEffect(() => { material.uniforms.uTwinkle.value = reducedMotion ? 0 : 1; }, [reducedMotion, material]);
 
   // --- Camera focus -------------------------------------------------------
   /**
@@ -410,17 +414,19 @@ function LifeCloud({
     const el = gl.domElement;
     let down: { x: number; y: number } | null = null;
     let lastNear = -1;
+    const wordSet = new Set(wordIndices);
     const nearest = (cx: number, cy: number, radius: number) => {
       const rect = el.getBoundingClientRect();
       let best = -1, bestD = radius;
-      const candidates = todayIndex >= 0 ? [...milestoneIdx.filter((i) => i < todayIndex), ...memoryIndices.filter((i) => i < todayIndex), ...guideIndices, ...personalIndices.filter((i) => i > todayIndex), todayIndex] : [];
+      const candidates = todayIndex >= 0 ? [...milestoneIdx.filter((i) => i < todayIndex), ...memoryIndices.filter((i) => i < todayIndex), ...wordIndices.filter((i) => i < todayIndex), ...guideIndices, ...personalIndices.filter((i) => i > todayIndex), todayIndex] : [];
       for (const i of candidates) {
         pickPos(i, tmp).applyMatrix4(group.current.matrixWorld);
         const ndc = tmp.clone().project(camera);
         if (ndc.z > 1) continue; // behind the camera
         const sx = ((ndc.x + 1) / 2) * rect.width + rect.left;
         const sy = ((1 - ndc.y) / 2) * rect.height + rect.top;
-        const d = Math.hypot(sx - cx, sy - cy);
+        // Word stars are many and small: they give way to milestones and the day star nearby.
+        const d = Math.hypot(sx - cx, sy - cy) + (wordSet.has(i) ? 14 : 0);
         if (d < bestD) { bestD = d; best = i; }
       }
       return best;
@@ -459,7 +465,7 @@ function LifeCloud({
       el.removeEventListener("wheel", onWheel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, camera, milestoneIdx, todayIndex, onSelect, guideIndices, personalIndices, memoryIndices]);
+  }, [gl, camera, milestoneIdx, todayIndex, onSelect, guideIndices, personalIndices, memoryIndices, wordIndices]);
 
   // --- Frame loop ---------------------------------------------------------
   const fv = useMemo(() => ({ to: new THREE.Vector3(), at: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), q0: new THREE.Quaternion() }), []);

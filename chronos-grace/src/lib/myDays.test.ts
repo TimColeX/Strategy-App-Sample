@@ -37,3 +37,19 @@ describe("days that matter", () => {
     expect(mergeDays([wedding], [{ ...wedding, id: "z" }, grad]).map((d) => d.id)).toEqual(["b", "a"]);
   });
 });
+
+import { chaptersOnDay, describeReading, streakGlow } from "./bibleMoments";
+describe("bible moments", () => {
+  it("lists what was read on a day, runs joined", () => {
+    const at = new Date(2026, 11, 1, 9).getTime(), other = new Date(2026, 10, 1, 9).getTime();
+    const done = { "1:1": { r: at }, "1:2": { r: at }, "1:3": { l: at }, "19:23": { l: at }, "43:3": { r: other } };
+    const list = chaptersOnDay(done, "2026-12-01");
+    expect(list).toHaveLength(4);
+    expect(describeReading(list)).toEqual(["Genesis 1–3", "Psalm 23 (heard)"]);
+  });
+  it("glows with the streak, softer before today's reading", () => {
+    expect(streakGlow({ current: 0, today: false })).toBe(0);
+    expect(streakGlow({ current: 7, today: true })).toBe(1);
+    expect(streakGlow({ current: 2, today: false })).toBeLessThan(streakGlow({ current: 2, today: true }));
+  });
+});

@@ -51,6 +51,8 @@ import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
 import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
+import { chaptersOnDay, streakGlow, takeBibleMilestone, type BibleMilestone } from "./lib/bibleMoments";
+import { BibleMomentView, WordDaySheet } from "./components/BibleMoments";
 
 
 type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
@@ -116,6 +118,9 @@ export default function App() {
   const [dayEdit, setDayEdit] = useState<{ day?: MyDay; initialDate?: string; focus?: boolean } | null>(null);
   const [daySheet, setDaySheet] = useState<MyDay | null>(null);
   const myDays = useMyDays();
+  // Bible moments: a Word star tapped (its date), and a journey milestone being celebrated.
+  const [wordDay, setWordDay] = useState<string | null>(null);
+  const [bibleMoment, setBibleMoment] = useState<BibleMilestone | null>(null);
   const [justOnboarded, setJustOnboarded] = useState(false);
   const stopSpeech = useRef<(() => void) | null>(null);
   const pulse = useRef(0);
@@ -187,7 +192,7 @@ export default function App() {
     if (dialog) ro.observe(dialog);
     window.addEventListener("resize", measure);
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [overlay, expanded, tab, !!daySheet, !!dayEdit]);
+  }, [overlay, expanded, tab, !!daySheet, !!dayEdit, !!wordDay]);
 
   const updateProfile = (p: UserProfile) => {
     // A corrected birth date reaches everyone you share it with.
@@ -283,6 +288,10 @@ export default function App() {
   const personalIndices = useMemo(() => upcoming(myDays, today).map(dayIdx).filter((i) => i > todayIndex && i < total),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [myDays, todayISO, profile?.birthDate, total]);
+  // Days in the Word: gold, twinkling stars.
+  const wordIndices = useMemo(() => (birth ? journeyState.days.map((iso) => { const d = parseISODate(iso); return d ? diffDays(birth, d) : -1; }).filter((i) => i >= 0 && i < todayIndex) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [journeyState.days, profile?.birthDate, todayIndex]);
   const memoryIndices = useMemo(() => memories(myDays, today).map(dayIdx).filter((i) => i >= 0 && i < todayIndex),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [myDays, todayISO, profile?.birthDate]);
@@ -358,7 +367,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [milestones, dayNumber, inclusive, total, profile?.birthDate, personalIndices]);
 
-  const selectedIndex = daySheet ? dayIdx(daySheet) : overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : found ? found.index : -100;
+  const selectedIndex = wordDay && birth ? diffDays(birth, parseISODate(wordDay)!) : daySheet ? dayIdx(daySheet) : overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : found ? found.index : -100;
   const searchCtx = useMemo(() => (birth ? { birth, today, inclusive, maxIndex: total - 1 } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [profile?.birthDate, todayISO, inclusive, total]);
@@ -405,6 +414,12 @@ export default function App() {
     const mine = myDays.find((d) => dayIdx(d) === index);
     if (mine) { openMyDay(mine); return; }
     const dn = index + (inclusive ? 1 : 0);
+    // A milestone star wins over a Word star on the same day; otherwise a Word star opens its reading.
+    if (birth && index < todayIndex && wordIndices.includes(index) && !details.some((d) => d.dayNumber === dn)) {
+      setWordDay(toISO(addDays(birth, index)));
+      scene.current?.focus(index, true);
+      return;
+    }
     if (index === todayIndex) {
       const m = milestoneToday ?? { dayNumber: dn, kind: "round" as const, title: "Today", subtitle: "The day you are living now", date: today, age, daysRemaining: 0 };
       openMilestone(m);
@@ -413,7 +428,7 @@ export default function App() {
     const m = details.find((d) => d.dayNumber === dn);
     if (m) openMilestone(m);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inclusive, todayIndex, details, milestoneToday, today, age, openMilestone, myDays]);
+  }, [inclusive, todayIndex, details, milestoneToday, today, age, openMilestone, myDays, wordIndices]);
 
   /** Search picked a day: the row becomes a point of light that flies to the star while the camera travels there. */
   const flyToDay = (hit: DayHit, from: DOMRect) => {
@@ -440,7 +455,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !bibleMoment && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
     if (!canVisit) return;
@@ -505,6 +520,17 @@ export default function App() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer]);
+
+  // A Bible milestone (10%, 25%, 50%, the New Testament, the whole Bible): celebrated once, on Home, when nothing else is open.
+  useEffect(() => {
+    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || bibleMoment) return;
+    const t = setTimeout(() => {
+      const m = takeBibleMilestone(journey.percent, journeyState.done, journeyState.startedAt);
+      if (m) setBibleMoment(m);
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, !!bibleMoment, journey.percent]);
 
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
@@ -662,6 +688,7 @@ export default function App() {
         personalIndices={personalIndices}
         memoryIndices={memoryIndices}
         todaySpecial={!!todayDay}
+        wordIndices={wordIndices}
         revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
         breathing={speaking !== "playing"}
         reducedMotion={reducedMotion}
@@ -936,7 +963,7 @@ export default function App() {
       {profile && bibleVisited && (
         <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
-      {profile && <TabBar tab={tab} onChange={goTab} />}
+      {profile && <TabBar tab={tab} onChange={goTab} bibleGlow={streakGlow(streak(journeyState.days))} />}
       <AnimatePresence>
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
       </AnimatePresence>
@@ -967,6 +994,23 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {wordDay && birth && (
+          <WordDaySheet key={`wd-${wordDay}`} iso={wordDay} dayNumber={daysLived(birth, parseISODate(wordDay)!, inclusive)} readings={chaptersOnDay(journeyState.done, wordDay)}
+            onClose={() => { setWordDay(null); scene.current?.focus(todayIndex, view === "today"); }}
+            onContinue={() => { setWordDay(null); goTab("bible"); }} />
+        )}
+        {bibleMoment && (
+          <BibleMomentView key={`bm-${bibleMoment.key}`} moment={bibleMoment} percent={journey.percent} chapters={journey.chapters} reducedMotion={reducedMotion}
+            onClose={() => setBibleMoment(null)}
+            onShare={async () => {
+              const m = bibleMoment;
+              flash("Preparing your card…");
+              const blob = await renderVerseCard({ text: m.text, reference: m.ref, translation: "KJV", sceneSnapshot: scene.current?.snapshot() ?? null });
+              const r = await shareOrDownload(blob, `✨ ${m.title}: I've now read ${formatPercent(journey.percent)} of the Bible with ${APP_NAME}.\n\n“${m.text}” ${m.ref} (KJV)\n\n${SHARE_SIGNOFF}`, "bible-journey.png");
+              if (r !== "cancelled") track("share", { kind: "bible_milestone" });
+              if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
+            }} />
+        )}
         {daySheet && birth && !dayEdit && (
           <MyDaySheet key={`ds-${daySheet.id}`} day={daySheet} birth={birth} today={today} inclusive={inclusive}
             onClose={() => { setDaySheet(null); scene.current?.focus(todayIndex, view === "today"); }}

@@ -41,7 +41,7 @@ const db = () => {
 };
 
 export async function sendSignInLink(email: string) {
-  const redirect = `${location.origin}${location.pathname}?admin`;
+  const redirect = `${location.origin}/admin/`;
   const { error } = await db().auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { emailRedirectTo: redirect, shouldCreateUser: true } });
   if (error) throw error;
 }

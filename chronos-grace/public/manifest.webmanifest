@@ -1,0 +1,30 @@
+{
+  "id": "/",
+  "name": "ASTARiNUS",
+  "short_name": "ASTARiNUS",
+  "description": "Every day you have lived is a star. Today is your day star.",
+  "theme_color": "#07090F",
+  "background_color": "#07090F",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": ".",
+  "scope": "./",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

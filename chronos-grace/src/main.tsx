@@ -22,22 +22,15 @@ const card = /^#\/card\/([0-9a-f-]{36})$/i.exec(location.hash);
 const unsub = /^#\/unsubscribe\/([0-9a-f-]{36})(?:\/([a-z]+))?$/i.exec(location.hash);
 // The admin lives at ?admin (or #/admin); Supabase adds its sign-in tokens to the hash.
 const admin = new URLSearchParams(location.search).has("admin") || /^#\/admin\b/.test(location.hash);
-// The admin is its own Home Screen app: its own name, icon and start address (/?admin).
-// Safari and Chrome read these when "Add to Home Screen" is tapped.
-if (admin) {
-  const set = (sel: string, make: () => HTMLElement, attr: string, value: string) => {
-    const el = document.head.querySelector(sel) ?? document.head.appendChild(make());
-    el.setAttribute(attr, value);
-  };
-  set('link[rel="manifest"]', () => Object.assign(document.createElement("link"), { rel: "manifest" }), "href", "/admin.webmanifest");
-  set('link[rel="apple-touch-icon"]', () => Object.assign(document.createElement("link"), { rel: "apple-touch-icon" }), "href", "/admin-apple-touch-icon.png");
-  set('meta[name="apple-mobile-web-app-title"]', () => Object.assign(document.createElement("meta"), { name: "apple-mobile-web-app-title" }), "content", "Admin");
-  document.title = "ASTARiNUS Admin";
-}
 window.addEventListener("hashchange", () => location.reload());
 
+// The admin has its own page now (/admin/, its own Home Screen app); old ?admin links go there,
+// keeping any sign-in tokens Supabase added after "#".
+const toAdmin = admin && !location.pathname.includes("/admin/");
+if (toAdmin) location.replace(`${location.origin}/admin/${location.hash}`);
+
 // astarinus.com: save days carried from the old address. The old address: send people on.
-const leaving = importFromLink() || redirectFromOldAddress();
+const leaving = toAdmin || importFromLink() || redirectFromOldAddress();
 
 if (!leaving) createRoot(document.getElementById("root")!).render(
   <StrictMode>

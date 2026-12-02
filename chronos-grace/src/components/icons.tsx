@@ -94,7 +94,13 @@ export const Mark = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
   </svg>
 );
-/** A coin stamped with the ASTARiNUS star: support / give a gift. */
+/** A heart: support / give a gift. */
+export const IconHeart = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M12 19.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.1a4.2 4.2 0 0 1 7.5 2.4c0 5.4-7.5 10-7.5 10z" />
+  </svg>
+);
+/** A coin stamped with the ASTARiNUS star (no longer used on Home). */
 export const IconCoin = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <circle cx="12" cy="12" r="8.5" />

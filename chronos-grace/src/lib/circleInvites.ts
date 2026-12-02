@@ -76,7 +76,7 @@ export async function getShareInfo(token: string): Promise<ShareInfo | null> {
   return ((data ?? []) as ShareInfo[])[0] ?? null;
 }
 
-/** Who you share your birthday with (shares linked to your account). */
+/** Who can see your birthday (shares linked to your account). */
 export interface MyShare { inviter_name: string; shared_at: string; remove_token: string }
 export async function myShares(): Promise<MyShare[]> {
   const sb = need();

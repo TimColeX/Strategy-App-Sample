@@ -58,7 +58,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
         <div className="text-center">
           <h1 className="font-serif text-[34px] leading-tight text-star">Thank you, {info.invitee_name}.</h1>
           <p className="mt-3 text-slate-400">{info.inviter_name} can now celebrate your birthday and your milestone days with you.</p>
-          {me && mode === "me" && <p className="mt-2 text-sm text-slate-400">You'll find it in your Circle under “You share your birthday with”, where you can stop sharing any time.</p>}
+          {me && mode === "me" && <p className="mt-2 text-sm text-slate-400">You'll find {info.inviter_name} in your Circle under “Who can see your birthday”, where you can stop sharing any time.</p>}
         </div>
         <div className="glass mt-8 rounded-3xl p-5 text-sm">
           <p className="text-slate-300">Keep this private link if you ever want to remove your birthday:</p>
@@ -270,8 +270,8 @@ export function GuestCircleRemove({ token }: { token: string }) {
       ) : shared ? (
         <div className="text-center">
           <p className="text-[11px] uppercase tracking-[0.26em] text-slate-400">Hello {shared.invitee_name}</p>
-          <h1 className="mt-2 font-serif text-[30px] leading-tight text-star">You shared your birthday with {shared.inviter_name}</h1>
-          <p className="mt-2 text-sm text-slate-400">on {when}, so {shared.inviter_name} can bless you on your special days.</p>
+          <h1 className="mt-2 font-serif text-[30px] leading-tight text-star">{shared.inviter_name} can see your birthday</h1>
+          <p className="mt-2 text-sm text-slate-400">You shared it on {when}, so {shared.inviter_name} can bless you on your special days. They see the month and day only, never the year.</p>
           {days > 0 && (
             <div className="mt-7 rounded-3xl border border-gold/20 bg-gold/[0.05] px-5 py-5">
               <p className="text-[11px] tracking-[0.24em] text-gold">YOU HAVE LIVED</p>

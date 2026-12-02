@@ -380,7 +380,7 @@ function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: stri
   return <SignedCardPanel honoree={row.member.name} organizer={organizerName} memberKey={row.member.id} occasion={occasion} flash={flash} />;
 }
 
-/** "You share your birthday with": invites you accepted from this account, each with Stop sharing. */
+/** "Who can see your birthday": invites you accepted from this account, each with Stop sharing. */
 function SharingWith({ flash }: { flash: (m: string) => void }) {
   const [list, setList] = useState<MyShare[] | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -401,7 +401,7 @@ function SharingWith({ flash }: { flash: (m: string) => void }) {
   };
   return (
     <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4">
-      <p className="text-sm text-slate-200">You share your birthday with</p>
+      <p className="text-sm text-slate-200">Who can see your birthday</p>
       <p className="mt-0.5 text-xs text-slate-500">They see the month and day only, never the year.</p>
       <ul className="mt-3 divide-y divide-white/5">
         {list.map((s) => (

@@ -13,6 +13,7 @@ import { ambient } from "./lib/ambient";
 import { addDays, ageOn, daysLived, diffDays, fmt, formatAge, formatDate, localToday, parseISODate, toISO, YMD } from "./lib/dates";
 import { MilestoneDetail, allMilestones, detail, nextMilestone } from "./lib/milestones";
 import { scriptureForDay, scriptureForMilestone } from "./lib/scripture";
+import { eraseThisDevice } from "./lib/erase";
 import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
 import { dailyBlessing, shareMessage } from "./lib/blessing";
 import { speak, speechSupported } from "./lib/speech";
@@ -61,7 +62,7 @@ type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { 
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
 /** Opened at astarinus.com/#newyear: preview the New Year moment. */
-const WANTS_NEW_YEAR_PREVIEW = typeof location !== "undefined" && location.hash === "#newyear";
+let WANTS_NEW_YEAR_PREVIEW = typeof location !== "undefined" && location.hash === "#newyear";
 
 function useToday(): YMD {
   const [iso, setIso] = useState(() => toISO(localToday()));
@@ -578,7 +579,8 @@ export default function App() {
   useEffect(() => {
     if (!profile || !WANTS_NEW_YEAR_PREVIEW) return;
     if (location.hash === "#newyear") history.replaceState(null, "", location.pathname + location.search);
-    const t = setTimeout(() => startNewYear(today.m === 1 ? today.y : today.y + 1, false), 1500);
+    // Once only: not again after starting over.
+    const t = setTimeout(() => { WANTS_NEW_YEAR_PREVIEW = false; startNewYear(today.m === 1 ? today.y : today.y + 1, false); }, 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!profile]);
@@ -1020,7 +1022,7 @@ export default function App() {
       )}
       {profile && tab === "you" && (
         <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile}
-          onReset={() => { clearProfile(); updateCircle([]); setProfile(null); setOverlay(null); setTab("home"); void supabase?.auth.signOut().catch(() => {}); }}
+          onReset={() => { clearProfile(); updateCircle([]); void eraseThisDevice(); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}

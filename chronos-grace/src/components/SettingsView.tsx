@@ -100,9 +100,14 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle, days that matter and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
         </div>
         {confirmReset ? (
+          <div className="space-y-2">
+          <p className="text-center text-[12.5px] leading-snug text-slate-400">{profile.email
+            ? "This erases everything on this phone and signs you out. Your account keeps your days; sign in again to bring them back."
+            : "This erases your days, Circle, days that matter and Bible journey from this phone. It can't be undone."}</p>
           <div className="flex gap-2">
             <button onClick={() => setConfirmReset(false)} className="btn-ghost flex-1">Keep</button>
             <button onClick={onReset} className="flex-1 rounded-full bg-red-500/20 px-5 py-3 text-sm font-medium text-red-200">Erase everything</button>
+          </div>
           </div>
         ) : (
           <button onClick={() => setConfirmReset(true)} className="btn-ghost w-full text-slate-400">Start over</button>

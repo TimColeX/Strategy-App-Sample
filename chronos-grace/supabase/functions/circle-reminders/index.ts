@@ -48,7 +48,9 @@ Deno.serve(async (req) => {
   for (const row of (due ?? []) as (Sub & { for_date: string; lines: string[] })[]) {
     if (!row.lines?.length) continue;
     const body = row.lines.length === 1 ? `${row.lines[0]}. Send a blessing on the day.` : row.lines.slice(0, 4).join(" · ") + (row.lines.length > 4 ? ` · and ${row.lines.length - 4} more` : "");
-    count(await send(row, { title: "Tomorrow in your Circle", body, tag: `remind-${row.for_date}`, url: "./#/circle" }), "reminders");
+    // Lines starting with ✦ are the person's own days that matter; the rest are the Circle's.
+    const own = row.lines.every((l) => l.startsWith("✦"));
+    count(await send(row, { title: own ? "A day that matters" : "Tomorrow in your Circle", body: own ? body.replace(/^✦ /, "").replace(/\. Send a blessing on the day\.$/, ".") : body, tag: `remind-${row.for_date}`, url: own ? "./" : "./#/circle" }), "reminders");
   }
 
   const { data: joins, error: e2 } = await db.rpc("push_take_joins");

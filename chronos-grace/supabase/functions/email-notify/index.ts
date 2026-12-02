@@ -73,12 +73,42 @@ const verseBlock = (ref: string, text: string) =>
   `<p style="margin:18px 0 0;padding:14px 16px;border-left:2px solid #F5B041;background:rgba(245,176,65,.06);font-family:Georgia,serif;font-style:italic;color:#FFF3D6">“${esc(text)}”<br><span style="font-family:Inter,Arial,sans-serif;font-style:normal;font-size:12px;color:#F5B041">${esc(ref)}</span></p>`;
 const longDate = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+/** The verse for a day that matters, chosen from its name (same rules as src/lib/myDays.ts). */
+function dayVerse(name: string): [string, string] {
+  const n = name.toLowerCase();
+  if (/wedding|marri|engag|vows/.test(n)) return ["Ecclesiastes 4:9, 12", "Two are better than one; because they have a good reward for their labour. … and a threefold cord is not quickly broken."];
+  if (/baby|born|birth|due\b|pregnan|christening|dedication/.test(n)) return ["Psalm 127:3", "Lo, children are an heritage of the LORD: and the fruit of the womb is his reward."];
+  if (/home|house|move|moving|flat|apartment/.test(n)) return ["Proverbs 24:3", "Through wisdom is an house builded; and by understanding it is established."];
+  if (/graduat|exam|degree|school|university|college/.test(n)) return ["Proverbs 3:5–6", "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths."];
+  if (/ordin|ministry|pastor|mission|baptis|called/.test(n)) return ["Isaiah 6:8", "Also I heard the voice of the Lord, saying, Whom shall I send, and who will go for us? Then said I, Here am I; send me."];
+  if (/anniversar|years/.test(n)) return ["Lamentations 3:22–23", "His compassions fail not. They are new every morning: great is thy faithfulness."];
+  return ["Isaiah 43:19", "Behold, I will do a new thing; now it shall spring forth; shall ye not know it?"];
+}
+
 interface Due { user_id: string; email: string; name: string; kind: "milestone" | "circle" | "weekly" | "missyou"; key: string; data: Record<string, unknown> }
 
 function compose(d: Due): { subject: string; html: string } {
   const name = esc(d.name);
   const unsub = `${SITE}/#/unsubscribe/${d.data.unsubscribe}/${d.kind}`;
   const day = Number(d.data.day ?? d.data.today_n);
+  if (d.kind === "milestone" && d.data.myday) {
+    // A day that matters, chosen by the person (a wedding, a birth): a week before and on the day.
+    const what = String(d.data.myday), nm = esc(what);
+    const why = d.data.why ? `<p style="margin:14px 0 0;font-family:Georgia,serif;font-style:italic;font-size:17px;color:#FFE4DA">“${esc(String(d.data.why))}”</p>` : "";
+    const week = d.data.when === "week";
+    const [ref, text] = dayVerse(what);
+    return {
+      subject: week ? `${what} is a week away ✦` : `Today: ${what} ✦`,
+      html: layout({
+        pre: week ? `${what} is on ${longDate(String(d.data.date))}.` : `Today is the day: ${what}.`,
+        title: week ? `${nm} is a week away` : `Today: ${nm}`,
+        body: (week
+          ? `<p style="margin:0">${name}, <b style="color:#FFF3D6">${nm}</b> is on <b style="color:#FFF3D6">${longDate(String(d.data.date))}</b>. You'll be on Day ${fmt(day)}.</p>`
+          : `<p style="margin:0">${name}, today is the day you've been waiting for: <b style="color:#FFF3D6">${nm}</b>, Day ${fmt(day)} of your life.</p><p>Your verse and blessing for today are waiting for you.</p>`) + why + (week ? "" : verseBlock(ref, text)),
+        cta: week ? "See your day" : "Open your day", href: SITE, unsub, kindName: "milestone emails",
+      }),
+    };
+  }
   if (d.kind === "milestone") {
     const title = milestone(day) ?? `Day ${fmt(day)}`;
     const week = d.data.when === "week";

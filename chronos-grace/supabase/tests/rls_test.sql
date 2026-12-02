@@ -489,3 +489,22 @@ do $$ begin
 end $$;
 reset role;
 \echo MUTUAL MATCH TESTS PASSED
+
+-- Days that matter: in the backup, emailed a week before and on the day
+reset role;
+do $$ declare uid uuid; n int; begin
+  insert into auth.users (id, email, email_confirmed_at) values ('d1d1d1d1-0000-0000-0000-000000000001', 'days@example.com', now()) returning id into uid;
+  insert into profiles (user_id, name, birth_date, tz) values (uid, 'Rotimi', '1976-05-15', 'UTC');
+  insert into user_backup (user_id, days, days_at) values (uid,
+    jsonb_build_array(jsonb_build_object('id', 'w1', 'name', 'Our wedding', 'date', (current_date + 7)::text, 'why', 'The day we become one.'),
+                      jsonb_build_object('id', 'b1', 'name', 'Baby is due', 'date', current_date::text),
+                      jsonb_build_object('id', 'x', 'name', 'bad', 'date', 'soon')), 1);
+  select count(*) into n from email_due(now() + interval '8 hours') where user_id = uid and key like 'myday:%';
+  -- 07:00+ local is needed; check both kinds appear at a time after 7 am UTC
+  select count(*) into n from email_due(date_trunc('day', now()) + interval '9 hours') where user_id = uid and key like 'myday:%';
+  if n <> 2 then raise exception 'expected 2 day-that-matters emails, got %', n; end if;
+  if not exists (select 1 from email_due(date_trunc('day', now()) + interval '9 hours') where user_id = uid and key = 'myday:w1:' || (current_date + 7) || ':week' and data->>'myday' = 'Our wedding') then raise exception 'week email missing'; end if;
+  insert into email_log (user_id, kind, key) values (uid, 'milestone', 'myday:b1:' || current_date || ':day');
+  if exists (select 1 from email_due(date_trunc('day', now()) + interval '9 hours') where user_id = uid and key like 'myday:b1:%') then raise exception 'sent twice'; end if;
+end $$;
+\echo DAYS THAT MATTER TESTS PASSED

@@ -465,3 +465,27 @@ do $$ begin begin perform 1 from user_backup; raise exception 'anon read backups
 reset role;
 do $$ begin if (select jsonb_array_length(circle) from user_backup where user_id = '11111111-1111-1111-1111-111111111111') <> 1 then raise exception 'backup changed by a stranger'; end if; end $$;
 \echo BACKUP TESTS PASSED
+
+-- Both-ways matching by account
+-- user 1 (Rotimi) invites user 2 (Adam); Adam accepts signed in. Adam invites Rotimi; Rotimi accepts signed in.
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into circle_invites (id, inviter_name, invitee_name) values ('abababab-0000-0000-0000-000000000001', 'Rotimi', 'Adam K.');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+insert into circle_invites (id, inviter_name, invitee_name) values ('abababab-0000-0000-0000-000000000002', 'Adam', 'Rotimi');
+do $$ begin perform circle_invite_accept('abababab-0000-0000-0000-000000000001', '1990-03-03'); end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ declare r record; begin
+  if (select count(*) from circle_mutual() where invite_id = 'abababab-0000-0000-0000-000000000001') <> 0 then raise exception 'matched before Rotimi shared'; end if;
+  perform circle_invite_accept('abababab-0000-0000-0000-000000000002', '1976-05-15');
+  select * into r from circle_mutual() where invite_id = 'abababab-0000-0000-0000-000000000001';
+  if r.remove_token is null then raise exception 'not matched by account (names differ: Adam K. / Adam)'; end if;
+  if r.remove_token <> (select remove_token from circle_my_shares() where inviter_name = 'Adam') then raise exception 'matched the wrong share'; end if;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  if (select count(*) from circle_mutual() where invite_id = 'abababab-0000-0000-0000-000000000002') <> 1 then raise exception 'Adam''s side not matched'; end if;
+  if exists (select 1 from circle_mutual() where invite_id = 'abababab-0000-0000-0000-000000000001') then raise exception 'saw someone else''s invite'; end if;
+end $$;
+reset role;
+\echo MUTUAL MATCH TESTS PASSED

@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { circleInviteLink, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type MyShare } from "../lib/circleInvites";
+import { circleInviteLink, circleMutual, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
 import { GROUPS, groupOf, guessGroup, type CircleGroup } from "../lib/circleGroups";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
@@ -140,11 +140,16 @@ export function CircleView({
   const [filter, setFilter] = useState<CircleGroup | null>(null);
   const [query, setQuery] = useState("");
   const [sharers, setSharers] = useState<MyShare[]>([]);
+  const [mutual, setMutual] = useState<Mutual[]>([]);
   const today = localToday();
   const todayISO = toISO(today);
 
   // People who can see your birthday (shares linked to your account).
-  const loadSharers = () => { if (invitesAvailable()) myShares().then(setSharers).catch(() => setSharers([])); };
+  const loadSharers = () => {
+    if (!invitesAvailable()) return;
+    myShares().then(setSharers).catch(() => setSharers([]));
+    circleMutual().then(setMutual).catch(() => setMutual([]));
+  };
   useEffect(loadSharers, []);
 
   // Refresh friends who shared their birthday through an invite.
@@ -193,13 +198,28 @@ export function CircleView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, inclusive, todayISO]);
 
-  // Match "who can see your birthday" to the people in your Circle (by name), so nobody is listed twice.
-  const sharerFor = (m: CircleMember) => sharers.find((s) => norm(s.inviter_name) === norm(m.name));
+  // Match "who can see your birthday" to the people in your Circle, so nobody is listed twice:
+  // by account first (your invite and theirs accepted while signed in), then by name for the rest.
+  const { sharerFor, unmatched } = useMemo(() => {
+    const byToken = new Map(sharers.map((s) => [s.remove_token, s]));
+    const claimed = new Set<string>();
+    const match = new Map<string, MyShare>();
+    for (const m of members) {
+      const mu = m.invite && mutual.find((x) => x.invite_id === m.invite!.id);
+      const s = mu ? byToken.get(mu.remove_token) : undefined;
+      if (s) { match.set(m.id, s); claimed.add(s.remove_token); }
+    }
+    for (const m of members) {
+      if (match.has(m.id)) continue;
+      const s = sharers.find((x) => !claimed.has(x.remove_token) && norm(x.inviter_name) === norm(m.name));
+      if (s) { match.set(m.id, s); claimed.add(s.remove_token); }
+    }
+    return { sharerFor: (m: CircleMember) => match.get(m.id), unmatched: sharers.filter((s) => !claimed.has(s.remove_token)) };
+  }, [members, sharers, mutual]);
   const badgeFor = (row: Row): BadgeKind | null => {
     if (row.type === "pending") return row.member.invite?.state === "expired" ? "expired" : "waiting";
     return sharerFor(row.member) ? "both" : null;
   };
-  const unmatched = sharers.filter((s) => !members.some((m) => norm(m.name) === norm(s.inviter_name)));
 
   const remove = (m: CircleMember) => {
     if (m.invite && invitesAvailable()) void deleteCircleInvite(m.invite.id).catch(() => {});

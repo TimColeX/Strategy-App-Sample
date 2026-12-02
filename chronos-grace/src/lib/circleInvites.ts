@@ -87,6 +87,20 @@ export async function myShares(): Promise<MyShare[]> {
   return (data ?? []) as MyShare[];
 }
 
+/**
+ * For your invites that someone accepted while signed in: your own share with that same
+ * person, if any (matched by account on the server, so different spellings of a name still match).
+ */
+export interface Mutual { invite_id: string; remove_token: string; shared_at: string }
+export async function circleMutual(): Promise<Mutual[]> {
+  const sb = need();
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) return [];
+  const { data, error } = await sb.rpc("circle_mutual");
+  if (error) throw error;
+  return (data ?? []) as Mutual[];
+}
+
 /** You corrected your birth date: the people you share with follow. */
 export async function updateMySharedBirth(birthISO: string) {
   const sb = need();

@@ -53,11 +53,16 @@ import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDa
 import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
 import { chaptersOnDay, streakGlow, takeBibleMilestone, type BibleMilestone } from "./lib/bibleMoments";
 import { BibleMomentView, WordDaySheet } from "./components/BibleMoments";
+import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
+import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 
 
 type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
+/** Opened at astarinus.com/#newyear: preview the New Year moment. */
+const WANTS_NEW_YEAR_PREVIEW = typeof location !== "undefined" && location.hash === "#newyear";
+
 function useToday(): YMD {
   const [iso, setIso] = useState(() => toISO(localToday()));
   useEffect(() => {
@@ -121,6 +126,10 @@ export default function App() {
   // Bible moments: a Word star tapped (its date), and a journey milestone being celebrated.
   const [wordDay, setWordDay] = useState<string | null>(null);
   const [bibleMoment, setBibleMoment] = useState<BibleMilestone | null>(null);
+  // New Year: the moment (which year it welcomes), and the last-seconds countdown on 31 December.
+  const [newYear, setNewYear] = useState<number | null>(null);
+  const [countdownSec, setCountdownSec] = useState<number | null>(null);
+  const [eveMs, setEveMs] = useState(0);
   const [justOnboarded, setJustOnboarded] = useState(false);
   const stopSpeech = useRef<(() => void) | null>(null);
   const pulse = useRef(0);
@@ -455,7 +464,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !bibleMoment && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
     if (!canVisit) return;
@@ -523,14 +532,72 @@ export default function App() {
 
   // A Bible milestone (10%, 25%, 50%, the New Testament, the whole Bible): celebrated once, on Home, when nothing else is open.
   useEffect(() => {
-    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || bibleMoment) return;
+    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || bibleMoment || newYear || countdownSec) return;
     const t = setTimeout(() => {
       const m = takeBibleMilestone(journey.percent, journeyState.done, journeyState.startedAt);
       if (m) setBibleMoment(m);
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, !!bibleMoment, journey.percent]);
+  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, !!bibleMoment, journey.percent, newYear, countdownSec]);
+
+  // --- New Year ------------------------------------------------------------
+  const startNewYear = (year: number, mark = true) => {
+    if (mark) markNewYearSeen(year);
+    setExpanded(false); setOverlay(null); setFound(null); setSearchOpen(false); setAboutOpen(false);
+    setTab("home");
+    setNewYear(year);
+    setTimeout(() => scene.current?.focus(todayIndex, false), 50);
+  };
+  // 31 December: hours left in the header, then the last ten seconds counted down, then midnight.
+  useEffect(() => {
+    if (!profile || !isNewYearsEve(today)) { setEveMs(0); setCountdownSec(null); return; }
+    const year = today.y + 1;
+    const tick = () => {
+      const ms = msToMidnight();
+      setEveMs(ms);
+      if (ms <= 10_500 && ms > 400) setCountdownSec(Math.max(1, Math.ceil(ms / 1000)));
+      else if (ms <= 400 || ms > 23 * 3600_000) {
+        setCountdownSec(null);
+        if (ms <= 400 && !newYearSeen(year)) startNewYear(year);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, todayISO]);
+  // 1–7 January: the first time the app is opened (if midnight was missed).
+  useEffect(() => {
+    if (!profile || !inNewYearWeek(today) || newYearSeen(today.y) || needsAccount || justOnboarded || touring || newYear) return;
+    const t = setTimeout(() => startNewYear(today.y), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, todayISO, needsAccount, justOnboarded, touring]);
+  // A preview at any time: astarinus.com/#newyear
+  useEffect(() => {
+    if (!profile || !WANTS_NEW_YEAR_PREVIEW) return;
+    if (location.hash === "#newyear") history.replaceState(null, "", location.pathname + location.search);
+    const t = setTimeout(() => startNewYear(today.m === 1 ? today.y : today.y + 1, false), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile]);
+  const toggleNewYearBlessing = () => {
+    if (speaking !== "idle") { stopSpeech.current?.(); return; }
+    if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
+    setSpeaking("loading");
+    stopSpeech.current = speak(newYearBlessingText(), pulse, {
+      onStart: (recorded) => { setSpeaking("playing"); track("blessing_played", { recorded }); },
+      onEnd: () => { setSpeaking("idle"); stopSpeech.current = null; },
+    }, NEW_YEAR_LINES.map((l) => l.text));
+  };
+  const shareNewYear = async (year: number) => {
+    flash("Preparing your card…");
+    const blob = await renderVerseCard({ text: NEW_YEAR_VERSE.text, reference: NEW_YEAR_VERSE.ref, translation: "KJV", sceneSnapshot: scene.current?.snapshot() ?? null });
+    const r = await shareOrDownload(blob, `✨ Happy New Year! A word for ${year}:\n\n“${NEW_YEAR_VERSE.text}” ${NEW_YEAR_VERSE.ref} (KJV)\n\n${SHARE_SIGNOFF}`, `new-year-${year}.png`);
+    if (r !== "cancelled") track("share", { kind: "verse_card" });
+    if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
+  };
 
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
@@ -740,7 +807,9 @@ export default function App() {
                     {fmt(found ? found.dayNumber : shownDay)}
                   </motion.p>
                 </AnimatePresence>
-                <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : formatAge(age)}</p>
+                <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : eveMs > 0
+                  ? <>{formatAge(age)} · <span className="text-gold">{eveMs >= 3600_000 ? `${Math.floor(eveMs / 3600_000)}h ${Math.floor((eveMs % 3600_000) / 60_000)}m` : `${Math.ceil(eveMs / 60_000)} min`} until {today.y + 1}</span></>
+                  : formatAge(age)}</p>
                 {/* Parked on one star (a found day, or today's star): offer the way back out. */}
                 {(found || view === "today") && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
@@ -958,6 +1027,7 @@ export default function App() {
           onOpenBible={() => goTab("bible")}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
           morningLines={morningLines} flash={flash}
+          newYear={inNewYearWeek(today) ? () => startNewYear(today.y) : undefined}
           myDays={birth && <MyDaysCard days={myDays} birth={birth} today={today} inclusive={inclusive} onOpen={openMyDay} onAdd={() => setDayEdit({})} />} />
       )}
       {profile && bibleVisited && (
@@ -990,6 +1060,18 @@ export default function App() {
                 else snooze(p.kind);
               } catch { setNotify(null); flash("Couldn't turn that on. Please try again online."); }
             }} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {countdownSec !== null && !newYear && <NewYearCountdown key="cd" seconds={countdownSec} year={today.y + 1} />}
+        {newYear && birth && (
+          <NewYearMoment key={`ny-${newYear}`} year={newYear} dayNumber={dayNumber + (isNewYearsEve(today) && msToMidnight() < 60_000 ? 1 : 0)} reducedMotion={reducedMotion} speaking={speaking}
+            lastYearCount={(() => { const r = lastYearRange(birth, newYear); return Math.max(0, Math.min(r.to, todayIndex) - r.from + 1); })()}
+            onSweep={(ms) => { const r = lastYearRange(birth, newYear); if (r.count > 0) scene.current?.sweep(r.from, Math.min(r.to, todayIndex), ms); }}
+            onBlessing={toggleNewYearBlessing}
+            onShare={() => void shareNewYear(newYear)}
+            onClose={() => { if (speaking !== "idle") stopSpeech.current?.(); setNewYear(null); }} />
         )}
       </AnimatePresence>
 

@@ -29,6 +29,10 @@ attribute float aHalo;
 attribute float aMark;
 /** Twinkle strength for Word stars (0 under Reduce Motion). */
 uniform float uTwinkle;
+/** New Year: last year's stars light up in order. First and last index, the wave's position, and its strength (0 = off). */
+uniform vec2 uSweep;
+uniform float uSweepWave;
+uniform float uSweepOn;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -98,6 +102,15 @@ void main() {
     alpha = 1.0;
     spike = 1.0;
     facing = max(facing, 0.75);
+  }
+  // New Year: last year's days glow gold as the wave passes them, the newest brightest.
+  if (uSweepOn > 0.001 && aHalo < 0.5 && aIndex >= uSweep.x && aIndex <= min(uSweep.y, uSweepWave)) {
+    float fresh = clamp(1.0 - (uSweepWave - aIndex) / 20.0, 0.0, 1.0);
+    col = mix(col, mix(vec3(1.0, 0.72, 0.3), vec3(1.0, 0.95, 0.8), fresh), uSweepOn);
+    size = mix(size, max(size, 0.11 + 0.14 * fresh), uSweepOn);
+    if (fresh > 0.55 && uSweepOn > 0.5) spike = 1.0;   // the newest few sparkle as they light
+    alpha = mix(alpha, 1.0, uSweepOn);
+    facing = mix(facing, 1.0, uSweepOn);
   }
   if (revealedToday > 0.5) {
     col = mix(TODAY, vec3(1.0, 0.62, 0.52), uTodaySpecial);

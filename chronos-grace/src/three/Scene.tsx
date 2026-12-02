@@ -20,6 +20,8 @@ export interface SceneHandle {
   focus: (index: number, macro: boolean) => void;
   /** Snapshot the current canvas (for share cards). */
   snapshot: () => Snapshot | null;
+  /** New Year: light stars `from`..`to` in order over `ms`, hold, then fade over `fadeMs`. */
+  sweep: (from: number, to: number, ms: number, fadeMs?: number) => void;
 }
 
 export interface SceneProps {
@@ -252,7 +254,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTwinkle: { value: 1 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
         },
       }),
     [],
@@ -368,6 +370,7 @@ function LifeCloud({
   /** Until when to render at full frame rate (touches, flights, ripples). */
   const hotUntil = useRef(performance.now() + 3000);
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const sweepRef = useRef<{ from: number; to: number; start: number; ms: number; fadeMs: number } | null>(null);
 
   handle.current = {
     focus(index, macro) {
@@ -388,6 +391,10 @@ function LifeCloud({
       // A guiding star sits out in the void: stand a little further back.
       const dist = index > todayIndex ? 0.45 * Math.max(0.35, r) + 0.1 : 0.6 * r + 0.15;
       startFlight(local, dir, dist);
+    },
+    sweep(from, to, ms, fadeMs = 1800) {
+      sweepRef.current = { from, to, start: performance.now(), ms, fadeMs };
+      hotUntil.current = performance.now() + ms + fadeMs + 4000;
     },
     snapshot() {
       try {
@@ -506,6 +513,18 @@ function LifeCloud({
       else { u.uBloomWidth.value = 1; u.uReveal.value = todayIndex; r.duration = 0; }
     }
     u.uFlare.value = r.flareAt ? Math.exp(-(now - r.flareAt) / 900) : 0;
+    const sw = sweepRef.current;
+    if (sw) {
+      const e = now - sw.start;
+      const k = Math.min(1, Math.max(0, e / sw.ms));
+      (u.uSweep.value as THREE.Vector2).set(sw.from, sw.to);
+      u.uSweepWave.value = sw.from + (sw.to - sw.from + 20) * k;
+      // Fade in quickly, hold for 2 s after the wave reaches the end, then fade out.
+      const hold = sw.ms + 2000;
+      u.uSweepOn.value = e < 300 ? e / 300 : e < hold ? 1 : Math.max(0, 1 - (e - hold) / sw.fadeMs);
+      if (e > hold + sw.fadeMs) { sweepRef.current = null; u.uSweepOn.value = 0; }
+      hotUntil.current = Math.max(hotUntil.current, now + 200);
+    }
     if (u.uFlare.value > 0.01) hotUntil.current = Math.max(hotUntil.current, now + 200);
 
     // The Melody: one shared breath, 92–100% brightness over 6 seconds.

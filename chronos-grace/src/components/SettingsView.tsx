@@ -15,9 +15,11 @@ import { finish as finishPrompt } from "../lib/prompts";
 import { Page } from "./Page";
 import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
   /** The "Days that matter" card. */
   myDays?: ReactNode;
+  /** In the first week of January: play the New Year moment again. */
+  newYear?: () => void;
   onTour: () => void;
   /** The coming days' morning notifications, for the morning verse. */
   morningLines: () => MorningLine[];
@@ -55,6 +57,15 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
           </div>
         )}
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
+        {newYear && (
+          <button onClick={newYear} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3.5 text-left">
+            <span>
+              <span className="block text-slate-100">Your New Year moment</span>
+              <span className="block text-xs text-slate-500">Watch last year's stars light up again</span>
+            </span>
+            <span aria-hidden className="text-gold">↻</span>
+          </button>
+        )}
         {myDays}
         <BibleJourney onOpen={onOpenBible} />
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">

@@ -36,7 +36,7 @@ const dir = mkdtempSync(join(tmpdir(), "clips-"));
 const out = join(dir, "lib.mjs");
 await build({
   stdin: { contents: `export * from "./src/lib/clipLibrary.ts"; export * from "./src/lib/clips.ts"; export { dailyBlessing } from "./src/lib/blessing.ts"; export { scriptureForDay } from "./src/lib/scripture.ts";`, resolveDir: ROOT, loader: "ts" },
-  bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error",
+  bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error", define: { "import.meta.env": "{}" },
 });
 const lib = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true, force: true });

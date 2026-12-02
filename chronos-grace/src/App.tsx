@@ -28,6 +28,7 @@ import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
+import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
 import { accountsAvailable, loadCloudProfile, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
@@ -207,19 +208,26 @@ export default function App() {
       try {
         let unsaved = false;
         try { unsaved = localStorage.getItem(UNSAVED_KEY) === "1"; } catch { /* ignore */ }
-        if (unsaved) { await saveCloudProfile(cur); try { localStorage.removeItem(UNSAVED_KEY); } catch { /* ignore */ } return; }
-        const cp = await loadCloudProfile();
-        const now = profileRef.current;
-        if (!cp || !now?.email || (cp.name === now.name && cp.birth_date === now.birthDate)) return;
-        const next = { ...now, name: cp.name, birthDate: cp.birth_date };
-        setProfile(next); saveProfile(next);
-        flash("Updated from your account.");
+        if (unsaved) { await saveCloudProfile(cur); try { localStorage.removeItem(UNSAVED_KEY); } catch { /* ignore */ } }
+        else {
+          const cp = await loadCloudProfile();
+          const now = profileRef.current;
+          if (cp && now?.email && (cp.name !== now.name || cp.birth_date !== now.birthDate)) {
+            const next = { ...now, name: cp.name, birthDate: cp.birth_date };
+            setProfile(next); saveProfile(next);
+            flash("Updated from your account.");
+          }
+        }
+        // Then the Circle and the Bible.
+        await syncBackup({ circle: circleRef.current, setCircle: replaceCircle });
       } catch { /* offline: try next time */ }
       finally { busy = false; }
     };
     void sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
+    // Coming back: take what changed elsewhere. Leaving: save this device's latest reading and marks.
+    const onVisibility = () => { if (document.hidden) backupNow(); else void sync(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.email]);
   // A first name is needed (for cards and blessings); email is optional and offered later ("Keep your stars safe").
@@ -230,7 +238,18 @@ export default function App() {
     void markSeen().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.email]);
-  const updateCircle = (c: CircleMember[]) => { setCircle(c); saveCircle(c); };
+  // A Circle change on this device: kept here, and (with an email) sent to the account backup shortly after.
+  const backupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const circleRef = useRef<CircleMember[]>(circle);
+  circleRef.current = circle;
+  const replaceCircle = (c: CircleMember[]) => { circleRef.current = c; setCircle(c); saveCircle(c); };
+  const backupNow = () => { if (profileRef.current?.email) void syncBackup({ circle: circleRef.current, setCircle: replaceCircle }).catch(() => {}); };
+  const updateCircle = (c: CircleMember[]) => {
+    replaceCircle(c);
+    try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+    if (backupTimer.current) clearTimeout(backupTimer.current);
+    backupTimer.current = setTimeout(backupNow, 1500);
+  };
 
   // --- Derived life data --------------------------------------------------
   const birth = profile ? parseISODate(profile.birthDate) : null;

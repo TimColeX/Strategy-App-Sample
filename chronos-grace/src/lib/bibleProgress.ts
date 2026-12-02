@@ -39,6 +39,12 @@ function save(next: State) {
   listeners.forEach((l) => l());
 }
 
+/** The journey as the account backup stores it. */
+export interface ProgressSnapshot { done: Record<string, ChapterProgress>; startedAt: number; history: PastJourney[]; days: string[] }
+export const getProgress = (): ProgressSnapshot => ({ done: state.done, startedAt: state.startedAt, history: state.history, days: state.days });
+/** The account backup combined this device's journey with another's. */
+export function replaceProgress(p: ProgressSnapshot) { save({ ...state, ...p }); }
+
 const localDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
 export function markChapter(b: number, c: number, how: "read" | "listened") {

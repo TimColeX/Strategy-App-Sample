@@ -83,7 +83,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         <MorningVerse lines={morningLines} flash={flash} />
         <Toggle label="Show my day count when I share" hint="Off: your cards and messages leave out the day number, so they don't hint at your age." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
-          Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Your Circle is stored on this device; your name, birth date and email are kept with your account so we can send the emails you choose.
+          Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
         </div>
         {confirmReset ? (
           <div className="flex gap-2">

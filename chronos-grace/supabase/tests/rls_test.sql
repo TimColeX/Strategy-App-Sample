@@ -440,3 +440,28 @@ do $$ begin
   if (select sharer from circle_shared where invite_id = 'eeeeeeee-0000-0000-0000-000000000002') is not null then raise exception 'guest share linked'; end if;
 end $$;
 \echo LINKED SHARE TESTS PASSED
+
+-- Private backup (Circle, Bible marks and journey)
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into user_backup (circle, circle_at) values ('[{"id":"a","name":"Ada"}]', 1000);
+update user_backup set circle_at = 2000 where user_id = auth.uid();
+do $$ begin
+  if (select circle_at from user_backup) <> 2000 then raise exception 'backup not updated'; end if;
+  begin insert into user_backup (user_id) values ('22222222-2222-2222-2222-222222222222'); raise exception 'wrote someone else''s backup';
+  exception when insufficient_privilege or check_violation then null; when others then if sqlerrm like 'wrote%' then raise; end if; end;
+  begin update user_backup set circle = '{"not":"a list"}' where user_id = auth.uid(); raise exception 'bad circle accepted';
+  exception when check_violation then null; end;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  if (select count(*) from user_backup) <> 0 then raise exception 'saw someone else''s backup'; end if;
+  update user_backup set circle = '[]' where user_id = '11111111-1111-1111-1111-111111111111';
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+set role anon;
+do $$ begin begin perform 1 from user_backup; raise exception 'anon read backups'; exception when insufficient_privilege then null; end; end $$;
+reset role;
+do $$ begin if (select jsonb_array_length(circle) from user_backup where user_id = '11111111-1111-1111-1111-111111111111') <> 1 then raise exception 'backup changed by a stranger'; end if; end $$;
+\echo BACKUP TESTS PASSED

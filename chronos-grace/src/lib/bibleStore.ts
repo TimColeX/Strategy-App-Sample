@@ -56,6 +56,17 @@ export function setMarks(keys: string[], change: Partial<Pick<Mark, "h" | "bm">>
   }
   marks = next;
   write(MARKS_KEY, marks);
+  try { localStorage.setItem(MARKS_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+  emit();
+}
+
+/** When highlights or bookmarks last changed on this device (for the account backup). */
+export const MARKS_AT_KEY = "astarinus:marks-at";
+export const getMarks = () => marks;
+/** The account backup brought newer highlights and bookmarks from another device. */
+export function replaceMarks(next: Record<string, Mark>) {
+  marks = next;
+  write(MARKS_KEY, marks);
   emit();
 }
 

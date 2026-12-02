@@ -7,7 +7,7 @@ import { EmailCode } from "./EmailCode";
 /**
  * "Keep your stars safe": offered (once the reason is clear) to people who
  * skipped the email at sign-up. The email restores their days and Circle on a
- * new phone; the reminder emails are a choice they can see and untick.
+ * new phone; the reminder emails are a choice they tick if they want them.
  */
 export function KeepSafePrompt({ profile, onDone, onLater }: {
   profile: UserProfile;
@@ -15,7 +15,7 @@ export function KeepSafePrompt({ profile, onDone, onLater }: {
   onLater: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [letters, setLetters] = useState(true);
+  const [letters, setLetters] = useState(false);
   const [step, setStep] = useState<"email" | "code">("email");
   const [err, setErr] = useState("");
 
@@ -32,10 +32,11 @@ export function KeepSafePrompt({ profile, onDone, onLater }: {
       if (cp) return onDone({ ...profile, name: cp.name, birthDate: cp.birth_date, inclusiveCount: false, email: address });
     }
     const next = { ...profile, email: address };
-    if (!letters) {
-      await saveCloudProfile(next).catch(() => {});
-      await saveEmailPrefs({ email_milestones: false, email_circle: false, email_weekly: false, email_missyou: false }).catch(() => {});
-    }
+    // Emails are a choice (push reminders are free and come first): all off unless ticked.
+    await saveCloudProfile(next).catch(() => {});
+    await saveEmailPrefs(letters
+      ? { email_milestones: true, email_circle: true, email_weekly: true, email_missyou: true }
+      : { email_milestones: false, email_circle: false, email_weekly: false, email_missyou: false }).catch(() => {});
     onDone(next);
   };
 

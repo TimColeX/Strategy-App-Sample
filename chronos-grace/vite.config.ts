@@ -27,8 +27,8 @@ export default defineConfig({
           { urlPattern: /\/bible\/.*\.json$/, handler: "CacheFirst", options: { cacheName: "bible-text", expiration: { maxEntries: 200 } } },
           // The soundtrack is NOT cached here: it streams through an <audio> element, which on
           // iPhone asks for byte ranges; a cached whole-file answer can make Safari refuse it.
-          // Recorded blessing clips never change (their name is a fingerprint of their content): keep them.
-          { urlPattern: /^https:\/\/pub-[0-9a-f]+\.r2\.dev\/clips\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "blessing-clips", expiration: { maxEntries: 600 }, cacheableResponse: { statuses: [200] } } },
+          // Recorded blessing clips never change (served from the R2 bucket's own address, or audio.astarinus.com once connected) (their name is a fingerprint of their content): keep them.
+          { urlPattern: /^https:\/\/(pub-[0-9a-f]+\.r2\.dev|audio\.astarinus\.com)\/clips\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "blessing-clips", expiration: { maxEntries: 600 }, cacheableResponse: { statuses: [200] } } },
           ],
       },
     }),

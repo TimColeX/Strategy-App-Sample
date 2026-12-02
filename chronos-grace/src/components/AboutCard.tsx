@@ -16,8 +16,9 @@ export function AboutText({ dayNumber = 0, livedLabel = "you have lived" }: { da
           <span className="text-[11px] tracking-[0.08em] text-gold">PSALM 119:105</span>
         </p>
         <p>Everything here is made to help that light shine into every day of your life.</p>
-        <p>Open the Bible each morning: read it, listen to it, and journey through it chapter by chapter, at your own pace.</p>
+        <p>Open the Bible each morning: read it, listen to it, and journey through it chapter by chapter, at your own pace. Each day you spend in the Word, its star turns gold.</p>
         <p>Every day {livedLabel}{dayNumber > 0 ? `, ${fmt(dayNumber)} so far,` : ""} is a star in your sky. Each new day comes with a verse and a spoken blessing, and your milestone days become moments to give thanks.</p>
+        <p>Mark the days ahead that matter most to you, like a wedding or a birth, and watch them wait in your sky as rose-gold stars.</p>
         <p>Gather the people you love in your Circle, and bless them with Scripture on days nobody else remembers.</p>
       </div>
     </>

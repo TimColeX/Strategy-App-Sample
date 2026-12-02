@@ -788,8 +788,8 @@ export default function App() {
         <>
           {/* Top: mark · day count · view and sound, symmetrical */}
           <motion.header
-            className={`pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))] ${expanded ? "invisible [&_*]:!pointer-events-none" : ""}`}
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
+            className={`pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))] ${expanded || newYear ? "invisible [&_*]:!pointer-events-none" : ""}`}
+            initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded || newYear ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
               <div className="pointer-events-auto flex flex-col items-start gap-2">
@@ -873,8 +873,8 @@ export default function App() {
             ref={sheetRef}
             className={`absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto flex w-full max-w-xl flex-col justify-end px-3 pb-1.5 ${expanded ? "top-[calc(max(0.75rem,var(--sat))+0.25rem)]" : ""}`}
             initial={{ y: 60, opacity: 0 }}
-            animate={overlay ? { y: 40, opacity: 0, transition: { duration: 0.25 } } : { y: 0, opacity: 1, transition: { delay: justOnboarded ? 0.5 : 0, type: "spring", damping: 26 } }}
-            style={{ pointerEvents: overlay ? "none" : "auto" }}
+            animate={overlay || newYear ? { y: 40, opacity: 0, transition: { duration: 0.25 } } : { y: 0, opacity: 1, transition: { delay: justOnboarded ? 0.5 : 0, type: "spring", damping: 26 } }}
+            style={{ pointerEvents: overlay || newYear ? "none" : "auto" }}
           >
             <AnimatePresence mode="wait" initial={false}>
               {!expanded ? (

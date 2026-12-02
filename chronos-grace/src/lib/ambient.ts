@@ -240,6 +240,9 @@ class AmbientSound {
     this.ramp(on ? 0.6 : 2.5);
   }
 
+  /** The running audio context, if the soundtrack has been unlocked (other sounds can share it). */
+  get context(): AudioContext | null { return this.ctx && this.ctx.state === "running" ? this.ctx : null; }
+
   /** Current gain, for tests. */
   get level() { return this.gain?.gain.value ?? 0; }
 }

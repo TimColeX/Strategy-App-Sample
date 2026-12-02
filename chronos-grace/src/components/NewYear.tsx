@@ -4,6 +4,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { IconPlay, IconShare, IconStop } from "./icons";
 import { fmt } from "../lib/dates";
 import { MONTHS, NEW_YEAR_VERSE } from "../lib/newYear";
+import { playFireworks } from "../lib/fireworks";
+import { ambient } from "../lib/ambient";
+import { unlockAudio } from "../lib/clipPlayer";
+
+/** An audio context that can play now: the soundtrack's if it's running, else our own (allowed after any tap). */
+function audio(): AudioContext | null {
+  const a = ambient.context;
+  if (a) return a;
+  const c = unlockAudio();
+  return c && c.state === "running" ? c : null;
+}
 
 type Phase = "midnight" | "dawn" | "year" | "word";
 /** When each part starts (seconds after midnight). */
@@ -34,16 +45,24 @@ export function NewYearMoment({ year, dayNumber, lastYearCount, reducedMotion, s
   const phase: Phase = t < AT.dawn ? "midnight" : t < AT.year ? "dawn" : t < AT.word ? "year" : "word";
   const hasYear = lastYearCount > 0;
   // The sky lights last year's stars when that part begins.
-  useEffect(() => { if (phase === "year" && hasYear) onSweep(SWEEP_MS); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [phase === "year", t0]);
+  // …with soft fireworks as they light (if the phone lets us play sound yet).
+  useEffect(() => {
+    if (phase !== "year" || !hasYear) return;
+    onSweep(SWEEP_MS);
+    const ac = audio();
+    const stop = ac ? playFireworks(ac, SWEEP_MS) : null;
+    return () => stop?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === "year", t0]);
   const skip = () => setT0(performance.now() - (AT.word + 0.1) * 1000);
-  const replay = () => setT0(performance.now());
+  const replay = () => { unlockAudio(); setT0(performance.now()); };
   const monthK = Math.min(1, Math.max(0, (t - AT.year) / (SWEEP_MS / 1000)));
   const dawnK = Math.min(1, Math.max(0, (t - AT.dawn) / 3.5)) * (phase === "word" ? 0.6 : 1);
 
   return createPortal(
-    <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}>
+    <motion.div className="fixed inset-0 z-40" onPointerDown={() => unlockAudio()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}>
       {/* Hides the usual day count and gives the words a calm sky to sit on. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-obsidian via-obsidian/85 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-obsidian/90 via-obsidian/60 to-transparent" />
       {/* Dawn: warm light rising from the horizon. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 transition-opacity duration-500"
         style={{ opacity: dawnK, background: "linear-gradient(to top, rgba(255,186,98,0.5), rgba(240,130,80,0.24) 30%, rgba(140,90,150,0.12) 60%, transparent 85%), radial-gradient(90% 40% at 50% 104%, rgba(255,236,190,0.45), transparent 70%)" }} />
@@ -71,7 +90,7 @@ export function NewYearMoment({ year, dayNumber, lastYearCount, reducedMotion, s
       )}
 
       {/* Words over the sky */}
-      <div className="pointer-events-none absolute inset-x-6 top-[60%] text-center">
+      <div className="pointer-events-none absolute inset-x-6 bottom-[calc(var(--tabbar)+4.5rem)] text-center">
         <AnimatePresence mode="wait">
           {phase === "dawn" && (
             <motion.div key="dawn" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.3, duration: 0.9 } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>

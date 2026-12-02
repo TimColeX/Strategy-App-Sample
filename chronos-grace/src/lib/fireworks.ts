@@ -1,8 +1,7 @@
 /**
  * Soft fireworks for the New Year moment, made on the phone (no audio files):
- * a muffled burst for each month of last year as its stars light up, with a
- * glittering crackle after it, and a fine sparkle of tiny pops in between,
- * one for each star lighting. Quiet by design; it sits under the sky, not over it.
+ * a gentle bell-like "ting" for each month of last year as its stars light up,
+ * and a fine sparkle of tiny pops in between, one for each star lighting. Quiet by design; it sits under the sky, not over it.
  */
 let noise: AudioBuffer | null = null;
 
@@ -31,40 +30,30 @@ function grain(ac: AudioContext, out: AudioNode, at: number, level: number, freq
   src.start(at, Math.random() * 0.9, 0.08);
 }
 
-/** A distant burst: a soft low thump with a rush of air, then a crackling tail. */
-function burst(ac: AudioContext, out: AudioNode, at: number, pan: number) {
-  // Thump
-  const o = ac.createOscillator();
-  o.type = "sine";
-  o.frequency.setValueAtTime(110, at);
-  o.frequency.exponentialRampToValueAtTime(42, at + 0.35);
-  const og = ac.createGain();
-  og.gain.setValueAtTime(0, at);
-  og.gain.linearRampToValueAtTime(0.5, at + 0.01);
-  og.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
-  o.connect(og).connect(out);
-  o.start(at); o.stop(at + 0.55);
-  // Rush of air
-  const n = ac.createBufferSource();
-  n.buffer = noiseBuffer(ac);
-  const lp = ac.createBiquadFilter();
-  lp.type = "lowpass"; lp.frequency.setValueAtTime(2400, at); lp.frequency.exponentialRampToValueAtTime(300, at + 0.6);
-  const ng = ac.createGain();
-  ng.gain.setValueAtTime(0, at);
-  ng.gain.linearRampToValueAtTime(0.28, at + 0.015);
-  ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
-  n.connect(lp).connect(ng).connect(out);
-  n.start(at, Math.random() * 0.2, 0.75);
-  // Crackle
-  const count = 18 + Math.floor(Math.random() * 14);
-  for (let i = 0; i < count; i++) {
-    const t = at + 0.25 + Math.pow(Math.random(), 1.6) * 1.1;
-    grain(ac, out, t, 0.18 * (1 - (t - at) / 1.6), 3000 + Math.random() * 4000, pan + (Math.random() - 0.5) * 0.6);
+/** A gentle "ting": a soft bell tone with a faint shimmer above it, fading slowly. */
+function ting(ac: AudioContext, out: AudioNode, at: number, freq: number, pan: number) {
+  const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  if (p) { p.pan.value = pan; p.connect(out); }
+  const dest = p ?? out;
+  // Fundamental, a bell-like partial (2.76×) and a quiet octave, each fading at its own pace.
+  for (const [mult, level, decay] of [[1, 0.22, 1.8], [2.76, 0.05, 0.7], [2, 0.06, 1.1]] as const) {
+    const o = ac.createOscillator();
+    o.type = "sine";
+    o.frequency.value = freq * mult;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(level, at + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    o.connect(g).connect(dest);
+    o.start(at); o.stop(at + decay + 0.05);
   }
 }
 
+/** Twelve tings climbing gently through a major pentatonic scale, one for each month. */
+const NOTES = [392.0, 440.0, 523.3, 587.3, 659.3, 784.0, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0]; // G4 to A6
+
 /**
- * Play over `ms`: 12 bursts (one per month) and a sparkle for the stars between them.
+ * Play over `ms`: 12 tings (one per month) and a sparkle for the stars between them.
  * Returns a stop function that fades everything out.
  */
 export function playFireworks(ac: AudioContext, ms: number, volume = 0.55): () => void {
@@ -72,7 +61,7 @@ export function playFireworks(ac: AudioContext, ms: number, volume = 0.55): () =
   out.gain.value = volume;
   out.connect(ac.destination);
   const start = ac.currentTime + 0.05, dur = ms / 1000;
-  for (let m = 0; m < 12; m++) burst(ac, out, start + (m + 0.3) * (dur / 12), (Math.random() - 0.5) * 1.2);
+  for (let m = 0; m < 12; m++) ting(ac, out, start + (m + 0.3) * (dur / 12), NOTES[m], (m % 2 ? 0.35 : -0.35));
   // About 40 tiny pops a second as the wave lights the stars.
   for (let t = 0; t < dur; t += 0.012 + Math.random() * 0.04) {
     grain(ac, out, start + t, 0.05 + Math.random() * 0.05, 5000 + Math.random() * 4000, (Math.random() - 0.5) * 1.6);

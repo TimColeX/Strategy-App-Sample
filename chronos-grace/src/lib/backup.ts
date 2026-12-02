@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import type { CircleMember } from "./storage";
 import { getMarks, MARKS_AT_KEY, replaceMarks, type Mark } from "./bibleStore";
 import { getProgress, replaceProgress, type ProgressSnapshot } from "./bibleProgress";
+import { DAYS_AT_KEY, getDays, saveDays, type MyDay } from "./myDays";
 
 /**
  * A private backup of the Circle and the Bible (journey, highlights and
@@ -17,8 +18,8 @@ import { getProgress, replaceProgress, type ProgressSnapshot } from "./bibleProg
 export const CIRCLE_AT_KEY = "astarinus:circle-at";
 const STATE_KEY = "astarinus:backup";
 
-interface SyncState { linked?: string; circleSeen?: number; marksSeen?: number }
-interface Row { circle: CircleMember[]; circle_at: number; marks: Record<string, Mark>; marks_at: number; progress: Partial<ProgressSnapshot> }
+interface SyncState { linked?: string; circleSeen?: number; marksSeen?: number; daysSeen?: number }
+interface Row { circle: CircleMember[]; circle_at: number; marks: Record<string, Mark>; marks_at: number; progress: Partial<ProgressSnapshot>; days: MyDay[]; days_at: number }
 
 const num = (k: string) => { try { return Number(localStorage.getItem(k) ?? 0) || 0; } catch { return 0; } };
 const loadState = (): SyncState => { try { return JSON.parse(localStorage.getItem(STATE_KEY) ?? "{}"); } catch { return {}; } };
@@ -43,6 +44,13 @@ function mergeMarks(a: Record<string, Mark>, b: Record<string, Mark>) {
   const out = { ...a };
   for (const [k, m] of Object.entries(b)) if (!out[k] || (m.at ?? 0) > (out[k].at ?? 0)) out[k] = m;
   return out;
+}
+
+/** Days that matter combined (first sync): by id. */
+export function mergeDays(a: MyDay[], b: MyDay[]): MyDay[] {
+  const seen = new Set<string>();
+  return [...a, ...b].filter((d) => { const k = `${d.name.trim().toLowerCase()}|${d.date}`; if (seen.has(d.id) || seen.has(k)) return false; seen.add(d.id); seen.add(k); return true; })
+    .sort((x, y) => x.date.localeCompare(y.date));
 }
 
 const isEmpty = (p?: Partial<ProgressSnapshot>) => !p || (!Object.keys(p.done ?? {}).length && !(p.history ?? []).length);
@@ -89,7 +97,7 @@ async function run(io: { circle: CircleMember[]; setCircle: (c: CircleMember[]) 
   const { data: s } = await supabase.auth.getSession();
   const user = s.session?.user;
   if (!user?.email) return; // only accounts with an email have something to follow them
-  const { data, error } = await supabase.from("user_backup").select("circle, circle_at, marks, marks_at, progress").maybeSingle();
+  const { data, error } = await supabase.from("user_backup").select("circle, circle_at, marks, marks_at, progress, days, days_at").maybeSingle();
   if (error) throw error;
   const row = data as Row | null;
   const st = loadState();
@@ -125,6 +133,21 @@ async function run(io: { circle: CircleMember[]; setCircle: (c: CircleMember[]) 
   } else if (marksAt > (st.marksSeen ?? 0)) {
     patch.marks = marks; patch.marks_at = marksAt;
     st.marksSeen = marksAt;
+  }
+
+  // Days that matter
+  const days = getDays(), daysAt = num(DAYS_AT_KEY);
+  if (firstTime) {
+    const merged = row ? mergeDays(row.days ?? [], days) : days;
+    if (!same(merged, days)) saveDays(merged, false);
+    if (!row || !same(merged, row.days ?? [])) { patch.days = merged; patch.days_at = now; }
+    st.daysSeen = patch.days_at ?? row?.days_at ?? 0;
+  } else if (row && (row.days_at ?? 0) > (st.daysSeen ?? 0) && daysAt <= (st.daysSeen ?? 0)) {
+    if (!same(row.days ?? [], days)) saveDays(row.days ?? [], false);
+    st.daysSeen = row.days_at;
+  } else if (daysAt > (st.daysSeen ?? 0)) {
+    patch.days = days; patch.days_at = daysAt;
+    st.daysSeen = daysAt;
   }
 
   // Bible journey

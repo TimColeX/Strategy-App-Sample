@@ -46,6 +46,8 @@ export async function renderShareCard(opts: {
   birth?: YMD;
   /** Your own cards: show the day number (default) or leave it out. */
   showCount?: boolean;
+  /** Today is one of your days that matter: its name is the card's line. */
+  occasion?: string;
 }): Promise<Blob> {
   await Promise.all(
     ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
@@ -109,7 +111,8 @@ export async function renderShareCard(opts: {
   const ownToday = opts.self && m.daysRemaining === 0;
   if (ownToday || (opts.self && !showCount)) {
     const headline = ownToday ? "Today is a gift" : m.daysRemaining > 0 ? "A day to look forward to" : "A day to give thanks";
-    const sub = showCount ? `Day ${fmt(m.dayNumber)} · ${m.title}` : (m.title === "A Day of Grace" ? m.title : "A milestone day of grace");
+    const sub = opts.occasion ? (showCount ? `Day ${fmt(m.dayNumber)} · ${opts.occasion}` : opts.occasion)
+      : showCount ? `Day ${fmt(m.dayNumber)} · ${m.title}` : (m.title === "A Day of Grace" ? m.title : "A milestone day of grace");
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "#FFF8E7";
     let hs = 124;

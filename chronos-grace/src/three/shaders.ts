@@ -19,10 +19,14 @@ uniform float uBloomWidth;
 uniform float uFlare;
 /** Max on-screen size of an ordinary star, in device pixels. */
 uniform float uPointCap;
+/** 1 when today is one of the person's days that matter: the day star turns rose-gold. */
+uniform float uTodaySpecial;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
 attribute float aHalo;
+/** 2 = a day that matters, now a memory (rose-gold, bright, sparkling). */
+attribute float aMark;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -36,6 +40,7 @@ const vec3 VIOLET = vec3(0.74, 0.45, 1.0);
 const vec3 BLUE = vec3(0.42, 0.66, 1.0);
 const vec3 NOW = vec3(0.86, 0.94, 1.0);      // most recent days
 const vec3 TODAY = vec3(1.0, 0.93, 0.74);    // the Today star: warm white-gold, the day star
+const vec3 ROSEGOLD = vec3(1.0, 0.78, 0.71);  // days that matter
 
 void main() {
   vec3 p = mix(position, aPosB, uMix);
@@ -77,15 +82,23 @@ void main() {
     size = max(size, 0.042) * (0.95 + 0.05 * breathPhase);
     alpha = 1.0;
   }
+  // A day that matters, now behind: a bright rose-gold memory star with a sparkle.
+  if (aMark > 1.5) {
+    col = vec3(1.0, 0.58, 0.48);   // deeper than ROSEGOLD: the sparkle's white core lifts it back to rose-gold
+    size = max(size, 0.11) * (0.94 + 0.06 * breathPhase);
+    alpha = 1.0;
+    spike = 1.0;
+    facing = max(facing, 0.75);
+  }
   if (revealedToday > 0.5) {
-    col = TODAY;
+    col = mix(TODAY, vec3(1.0, 0.62, 0.52), uTodaySpecial);
     spike = 2.0;   // the day star has its own, fuller look in the fragment shader
     size = 0.3 * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
-    col = mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5);   // a warm dawn glow around the day star
+    col = mix(mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5), vec3(1.0, 0.6, 0.55), uTodaySpecial);   // a warm dawn glow around the day star (rose on a day that matters)
     size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
     alpha = 0.85 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);

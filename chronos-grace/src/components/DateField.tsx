@@ -14,11 +14,14 @@ const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(
  * shows a date, never overflows its container, and on iPhone still opens the
  * system scroll-wheel picker. Dates after today can't be chosen.
  */
-export function DateField({ value, onChange, label = "Birth date", schedule = false }: {
+export function DateField({ value, onChange, label = "Birth date", schedule: scheduleProp = false, future = 0 }: {
   value: string; onChange: (iso: string) => void; label?: string;
   /** Scheduling mode: today and the next two years instead of past dates. */
   schedule?: boolean;
+  /** Future mode: today and the next `future` years only (no past dates). */
+  future?: number;
 }) {
+  const schedule = scheduleProp || !!future;
   const id = useId();
   const today = localToday();
   // Full month names where they fit; "Jan", "Feb"… on narrow phones, never a cut-off "J…".
@@ -37,12 +40,15 @@ export function DateField({ value, onChange, label = "Birth date", schedule = fa
     // Keep the day valid for the month, and the whole date on or before today.
     let date = { y, m, d: Math.min(d, daysIn(y, m)) };
     if (!schedule && toISO(date) > toISO(today)) date = today;
+    if (future && toISO(date) < toISO(today)) date = today;
     onChange(toISO(date));
   };
 
   const years: number[] = [];
-  if (schedule) for (let y = today.y; y <= today.y + 2; y++) years.push(y);
+  if (schedule) for (let y = today.y; y <= today.y + (future || 2); y++) years.push(y);
   else for (let y = today.y; y >= 1900; y--) years.push(y);
+  const minMonth = future && v.y === today.y ? today.m : 1;
+  const minDay = future && v.y === today.y && v.m === today.m ? today.d : 1;
   const maxMonth = !schedule && v.y === today.y ? today.m : 12;
   const maxDay = !schedule && v.y === today.y && v.m === today.m ? today.d : daysIn(v.y, v.m);
 
@@ -51,9 +57,9 @@ export function DateField({ value, onChange, label = "Birth date", schedule = fa
       <legend className="label">{label}</legend>
       <div ref={box} className="date-field">
         <Segment id={`${id}-d`} label="Day" className="w-[3.75rem] shrink-0" value={v.d} onChange={(d) => set(v.y, v.m, d)}
-          options={Array.from({ length: maxDay }, (_, i) => [i + 1, String(i + 1)])} />
+          options={Array.from({ length: maxDay - minDay + 1 }, (_, i) => [i + minDay, String(i + minDay)])} />
         <Segment id={`${id}-m`} label="Month" className="min-w-0 flex-1" value={v.m} onChange={(m) => set(v.y, m, v.d)}
-          options={MONTHS.slice(0, maxMonth).map((name, i) => [i + 1, short ? name.slice(0, 3) : name])} />
+          options={MONTHS.slice(minMonth - 1, maxMonth).map((name, i) => [i + minMonth, short ? name.slice(0, 3) : name])} />
         <Segment id={`${id}-y`} label="Year" className="w-[5rem] shrink-0" value={v.y} onChange={(y) => set(y, v.m, v.d)}
           options={years.map((y) => [y, String(y)])} />
       </div>

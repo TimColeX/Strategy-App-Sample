@@ -30,6 +30,12 @@ export interface SceneProps {
   selectedIndex: number;
   /** Upcoming milestone day indices, drawn as distant guiding stars. */
   guideIndices: number[];
+  /** The person's upcoming days that matter: rose-gold stars waiting in the void. */
+  personalIndices?: number[];
+  /** Days that matter that have passed: bright rose-gold memory stars in the cluster. */
+  memoryIndices?: number[];
+  /** Today is a day that matters: the day star turns rose-gold. */
+  todaySpecial?: boolean;
   /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
   revealDurationMs: number;
   /** False while a blessing plays: the voice drives the glow instead of the breath. */
@@ -50,6 +56,7 @@ export interface SceneProps {
 }
 
 const FOV = 45;
+const NONE: number[] = [];
 /** Direction the whole-life camera looks from: slightly above the cluster. */
 const VIEW_DIR: [number, number, number] = [0.05, 0.22, 1];
 const ORIGIN = new THREE.Vector3();
@@ -172,6 +179,7 @@ function scatterLayout(n: number): Float32Array {
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
   pulse, viewport, frameBottom, frameTop, handle, onSelect, breathing, reducedMotion, paused,
+  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
@@ -181,6 +189,7 @@ function LifeCloud({
   const group = useRef<THREE.Group>(null!);
   const controls = useRef<OrbitControlsImpl>(null!);
   const n = total + 1; // last vertex is the "today" halo
+  const futurePersonal = useMemo(() => personalIndices.filter((i) => i > todayIndex), [personalIndices, todayIndex]);
   const milestoneIdx = useMemo(
     () => milestones.map((m) => m.dayNumber - (inclusive ? 1 : 0)).filter((i) => i >= 0 && i < total),
     [milestones, inclusive, total],
@@ -206,6 +215,7 @@ function LifeCloud({
     g.setAttribute("aIndex", new THREE.BufferAttribute(idx, 1));
     g.setAttribute("aHalo", new THREE.BufferAttribute(halo, 1));
     g.setAttribute("aMilestone", new THREE.BufferAttribute(new Float32Array(n), 1));
+    g.setAttribute("aMark", new THREE.BufferAttribute(new Float32Array(n), 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
     return g;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,6 +231,13 @@ function LifeCloud({
     attr.needsUpdate = true;
   }, [geom, milestones, inclusive, total]);
 
+  useEffect(() => {
+    const attr = geom.getAttribute("aMark") as THREE.BufferAttribute;
+    (attr.array as Float32Array).fill(0);
+    for (const i of memoryIndices) if (i >= 0 && i < total) attr.array[i] = 2;
+    attr.needsUpdate = true;
+  }, [geom, memoryIndices, total]);
+
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -232,7 +249,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 },
         },
       }),
     [],
@@ -253,7 +270,7 @@ function LifeCloud({
   const guideBuf = useMemo(() => new Float32Array(3), []);
   /** Position used for picking/focus: guiding stars hang out in the void, not at their layout slot. */
   const pickPos = (i: number, out: THREE.Vector3) => {
-    if (i > todayIndex && guideIndices.includes(i)) {
+    if (i > todayIndex && (guideIndices.includes(i) || personalIndices.includes(i))) {
       guidePosition(i, todayIndex, guideBuf, 0);
       return out.set(guideBuf[0], guideBuf[1], guideBuf[2]);
     }
@@ -308,6 +325,7 @@ function LifeCloud({
   }, [todayIndex, material]);
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
+  useEffect(() => { material.uniforms.uTodaySpecial.value = todaySpecial ? 1 : 0; }, [todaySpecial, material]);
 
   // --- Camera focus -------------------------------------------------------
   /**
@@ -395,7 +413,7 @@ function LifeCloud({
     const nearest = (cx: number, cy: number, radius: number) => {
       const rect = el.getBoundingClientRect();
       let best = -1, bestD = radius;
-      const candidates = todayIndex >= 0 ? [...milestoneIdx.filter((i) => i < todayIndex), ...guideIndices, todayIndex] : [];
+      const candidates = todayIndex >= 0 ? [...milestoneIdx.filter((i) => i < todayIndex), ...memoryIndices.filter((i) => i < todayIndex), ...guideIndices, ...personalIndices.filter((i) => i > todayIndex), todayIndex] : [];
       for (const i of candidates) {
         pickPos(i, tmp).applyMatrix4(group.current.matrixWorld);
         const ndc = tmp.clone().project(camera);
@@ -441,7 +459,7 @@ function LifeCloud({
       el.removeEventListener("wheel", onWheel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, camera, milestoneIdx, todayIndex, onSelect, guideIndices]);
+  }, [gl, camera, milestoneIdx, todayIndex, onSelect, guideIndices, personalIndices, memoryIndices]);
 
   // --- Frame loop ---------------------------------------------------------
   const fv = useMemo(() => ({ to: new THREE.Vector3(), at: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), q0: new THREE.Quaternion() }), []);
@@ -571,6 +589,9 @@ function LifeCloud({
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
         <GuideStars indices={guideIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} />
+        {futurePersonal.length > 0 && (
+          <GuideStars indices={futurePersonal} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} tint={ROSE_GOLD} scale={1.7} orb />
+        )}
         <CoreGlow radius={clusterRadius} />
       </group>
     </>
@@ -582,16 +603,28 @@ function LifeCloud({
  * diffraction sparkle, hanging in the void in the direction where that day's
  * star will be born. They drift inward as the day approaches.
  */
-function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: number[]; todayIndex: number; selectedIndex: number; breath: MutableRefObject<number> }) {
+const CYAN_TINT: [number, number, number] = [0.62, 0.95, 0.88];   // the pale cyan-green of a guiding star
+const ROSE_GOLD: [number, number, number] = [1.0, 0.6, 0.5];   // a day that matters
+
+function GuideStars({ indices, todayIndex, selectedIndex, breath, tint = CYAN_TINT, scale = 1, whiteCore = 1, halo = 0.45, orb = false }: {
+  indices: number[]; todayIndex: number; selectedIndex: number; breath: MutableRefObject<number>;
+  tint?: [number, number, number]; scale?: number;
+  /** How white the centre burns (1 = pure white). */
+  whiteCore?: number;
+  /** Strength of the coloured glow around it. */
+  halo?: number;
+  /** Draw as a rose-gold orb with a ring (days that matter), at least ~34 px across. */
+  orb?: boolean;
+}) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 }, uCap: { value: 200 } },
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 }, uCap: { value: 200 }, uTint: { value: new THREE.Vector3(...tint) }, uWhite: { value: whiteCore }, uHalo: { value: halo }, uOrb: { value: orb ? 1 : 0 }, uMinPx: { value: 2 } },
         vertexShader: /* glsl */ `
-          uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath; uniform float uCap;
+          uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath; uniform float uCap; uniform float uMinPx;
           attribute float aId; attribute float aSize;
           varying float vSel;
           void main() {
@@ -599,19 +632,30 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
             vSel = 1.0 - step(0.5, abs(aId - uSelected));
             float s = aSize * (0.95 + 0.05 * clamp((uBreath - 0.92) / 0.08, 0.0, 1.0)) * (1.0 + vSel * 0.5);
             // Up close the sparkle stays a crisp star instead of swelling into a disc.
-            gl_PointSize = clamp(s * uScale / -mv.z, 2.0, uCap);
+            gl_PointSize = clamp(s * uScale / -mv.z, uMinPx * (1.0 + vSel * 0.4), uCap);
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
-          uniform float uOpacity; uniform float uTime; varying float vSel;
+          uniform float uOpacity; uniform float uTime; uniform vec3 uTint; uniform float uWhite; uniform float uHalo; uniform float uOrb; varying float vSel;
           void main() {
             vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0; if (d > 1.0) discard;
             float core = exp(-d * d * 90.0);
-            float halo = exp(-d * 5.5) * 0.45;
+            float halo = exp(-d * 5.5) * uHalo;
             float spikes = exp(-abs(c.y) * 140.0) * exp(-abs(c.x) * 3.2) + exp(-abs(c.x) * 140.0) * exp(-abs(c.y) * 3.2);
-            vec3 tint = vec3(0.62, 0.95, 0.88);   // the pale cyan-green of a guiding star
-            vec3 col = mix(tint, vec3(1.0), core) * (core * 1.6 + halo) + tint * spikes * 0.9;
-            gl_FragColor = vec4(col, (core + halo + spikes * 0.8) * (1.0 - d * 0.6) * uOpacity);
+            vec3 tint = uTint;
+            vec3 col = mix(tint, vec3(1.0), core * uWhite) * (core * 1.6 + halo) + tint * spikes * 0.9;
+            float a = (core + halo + spikes * 0.8) * (1.0 - d * 0.6);
+            if (uOrb > 0.5) {
+              // A day that matters: a white-hot centre in a wide rose-gold glow, a soft ring, and a slow heartbeat.
+              float beat = 0.9 + 0.1 * sin(uTime * 1.6);
+              float c2 = exp(-d * d * 160.0);
+              float glow = (exp(-d * d * 5.0) * 0.95 + exp(-d * 2.2) * 0.25) * beat;
+              float ring = exp(-pow((d - 0.62) / 0.035, 2.0)) * 0.55;
+              float sp = spikes * 0.55;
+              col = vec3(1.0, 0.97, 0.94) * c2 * 1.8 + uTint * (glow + ring + sp);
+              a = clamp(c2 + glow + ring + sp, 0.0, 1.0) * (1.0 - smoothstep(0.85, 1.0, d));
+            }
+            gl_FragColor = vec4(col, a * uOpacity);
           }`,
       }),
     [],
@@ -623,7 +667,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
     indices.forEach((dayIdx, k) => {
       guidePosition(dayIdx, todayIndex, pos, k * 3);
       id[k] = dayIdx;
-      size[k] = (k === 0 ? 1.0 : 0.7) * Math.min(1, Math.max(0.4, starRadius(Math.max(todayIndex, 400)))); // the nearest milestone shines brightest
+      size[k] = (k === 0 ? 1.0 : 0.7) * scale * Math.min(1, Math.max(0.4, starRadius(Math.max(todayIndex, 400)))); // the nearest milestone shines brightest
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -631,7 +675,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
     g.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
     return g;
-  }, [indices, todayIndex]);
+  }, [indices, todayIndex, scale]);
   const { size: viewSize, camera, gl } = useThree();
   useFrame((s, dt) => {
     const u = material.uniforms;
@@ -639,6 +683,7 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath }: { indices: n
     u.uOpacity.value += (1 - u.uOpacity.value) * Math.min(1, dt * 2);
     u.uScale.value = (viewSize.height * gl.getPixelRatio() * 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
     u.uCap.value = 200 * gl.getPixelRatio() * 0.5;
+    u.uMinPx.value = orb ? 34 * gl.getPixelRatio() : 2;
     u.uSelected.value = selectedIndex;
     u.uBreath.value = breath.current;
   });

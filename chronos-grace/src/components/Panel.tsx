@@ -11,7 +11,7 @@ function Heading({ text }: { text: ReactNode }) {
 }
 
 /** Full-height frosted panel that slides up over the sanctuary. */
-export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Panel({ title, onClose, children, rose = false }: { title: string; onClose: () => void; children: ReactNode; /** Rose-gold heading, for days that matter. */ rose?: boolean }) {
   // Rendered at the top level so a sheet always covers the tab bar, whichever screen opened it.
   return createPortal(
     <motion.div
@@ -36,7 +36,7 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
       >
         <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-white/20" />
         <header className="flex items-center justify-between px-6 pb-2 pt-3">
-          <h2 className="text-xs font-medium uppercase tracking-[0.25em] text-gold/90"><Heading text={title} /></h2>
+          <h2 className={`text-xs font-medium uppercase tracking-[0.25em] ${rose ? "text-[#FFC7B5]" : "text-gold/90"}`}><Heading text={title} /></h2>
           <button onClick={onClose} aria-label="Close" className="-mr-2 rounded-full p-2 text-slate-300 hover:bg-white/5">
             <IconClose width={20} height={20} />
           </button>

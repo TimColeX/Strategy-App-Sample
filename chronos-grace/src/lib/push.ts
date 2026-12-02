@@ -104,12 +104,12 @@ async function dropIfUnused() {
   return true;
 }
 
-export async function enableReminders(members: CircleMember[], inclusive: boolean): Promise<PushStatus> {
+export async function enableReminders(members: CircleMember[], inclusive: boolean, extra: ReminderItem[] = []): Promise<PushStatus> {
   const sub = await subscribe();
   if (typeof sub === "string") return sub;
   set(FLAG, "1");
   await saveSettings(sub.endpoint);
-  await syncReminders(members, inclusive, true);
+  await syncReminders(members, inclusive, true, extra);
   return "on";
 }
 
@@ -161,9 +161,12 @@ export async function syncMorning(lines: MorningLine[]) {
  * line of text each, never a birth date). Runs when the Circle changes and
  * once a day; skipped when nothing changed.
  */
-export async function syncReminders(members: CircleMember[], inclusive: boolean, force = false) {
+export interface ReminderItem { date: string; title: string }
+
+/** `extra`: the person's own reminders (days that matter), sent alongside the Circle's. */
+export async function syncReminders(members: CircleMember[], inclusive: boolean, force = false, extra: ReminderItem[] = []) {
   if (!supabase || get(FLAG) !== "1") return;
-  const items = reminderItems(members, localToday(), inclusive);
+  const items = [...reminderItems(members, localToday(), inclusive), ...extra];
   const stamp = `${new Date().toDateString()}|${JSON.stringify(items)}`;
   if (!force && get(SYNCED) === stamp) return;
   await ensureSession();

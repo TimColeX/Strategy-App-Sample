@@ -49,6 +49,8 @@ import { formatPercent, streak, summary, useJourney } from "./lib/bibleProgress"
 import { bookName } from "./lib/bible";
 import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
+import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
+import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
 
 
 type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
@@ -110,6 +112,10 @@ export default function App() {
   const [searchUsed, setSearchUsed] = useState(() => { try { return localStorage.getItem("daystarius:search-used") === "1"; } catch { return false; } });
   const [speaking, setSpeaking] = useState<"idle" | "loading" | "playing">("idle");
   const [toast, setToast] = useState("");
+  // Days that matter: the add/edit sheet, and the sheet for one day (tapped in the sky or the list).
+  const [dayEdit, setDayEdit] = useState<{ day?: MyDay; initialDate?: string; focus?: boolean } | null>(null);
+  const [daySheet, setDaySheet] = useState<MyDay | null>(null);
+  const myDays = useMyDays();
   const [justOnboarded, setJustOnboarded] = useState(false);
   const stopSpeech = useRef<(() => void) | null>(null);
   const pulse = useRef(0);
@@ -181,7 +187,7 @@ export default function App() {
     if (dialog) ro.observe(dialog);
     window.addEventListener("resize", measure);
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [overlay, expanded, tab]);
+  }, [overlay, expanded, tab, !!daySheet, !!dayEdit]);
 
   const updateProfile = (p: UserProfile) => {
     // A corrected birth date reaches everyone you share it with.
@@ -255,7 +261,10 @@ export default function App() {
   const birth = profile ? parseISODate(profile.birthDate) : null;
   const inclusive = profile?.inclusiveCount ?? false;
   // Keep the day-before reminder schedule current (only when reminders are on; skipped if unchanged).
-  useEffect(() => { void syncReminders(circle, inclusive).catch(() => {}); }, [circle, inclusive]);
+  const ownReminders = () => dayReminderItems(myDays, localToday());
+  useEffect(() => { void syncReminders(circle, inclusive, false, ownReminders()).catch(() => {}); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [circle, inclusive, myDays]);
   const dayNumber = birth ? daysLived(birth, today, inclusive) : 0;
   const todayIndex = birth ? diffDays(birth, today) : -1;
   const total = Math.max(30000, Math.ceil((todayIndex + 11000) / 1000) * 1000);
@@ -267,6 +276,16 @@ export default function App() {
     [milestones, profile?.birthDate, today, inclusive],
   );
   const milestoneToday = details.find((m) => m.daysRemaining === 0);
+  // Days that matter, as star indices: upcoming ones wait in the void, past ones are memory stars.
+  const dayIdx = (d: MyDay) => (birth ? diffDays(birth, parseISODate(d.date)!) : -1);
+  const todayDay = todaysDay(myDays, today);
+  const nextDay = upcoming(myDays, today)[0];
+  const personalIndices = useMemo(() => upcoming(myDays, today).map(dayIdx).filter((i) => i > todayIndex && i < total),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [myDays, todayISO, profile?.birthDate, total]);
+  const memoryIndices = useMemo(() => memories(myDays, today).map(dayIdx).filter((i) => i >= 0 && i < todayIndex),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [myDays, todayISO, profile?.birthDate]);
   useEffect(() => {
     if (!milestoneToday) return;
     const t = setTimeout(() => offerSupport("milestone_day"), 9000);
@@ -289,8 +308,9 @@ export default function App() {
     }).catch(() => {});
     return () => { alive = false; };
   }, [published.versePick?.ref, published.versePick?.translation]);
-  const usePick = !!pickedVerse && !milestoneToday;
-  const verse = usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
+  const usePick = !!pickedVerse && !milestoneToday && !todayDay;
+  // On a day that matters, its own verse; on a milestone day, the milestone's; otherwise a pastor's pick or the day's verse.
+  const verse = todayDay ? { ...verseForDay(todayDay.name), tags: [] } : usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
   const verseTranslation = usePick ? pickedVerse!.translation : "KJV";
   const verseCredit = usePick ? pickedVerse!.credit : null;
 
@@ -301,15 +321,16 @@ export default function App() {
     return Array.from({ length: 14 }, (_, i) => {
       const date = addDays(today, i), n = dayNumber + i;
       const ms = details.find((m) => m.daysRemaining === i);
-      const v = i === 0 ? verse : scriptureForDay(n, ageOn(birth, date).years, ms);
-      const title = showCount ? `Day ${fmt(n)} ✦${ms ? ` ${ms.title}` : ""}` : ms ? "A milestone day of grace ✦" : "Today's verse ✦";
+      const own = myDays.find((d) => d.date === toISO(date));
+      const v = i === 0 ? verse : own ? verseForDay(own.name) : scriptureForDay(n, ageOn(birth, date).years, ms);
+      const title = own ? `Today: ${own.name} ✦` : showCount ? `Day ${fmt(n)} ✦${ms ? ` ${ms.title}` : ""}` : ms ? "A milestone day of grace ✦" : "Today's verse ✦";
       const text = v.text.length > 170 ? v.text.slice(0, 168).replace(/\s\S*$/, "") + "…" : v.text;
       return { date: toISO(date), title, body: `“${text}” ${v.ref}` };
     });
   };
   useEffect(() => { if (profile) void syncMorning(morningLines()).catch(() => {}); /* once a day; skipped if already sent */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!profile, todayISO, showCount]);
+  }, [!!profile, todayISO, showCount, myDays]);
 
   // --- Notification prompts: one at a time, at the right moment, never more than one a day.
   const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
@@ -333,11 +354,11 @@ export default function App() {
   const guideIndices = useMemo(() => {
     if (!birth) return [];
     const picks = [nextMilestone(milestones, dayNumber, ["major", "round"]), ...milestones.filter((m) => m.kind === "major" && m.dayNumber > dayNumber).slice(0, 1)];
-    return [...new Set(picks.filter(Boolean).map((m) => m!.dayNumber - (inclusive ? 1 : 0)))].filter((i) => i < total);
+    return [...new Set(picks.filter(Boolean).map((m) => m!.dayNumber - (inclusive ? 1 : 0)))].filter((i) => i < total && !personalIndices.includes(i));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [milestones, dayNumber, inclusive, total, profile?.birthDate]);
+  }, [milestones, dayNumber, inclusive, total, profile?.birthDate, personalIndices]);
 
-  const selectedIndex = overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : found ? found.index : -100;
+  const selectedIndex = daySheet ? dayIdx(daySheet) : overlay?.kind === "milestone" ? overlay.m.dayNumber - (inclusive ? 1 : 0) : found ? found.index : -100;
   const searchCtx = useMemo(() => (birth ? { birth, today, inclusive, maxIndex: total - 1 } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [profile?.birthDate, todayISO, inclusive, total]);
@@ -373,7 +394,16 @@ export default function App() {
     scene.current?.focus(m.dayNumber - (inclusive ? 1 : 0), true);
   }, [inclusive]);
 
+  /** Open a day that matters: the camera flies to its star and its sheet opens. */
+  const openMyDay = (d: MyDay) => {
+    setTab("home"); setOverlay(null); setExpanded(false);
+    setDaySheet(d);
+    const i = dayIdx(d);
+    if (i >= 0) setTimeout(() => scene.current?.focus(i, true), 50);
+  };
   const onSelectNode = useCallback((index: number) => {
+    const mine = myDays.find((d) => dayIdx(d) === index);
+    if (mine) { openMyDay(mine); return; }
     const dn = index + (inclusive ? 1 : 0);
     if (index === todayIndex) {
       const m = milestoneToday ?? { dayNumber: dn, kind: "round" as const, title: "Today", subtitle: "The day you are living now", date: today, age, daysRemaining: 0 };
@@ -382,7 +412,8 @@ export default function App() {
     }
     const m = details.find((d) => d.dayNumber === dn);
     if (m) openMilestone(m);
-  }, [inclusive, todayIndex, details, milestoneToday, today, age, openMilestone]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inclusive, todayIndex, details, milestoneToday, today, age, openMilestone, myDays]);
 
   /** Search picked a day: the row becomes a point of light that flies to the star while the camera travels there. */
   const flyToDay = (hit: DayHit, from: DOMRect) => {
@@ -409,7 +440,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  const canVisit = !!profile && tab === "home" && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
     if (!canVisit) return;
@@ -511,11 +542,39 @@ export default function App() {
     const isToday = who.self && m.daysRemaining === 0;
     const v = isToday ? verse : scriptureForMilestone(m);
     const tr = isToday ? verseTranslation : "KJV";
-    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, showCount: profile?.showDayCount !== false, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null });
-    const result = await shareOrDownload(blob, shareMessage(who.name, m, v, who.self, tr, profile?.showDayCount !== false), `day-${m.dayNumber}.png`);
+    const occasion = isToday && todayDay ? todayDay.name : undefined;
+    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, showCount: profile?.showDayCount !== false, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null, occasion });
+    const text = occasion ? `✨ Today is a gift: ${occasion}. Grateful for every day He's given me.\n\n“${v.text}” — ${v.ref} (${tr})\n\n${SHARE_SIGNOFF}` : shareMessage(who.name, m, v, who.self, tr, profile?.showDayCount !== false);
+    const result = await shareOrDownload(blob, text, `day-${m.dayNumber}.png`);
     if (result !== "cancelled") track("share", { kind: "day_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
+  };
+
+  const saveMyDay = (d: MyDay, isNew: boolean) => {
+    if (isNew && d.date >= todayISO && upcoming(myDays, today).length >= MAX_UPCOMING) { flash("You already have three days ahead."); return; }
+    if (myDays.some((x) => x.id !== d.id && x.date === d.date)) { flash("You already have a day that matters on that date."); return; }
+    saveDays([...myDays.filter((x) => x.id !== d.id), d]);
+    const focus = dayEdit?.focus;
+    setDayEdit(null);
+    if (daySheet?.id === d.id) setDaySheet(d);
+    if (backupTimer.current) clearTimeout(backupTimer.current);
+    backupTimer.current = setTimeout(backupNow, 1500);
+    flash(isNew ? "Saved. A rose-gold star is waiting in your sky." : "Saved.");
+    if (isNew && focus) openMyDay(d);
+  };
+  const deleteMyDay = (d: MyDay) => {
+    saveDays(myDays.filter((x) => x.id !== d.id));
+    setDayEdit(null); setDaySheet(null);
+    if (backupTimer.current) clearTimeout(backupTimer.current);
+    backupTimer.current = setTimeout(backupNow, 1500);
+    if (tab === "home") scene.current?.focus(todayIndex, view === "today");
+    flash("Removed.");
+  };
+  /** "Mark this day", from a future day found by search. */
+  const markDay = (date: YMD) => {
+    if (upcoming(myDays, today).length >= MAX_UPCOMING) { flash("You already have three days ahead. Edit one on the You page."); return; }
+    setDayEdit({ initialDate: toISO(date), focus: true });
   };
 
   const todayAsMilestone = (): MilestoneDetail =>
@@ -600,6 +659,9 @@ export default function App() {
         inclusive={inclusive}
         selectedIndex={selectedIndex}
         guideIndices={guideIndices}
+        personalIndices={personalIndices}
+        memoryIndices={memoryIndices}
+        todaySpecial={!!todayDay}
         revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
         breathing={speaking !== "playing"}
         reducedMotion={reducedMotion}
@@ -657,6 +719,9 @@ export default function App() {
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
                     {found && foundMilestone && (
                       <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>
+                    )}
+                    {found && found.daysAway > 0 && !myDays.some((d) => d.date === toISO(found.date)) && (
+                      <button onClick={() => markDay(found.date)} className="rounded-full border border-[#FFBEAA]/40 bg-[#FFAA96]/10 px-3 py-1 text-[11.5px] text-[#FFD3C4]">✦ Mark this day</button>
                     )}
                     <button onClick={showAllStars} className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11.5px] text-slate-300">Show all stars</button>
                   </motion.div>
@@ -758,6 +823,19 @@ export default function App() {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  {(todayDay ?? nextDay) && !tipPrompt && (() => {
+                    const d = (todayDay ?? nextDay)!;
+                    const n = diffDays(today, parseISODate(d.date)!);
+                    return (
+                      <div className="mb-2 flex justify-center">
+                        <button onClick={() => openMyDay(d)} aria-label={`${d.name}, ${countdown(n)}`}
+                          className="inline-flex h-[34px] max-w-full items-center gap-2 rounded-full border border-[#FFBEAA]/40 bg-[rgba(40,22,28,0.7)] px-3.5 text-[13px] font-medium text-[#FFD3C4] backdrop-blur">
+                          <RoseDot size={8} />
+                          <span className="truncate">{n === 0 ? `Today · ${d.name}` : `${d.name} · ${countdown(n)}`}</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
                   <div className="glass-soft flex items-center gap-3 rounded-full py-2 pl-2 pr-2">
                     <button data-tour="play" onClick={toggleBlessing} aria-label={speaking === "idle" ? "Play today's blessing" : "Stop blessing"}
                       className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#F7C266] to-gold text-obsidian shadow-[0_0_22px_rgba(245,176,65,0.35)]">
@@ -765,7 +843,7 @@ export default function App() {
                     </button>
                     <button onClick={() => setExpanded(true)} className="min-w-0 flex-1 text-left" aria-label="Open today's details">
                       <span className="block truncate text-[10px] font-medium uppercase tracking-[0.2em] text-gold/85">
-                        {milestoneToday ? `✦ ${milestoneToday.title}` : <>Today · {verse.ref}</>}
+                        {todayDay ? <span className="text-[#FFC7B5]">✦ Today · {todayDay.name}</span> : milestoneToday ? `✦ ${milestoneToday.title}` : <>Today · {verse.ref}</>}
                       </span>
                       <span className="mt-0.5 block truncate font-serif text-[15.5px] italic leading-snug text-star/90">“{verse.text}”</span>
                     </button>
@@ -797,6 +875,12 @@ export default function App() {
                     <p className="text-[34px] font-extralight leading-none tracking-[0.04em] text-[#E8D5A8] tabular-nums">DAY {fmt(shownDay)}</p>
                     <p className="mt-2 text-[13px] text-slate-400">{formatAge(age)} • {formatDate(today)}</p>
                   </div>
+                  {todayDay && (
+                    <div className="mt-3 rounded-xl border border-[#FFBEAA]/25 bg-[#FFAA96]/[0.08] px-3 py-2 text-center">
+                      <p className="text-[11px] uppercase tracking-[0.3em] text-[#FFC7B5]">Today · {todayDay.name}</p>
+                      {todayDay.why && <p className="mt-1 font-serif text-[17px] italic text-[#FFE4DA]">“{todayDay.why}”</p>}
+                    </div>
+                  )}
                   {milestoneToday && (
                     <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-center text-sm text-gold">✦ Today is {milestoneToday.title}!</p>
                   )}
@@ -846,7 +930,8 @@ export default function App() {
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
-          morningLines={morningLines} flash={flash} />
+          morningLines={morningLines} flash={flash}
+          myDays={birth && <MyDaysCard days={myDays} birth={birth} today={today} inclusive={inclusive} onOpen={openMyDay} onAdd={() => setDayEdit({})} />} />
       )}
       {profile && bibleVisited && (
         <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
@@ -871,13 +956,27 @@ export default function App() {
               const p = notify;
               if (p.kind === "install") { setNotify(null); return; }
               try {
-                const s = p.kind === "reminders" ? await enableReminders(circle, inclusive) : await enableMorning(time ?? "07:00", morningLines());
+                const s = p.kind === "reminders" ? await enableReminders(circle, inclusive, ownReminders()) : await enableMorning(time ?? "07:00", morningLines());
                 setNotify(null);
                 if (s === "on") { finishPrompt(p.kind); flash(p.kind === "reminders" ? "Reminders are on. We'll tell you the evening before." : `Your verse will arrive each morning.`); }
                 else if (s === "denied") { finishPrompt(p.kind); flash("Notifications are blocked. You can allow them in your phone's settings."); }
                 else snooze(p.kind);
               } catch { setNotify(null); flash("Couldn't turn that on. Please try again online."); }
             }} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {daySheet && birth && !dayEdit && (
+          <MyDaySheet key={`ds-${daySheet.id}`} day={daySheet} birth={birth} today={today} inclusive={inclusive}
+            onClose={() => { setDaySheet(null); scene.current?.focus(todayIndex, view === "today"); }}
+            onEdit={() => setDayEdit({ day: daySheet })}
+            onDelete={() => deleteMyDay(daySheet)}
+            onShare={() => share(todayAsMilestone(), { name: profile!.name, self: true })} />
+        )}
+        {dayEdit && birth && (
+          <MyDayEditor key="de" day={dayEdit.day} initialDate={dayEdit.initialDate} birth={birth} today={today} inclusive={inclusive}
+            onClose={() => setDayEdit(null)} onSave={saveMyDay} onDelete={deleteMyDay} />
         )}
       </AnimatePresence>
 

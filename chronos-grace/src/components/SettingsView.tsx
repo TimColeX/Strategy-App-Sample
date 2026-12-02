@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { accountsAvailable, loadCloudProfile, saveEmailPrefs, type EmailPrefs } from "../lib/account";
 import { AccountGate } from "./AccountGate";
 import { DateField } from "./DateField";
@@ -15,7 +15,9 @@ import { finish as finishPrompt } from "../lib/prompts";
 import { Page } from "./Page";
 import { IconList } from "./icons";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash }: {
+export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays }: {
+  /** The "Days that matter" card. */
+  myDays?: ReactNode;
   onTour: () => void;
   /** The coming days' morning notifications, for the morning verse. */
   morningLines: () => MorningLine[];
@@ -53,6 +55,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
           </div>
         )}
         <DateField value={date} onChange={(d) => { setDate(d); onSave({ ...profile, birthDate: d }); }} />
+        {myDays}
         <BibleJourney onOpen={onOpenBible} />
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
@@ -83,7 +86,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         <MorningVerse lines={morningLines} flash={flash} />
         <Toggle label="Show my day count when I share" hint="Off: your cards and messages leave out the day number, so they don't hint at your age." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
-          Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
+          Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle, days that matter and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
         </div>
         {confirmReset ? (
           <div className="flex gap-2">

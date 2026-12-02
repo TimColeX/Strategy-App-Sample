@@ -50,7 +50,7 @@ export function KeepSafePrompt({ profile, onDone, onLater }: {
         <h2 id="keep-title" className="mt-3.5 font-serif text-[26px] leading-tight text-star">{step === "code" ? "Check your email" : "Keep your stars safe"}</h2>
         {step === "email" ? (
           <form onSubmit={submit}>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-slate-300">Add your email so you can get your days and your Circle back on a new phone, with a 6-digit code. No password.</p>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-slate-300">Add your email so you can get your days back on a new phone, and keep them the same on every device, with a 6-digit code. No password.</p>
             <input className="field mt-3" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} maxLength={120}
               onChange={(e) => { setEmail(e.target.value); setErr(""); }} aria-label="Your email" />
             <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[12.5px] leading-snug text-slate-400">

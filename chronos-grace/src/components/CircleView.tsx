@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { circleInviteLink, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable } from "../lib/circleInvites";
+import { circleInviteLink, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type MyShare } from "../lib/circleInvites";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
 import { DayBadge } from "./DayBadge";
@@ -196,6 +196,7 @@ export function CircleView({
       )}
 
       {members.length > 0 && <Reminders members={members} inclusive={inclusive} flash={flash} />}
+      <SharingWith flash={flash} />
     </Page>
   );
 }
@@ -377,6 +378,57 @@ function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: stri
   }
   if (!occasion || occasion.daysAway > CARD_WINDOW_DAYS) return null;
   return <SignedCardPanel honoree={row.member.name} organizer={organizerName} memberKey={row.member.id} occasion={occasion} flash={flash} />;
+}
+
+/** "You share your birthday with": invites you accepted from this account, each with Stop sharing. */
+function SharingWith({ flash }: { flash: (m: string) => void }) {
+  const [list, setList] = useState<MyShare[] | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  useEffect(() => {
+    if (!invitesAvailable()) return;
+    let alive = true;
+    myShares().then((l) => alive && setList(l)).catch(() => alive && setList([]));
+    return () => { alive = false; };
+  }, []);
+  if (!list?.length) return null;
+  const stop = async (s: MyShare) => {
+    try {
+      await removeSharedBirthday(s.remove_token);
+      setList((l) => (l ?? []).filter((x) => x.remove_token !== s.remove_token));
+      setConfirm(null);
+      flash(`${s.inviter_name} no longer has your birthday.`);
+    } catch { flash("Couldn't change that. Please try again online."); }
+  };
+  return (
+    <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4">
+      <p className="text-sm text-slate-200">You share your birthday with</p>
+      <p className="mt-0.5 text-xs text-slate-500">They see the month and day only, never the year.</p>
+      <ul className="mt-3 divide-y divide-white/5">
+        {list.map((s) => (
+          <li key={s.remove_token} className="py-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] text-star">{s.inviter_name}</span>
+                <span className="block text-xs text-slate-500">Since {new Date(s.shared_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+              </span>
+              {confirm === s.remove_token ? null : (
+                <button onClick={() => setConfirm(s.remove_token)} className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300">Stop sharing</button>
+              )}
+            </div>
+            {confirm === s.remove_token && (
+              <div className="mt-2 rounded-xl bg-white/[0.03] p-3">
+                <p className="text-xs text-slate-300">{s.inviter_name} won't see your birthday or be reminded of it any more.</p>
+                <div className="mt-2 flex gap-2">
+                  <button onClick={() => setConfirm(null)} className="btn-ghost flex-1 text-sm">Keep sharing</button>
+                  <button onClick={() => void stop(s)} className="flex-1 rounded-full border border-rose-300/40 px-3 py-2 text-sm text-rose-200">Stop sharing</button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** "Remind me the day before": web push, sent the evening before. */

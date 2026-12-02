@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { acceptCircleInvite, getCircleInvite, getShareInfo, removalLink, removeSharedBirthday, type ShareInfo } from "../lib/circleInvites";
 import { cloudEnabled } from "../lib/supabase";
+import { accountsAvailable, EMAIL_RE, loadCloudProfile } from "../lib/account";
+import { loadProfile, saveProfile, type UserProfile } from "../lib/storage";
+import { EmailCode } from "./EmailCode";
 import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { APP_NAME } from "../lib/brand";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
@@ -34,6 +37,10 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [token, setToken] = useState<string | null>(null);
+  // Someone who already uses ASTARiNUS: recognised on this phone, or after signing in with their email.
+  const [me, setMe] = useState<UserProfile | null>(() => { try { return loadProfile(); } catch { return null; } });
+  const [mode, setMode] = useState<"me" | "form" | "email" | "code">(() => (me ? "me" : "form"));
+  const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -51,6 +58,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
         <div className="text-center">
           <h1 className="font-serif text-[34px] leading-tight text-star">Thank you, {info.invitee_name}.</h1>
           <p className="mt-3 text-slate-400">{info.inviter_name} can now celebrate your birthday and your milestone days with you.</p>
+          {me && mode === "me" && <p className="mt-2 text-sm text-slate-400">You'll find it in your Circle under “You share your birthday with”, where you can stop sharing any time.</p>}
         </div>
         <div className="glass mt-8 rounded-3xl p-5 text-sm">
           <p className="text-slate-300">Keep this private link if you ever want to remove your birthday:</p>
@@ -60,9 +68,9 @@ export function GuestCircleInvite({ id }: { id: string }) {
         </div>
         <div className="mt-6 rounded-3xl border border-gold/20 bg-gold/[0.04] p-5 text-center">
           <p className="font-medium text-star">Celebrate {info.inviter_name} too</p>
-          <p className="mt-1 text-sm text-slate-400">Count your own days, then invite {info.inviter_name} to your Circle so you never miss their special days either.</p>
-          <button onClick={() => { rememberInviteBack(info.inviter_name); location.href = location.pathname; }} className="btn-primary mt-4 w-full">
-            Start and invite {info.inviter_name} back
+          <p className="mt-1 text-sm text-slate-400">{me ? `Add ${info.inviter_name} to your Circle so you never miss their special days either. We'll prepare the invite for you to send.` : `Count your own days, then invite ${info.inviter_name} to your Circle so you never miss their special days either.`}</p>
+          <button onClick={() => { rememberInviteBack(info.inviter_name); location.href = location.pathname + "#/circle"; }} className="btn-primary mt-4 w-full">
+            {me ? `Invite ${info.inviter_name} to my Circle` : `Start and invite ${info.inviter_name} back`}
           </button>
         </div>
       </Shell>
@@ -81,6 +89,19 @@ export function GuestCircleInvite({ id }: { id: string }) {
     );
   }
 
+  const share = async (birth: string, asMe: boolean) => {
+    if (!agree) return setErr("Please tick the box to agree to share.");
+    setErr(""); setBusy(true);
+    try { setToken(await acceptCircleInvite(id, birth, asMe)); }
+    catch { setErr("That didn't go through. The link may have expired or already been used."); }
+    finally { setBusy(false); }
+  };
+  const signedIn = async () => {
+    const cp = await loadCloudProfile().catch(() => null);
+    if (!cp) { setMode("form"); setErr("Signed in, but there's no birth date on that account yet. Please add it below."); return; }
+    const p: UserProfile = { ...(me ?? {}), name: cp.name, birthDate: cp.birth_date, inclusiveCount: false, email: email.trim().toLowerCase() };
+    saveProfile(p); setMe(p); setMode("me"); setErr("");
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const b = parseISODate(date);
@@ -91,6 +112,64 @@ export function GuestCircleInvite({ id }: { id: string }) {
     catch { setErr("That didn't go through. The link may have expired or already been used."); }
     finally { setBusy(false); }
   };
+
+  const promise = (
+    <ul className="space-y-2 text-sm leading-relaxed text-slate-300">
+      <li>✦ {info.inviter_name} will see only your birthday's <b className="font-medium text-star">month and day</b>, never the year.</li>
+      <li>✦ They'll be told when you reach a <b className="font-medium text-star">milestone day</b> in your life, so they can send you wishes. Your age and day count stay private.</li>
+      <li>✦ You can stop sharing at any time{me ? ", from your Circle in the app" : ""}.</li>
+    </ul>
+  );
+  const agreeBox = (
+    <label className="flex items-start gap-3 text-sm text-slate-300">
+      <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setErr(""); }} className="mt-1 h-4 w-4 accent-[#F5B041]" />
+      I agree to share this with {info.inviter_name} as described.
+    </label>
+  );
+
+  if (mode === "me" && me) {
+    const b = parseISODate(me.birthDate);
+    const pretty = b ? new Date(Date.UTC(b.y, b.m - 1, b.d)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }) : "";
+    return (
+      <Shell>
+        <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">Hi {me.name || info.invitee_name}</p>
+        <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">{info.inviter_name} would love to celebrate you</h1>
+        <div className="glass mt-8 space-y-4 rounded-3xl p-5">
+          <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-center">
+            <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR ASTARiNUS</p>
+            <p className="mt-1 font-serif text-[26px] text-star">Birthday · {pretty}</p>
+          </div>
+          {promise}
+          {agreeBox}
+          {err && <p className="text-sm text-amber">{err}</p>}
+          <button onClick={() => void share(me.birthDate, true)} className="btn-primary w-full" disabled={busy}>{busy ? "Sharing…" : "Share my birthday"}</button>
+          <button onClick={() => { setMode("form"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Not {me.name || "you"}? Enter a birth date instead</button>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (mode === "email" || mode === "code") return (
+    <Shell>
+      <h1 className="text-center font-serif text-[34px] leading-tight text-star">{mode === "code" ? "Check your email" : "Welcome back"}</h1>
+      <p className="mt-2 text-center text-sm text-slate-400">Sign in with the email on your ASTARiNUS account. Your birthday comes from there, so there's nothing to type.</p>
+      <div className="glass mt-8 space-y-4 rounded-3xl p-5">
+        {mode === "email" ? (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!EMAIL_RE.test(email.trim())) return setErr("Please add a valid email address."); setErr(""); setMode("code"); }}>
+            <label className="block">
+              <span className="label">Your email</span>
+              <input className="field" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); }} maxLength={120} required />
+            </label>
+            {err && <p className="text-sm text-amber">{err}</p>}
+            <button className="btn-primary w-full">Send me a code</button>
+          </form>
+        ) : (
+          <EmailCode email={email.trim()} prefer="signin" onVerified={signedIn} onChangeEmail={() => setMode("email")} />
+        )}
+        <button onClick={() => { setMode("form"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400">Back</button>
+      </div>
+    </Shell>
+  );
 
   return (
     <Shell>
@@ -110,6 +189,11 @@ export function GuestCircleInvite({ id }: { id: string }) {
           </label>
           {err && <p className="text-sm text-amber">{err}</p>}
           <button className="btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Share my birthday"}</button>
+          {accountsAvailable() && (
+            <button type="button" onClick={() => { setMode("email"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">
+              Already use {APP_NAME}? Sign in so you don't have to type it
+            </button>
+          )}
         </div>
         <p className="mt-4 text-center text-xs text-slate-500">{APP_NAME} by RADARLADE Solutions. Your full birth date is stored securely and never shown to {info.inviter_name}.</p>
       </form>

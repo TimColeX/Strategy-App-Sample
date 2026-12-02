@@ -411,3 +411,32 @@ do $$ declare ca bigint; ng bigint; unk bigint; begin
 end $$;
 reset role;
 \echo COUNTRY TESTS PASSED
+
+-- Sharing as someone who already uses the app: linked to their account
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into circle_invites (id, inviter_name, invitee_name) values ('eeeeeeee-0000-0000-0000-000000000001', 'Adam', 'Eve'), ('eeeeeeee-0000-0000-0000-000000000002', 'Adam', 'Guest');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ declare tok uuid; begin
+  tok := circle_invite_accept('eeeeeeee-0000-0000-0000-000000000001', '1990-05-15');
+  if (select count(*) from circle_my_shares()) <> 1 or (select inviter_name from circle_my_shares()) <> 'Adam' then raise exception 'my shares missing'; end if;
+  if circle_my_shares_set_birth('1990-05-16') <> 1 then raise exception 'birth not updated'; end if;
+  if circle_my_shares_set_birth('1990-05-16') <> 0 then raise exception 'birth updated twice'; end if;
+  begin perform circle_my_shares_set_birth('2999-01-01'); raise exception 'future date accepted';
+  exception when others then if sqlerrm like 'future%' then raise; end if; end;
+end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  if (select count(*) from circle_my_shares()) <> 0 then raise exception 'saw someone else''s shares'; end if;
+  if circle_my_shares_set_birth('1980-01-01') <> 0 then raise exception 'changed someone else''s date'; end if;
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+set role anon;
+do $$ begin perform circle_invite_accept('eeeeeeee-0000-0000-0000-000000000002', '1985-01-01'); end $$;
+reset role;
+do $$ begin
+  if (select birth_date from circle_shared where invite_id = 'eeeeeeee-0000-0000-0000-000000000001') <> '1990-05-16' then raise exception 'linked date wrong'; end if;
+  if (select sharer from circle_shared where invite_id = 'eeeeeeee-0000-0000-0000-000000000002') is not null then raise exception 'guest share linked'; end if;
+end $$;
+\echo LINKED SHARE TESTS PASSED

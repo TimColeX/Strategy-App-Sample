@@ -27,6 +27,8 @@ import { afterInstall, canPrompt, finish as finishPrompt, markShown, morningsThi
 import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { KeepSafePrompt } from "./components/KeepSafePrompt";
+import { updateMySharedBirth } from "./lib/circleInvites";
+
 import { accountsAvailable, markSeen, saveCloudProfile } from "./lib/account";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
@@ -178,6 +180,8 @@ export default function App() {
   }, [overlay, expanded, tab]);
 
   const updateProfile = (p: UserProfile) => {
+    // A corrected birth date reaches everyone you share it with.
+    if (profile && p.birthDate !== profile.birthDate) void updateMySharedBirth(p.birthDate).catch(() => {});
     setProfile(p); saveProfile(p);
     // The server's copy is what milestone emails are based on.
     if (p.email) void saveCloudProfile(p).catch(() => {});

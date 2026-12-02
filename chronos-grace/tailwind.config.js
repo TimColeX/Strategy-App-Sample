@@ -12,9 +12,9 @@ export default {
         amber: "#FF9F1C",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        serif: ["'Cormorant Garamond'", "Georgia", "serif"],
-        reading: ["Literata", "Georgia", "serif"],
+        sans: ["'DM Sans'", "system-ui", "sans-serif"],
+        serif: ["Fraunces", "Georgia", "serif"],
+        reading: ["'Source Serif 4'", "Georgia", "serif"],
       },
     },
   },

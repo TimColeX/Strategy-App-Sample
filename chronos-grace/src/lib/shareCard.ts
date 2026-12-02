@@ -50,7 +50,7 @@ export async function renderShareCard(opts: {
   occasion?: string;
 }): Promise<Blob> {
   await Promise.all(
-    ["500 30px Inter", "600 128px Inter", "400 34px Inter", "italic 500 58px 'Cormorant Garamond'", "500 50px 'Cormorant Garamond'", "500 42px 'Cormorant Garamond'", "italic 500 34px 'Cormorant Garamond'", "500 22px Inter"]
+    ["500 30px 'DM Sans'", "600 128px 'DM Sans'", "400 34px 'DM Sans'", "italic 500 58px Fraunces", "500 50px Fraunces", "500 42px Fraunces", "italic 500 34px Fraunces", "500 22px 'DM Sans'"]
       .map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const c = document.createElement("canvas");
@@ -100,7 +100,7 @@ export async function renderShareCard(opts: {
 
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(245,176,65,0.85)";
-  ctx.font = "500 30px Inter, sans-serif";
+  ctx.font = "500 30px 'DM Sans', sans-serif";
   ctx.letterSpacing = "10px";
   ctx.fillText(APP_NAME, W / 2, 120);
 
@@ -116,33 +116,33 @@ export async function renderShareCard(opts: {
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "#FFF8E7";
     let hs = 124;
-    for (; hs > 70; hs -= 4) { ctx.font = `500 ${hs}px 'Cormorant Garamond', Georgia, serif`; if (ctx.measureText(headline).width <= W - 140) break; }
+    for (; hs > 70; hs -= 4) { ctx.font = `500 ${hs}px Fraunces, Georgia, serif`; if (ctx.measureText(headline).width <= W - 140) break; }
     ctx.fillText(headline, W / 2, 1250);
     ctx.fillStyle = "#F5B041";
     let ss = 58;
-    for (; ss > 36; ss -= 2) { ctx.font = `italic 500 ${ss}px 'Cormorant Garamond', Georgia, serif`; if (ctx.measureText(sub).width <= W - 140) break; }
+    for (; ss > 36; ss -= 2) { ctx.font = `italic 500 ${ss}px Fraunces, Georgia, serif`; if (ctx.measureText(sub).width <= W - 140) break; }
     ctx.fillText(sub, W / 2, 1335);
   } else {
     ctx.letterSpacing = "6px";
     ctx.fillStyle = "#FFF8E7";
-    ctx.font = "600 128px Inter, sans-serif";
+    ctx.font = "600 128px 'DM Sans', sans-serif";
     ctx.fillText(`DAY ${fmt(m.dayNumber)}`, W / 2, 1250);
 
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "#F5B041";
-    ctx.font = "italic 500 58px 'Cormorant Garamond', Georgia, serif";
+    ctx.font = "italic 500 58px Fraunces, Georgia, serif";
     ctx.fillText(m.title, W / 2, 1335);
   }
 
   ctx.fillStyle = "rgba(226,232,240,0.75)";
-  ctx.font = "400 34px Inter, sans-serif";
+  ctx.font = "400 34px 'DM Sans', sans-serif";
   const who = opts.self ? "" : `${opts.name} · `;
   ctx.fillText(`${who}${formatDate(m.date)}`, W / 2, 1400);
   // Under the date, in gold: the birthday's month and day only (never the year or age).
   const birthday = opts.self && opts.birth;
   if (birthday) {
     ctx.fillStyle = "rgba(245,176,65,0.95)";
-    ctx.font = "500 32px Inter, sans-serif";
+    ctx.font = "500 32px 'DM Sans', sans-serif";
     ctx.fillText(`Birthday - ${MONTH_NAMES[opts.birth!.m - 1]} ${opts.birth!.d}`, W / 2, 1452);
   }
 
@@ -150,11 +150,11 @@ export async function renderShareCard(opts: {
   ctx.fillStyle = "rgba(255,248,231,0.92)";
   // With the birthday line the verse starts lower, so it gets one line less.
   let size = 50, lead = 64, maxLines = birthday ? 3 : 4;
-  ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+  ctx.font = `500 ${size}px Fraunces, Georgia, serif`;
   let lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
   if (lines.length > maxLines) {
     size = 42; lead = 54; maxLines = birthday ? 4 : 5;
-    ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+    ctx.font = `500 ${size}px Fraunces, Georgia, serif`;
     lines = wrap(ctx, `“${opts.verse.text}”`, W - 200);
   }
   if (lines.length > maxLines) {
@@ -167,17 +167,17 @@ export async function renderShareCard(opts: {
     y += lead;
   }
   ctx.fillStyle = "rgba(245,176,65,0.9)";
-  ctx.font = "500 30px Inter, sans-serif";
+  ctx.font = "500 30px 'DM Sans', sans-serif";
   ctx.letterSpacing = "4px";
   ctx.fillText(`${opts.verse.ref.toUpperCase()} · ${opts.translation ?? "KJV"}`, W / 2, y + 22);
 
   // Closing line: the app's anchor verse, quiet and centred at the base.
   ctx.letterSpacing = "0px";
   ctx.fillStyle = "rgba(203,213,225,0.55)";
-  ctx.font = "italic 500 34px 'Cormorant Garamond', Georgia, serif";
+  ctx.font = "italic 500 34px Fraunces, Georgia, serif";
   ctx.fillText(`“${ANCHOR_VERSE.text}”`, W / 2, H - 112);
   ctx.fillStyle = "rgba(148,163,184,0.6)";
-  ctx.font = "500 22px Inter, sans-serif";
+  ctx.font = "500 22px 'DM Sans', sans-serif";
   ctx.letterSpacing = "5px";
   ctx.fillText(ANCHOR_VERSE.ref.toUpperCase(), W / 2, H - 70);
 
@@ -194,7 +194,7 @@ export async function renderShareCard(opts: {
 async function renderBlessingPicture(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication: string; note?: string; signature?: string }): Promise<Blob> {
   const BW = 1080, BH = 1350, U = 10.8; // the design is drawn on a 100 × 125 grid
   await Promise.all(
-    ["500 30px Inter", "500 170px 'Cormorant Garamond'", "400 50px 'Homemade Apple'"].map((f) => document.fonts?.load(f).catch(() => null)),
+    ["500 30px 'DM Sans'", "500 170px Fraunces", "400 50px 'Homemade Apple'"].map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const c = document.createElement("canvas");
   c.width = BW; c.height = BH;
@@ -241,12 +241,12 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
   const small = m ? m[1] : "", big = m ? m[2] : line;
   ctx.textAlign = "left";
   if (small) {
-    ctx.fillStyle = "#F5B041"; ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "10px";
+    ctx.fillStyle = "#F5B041"; ctx.font = "500 30px 'DM Sans', sans-serif"; ctx.letterSpacing = "10px";
     ctx.fillText(small.toUpperCase(), 8 * U, 13.5 * U);
   }
   ctx.letterSpacing = "0px"; ctx.fillStyle = "#fff6e4";
   let size = 173;
-  for (; size > 70; size -= 6) { ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`; if (wrap(ctx, big, BW - 16 * U).length <= (size > 110 ? 1 : 2)) break; }
+  for (; size > 70; size -= 6) { ctx.font = `500 ${size}px Fraunces, Georgia, serif`; if (wrap(ctx, big, BW - 16 * U).length <= (size > 110 ? 1 : 2)) break; }
   let gy = (small ? 13.5 * U : 8 * U) + size * 0.95;
   for (const l of wrap(ctx, big, BW - 16 * U).slice(0, 2)) { ctx.fillText(l, 8 * U, gy); gy += size * 0.95; }
 
@@ -322,7 +322,7 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
   ctx.fillStyle = "#2e2218"; ctx.font = hand(fs);
   for (const l of lines) { ctx.fillText(l, BW / 2, vy); vy += lead; }
   let ny = vy - lead + fs * 0.9 + 38; // the reference sits just under the verse
-  ctx.fillStyle = "#a8742a"; ctx.font = "500 28px Inter, sans-serif"; ctx.letterSpacing = "6px";
+  ctx.fillStyle = "#a8742a"; ctx.font = "500 28px 'DM Sans', sans-serif"; ctx.letterSpacing = "6px";
   ctx.fillText(`${opts.reference.toUpperCase()} · ${opts.translation}`, BW / 2 + 3, ny);
   ctx.letterSpacing = "0px";
   ctx.fillStyle = "#24305e"; ctx.font = hand(nfs);
@@ -330,7 +330,7 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
   if (sign) { ny += 24 + nlead; ctx.textAlign = "right"; ctx.fillText(`— ${sign}`, BW - 9.5 * U, ny); ctx.textAlign = "center"; }
 
   // The app name, small, at the foot
-  ctx.fillStyle = "rgba(46,34,24,0.55)"; ctx.font = "500 24px Inter, sans-serif"; ctx.letterSpacing = "8px";
+  ctx.fillStyle = "rgba(46,34,24,0.55)"; ctx.font = "500 24px 'DM Sans', sans-serif"; ctx.letterSpacing = "8px";
   ctx.fillText(APP_NAME, BW / 2 + 4, BH - 40);
   ctx.letterSpacing = "0px";
   return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
@@ -339,7 +339,7 @@ async function renderBlessingPicture(opts: { text: string; reference: string; tr
 export async function renderVerseCard(opts: { text: string; reference: string; translation: string; sceneSnapshot: Snapshot | null; dedication?: string; note?: string; signature?: string }): Promise<Blob> {
   if (opts.dedication?.trim()) return renderBlessingPicture({ ...opts, dedication: opts.dedication });
   await Promise.all(
-    ["500 30px Inter", "italic 500 34px 'Cormorant Garamond'", "italic 500 52px 'Cormorant Garamond'", "500 22px Inter", "500 64px 'Cormorant Garamond'", "500 40px 'Cormorant Garamond'"]
+    ["500 30px 'DM Sans'", "italic 500 34px Fraunces", "italic 500 52px Fraunces", "500 22px 'DM Sans'", "500 64px Fraunces", "500 40px Fraunces"]
       .map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const c = document.createElement("canvas");
@@ -374,13 +374,13 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
 
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(245,176,65,0.85)";
-  ctx.font = "500 30px Inter, sans-serif";
+  ctx.font = "500 30px 'DM Sans', sans-serif";
   ctx.letterSpacing = "10px";
   ctx.fillText(APP_NAME, W / 2, 150);
   if (opts.dedication) {
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "rgba(232,213,168,0.9)";
-    ctx.font = "italic 500 52px 'Cormorant Garamond', Georgia, serif";
+    ctx.font = "italic 500 52px Fraunces, Georgia, serif";
     ctx.fillText(opts.dedication, W / 2, 260);
   }
 
@@ -389,7 +389,7 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
   const quote = `“${opts.text}”`;
   let size = 72, lines: string[] = [], lead = 0;
   for (; size >= 34; size -= 4) {
-    ctx.font = `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+    ctx.font = `500 ${size}px Fraunces, Georgia, serif`;
     lines = wrap(ctx, quote, W - 180);
     lead = Math.round(size * 1.32);
     if (lines.length * lead <= 1050) break;
@@ -405,16 +405,16 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
   for (const l of lines) { ctx.fillText(l, W / 2, y); y += lead; }
 
   ctx.fillStyle = "rgba(245,176,65,0.9)";
-  ctx.font = "500 32px Inter, sans-serif";
+  ctx.font = "500 32px 'DM Sans', sans-serif";
   ctx.letterSpacing = "5px";
   ctx.fillText(`${opts.reference.toUpperCase()} · ${opts.translation}`, W / 2, y + 40);
 
   ctx.letterSpacing = "0px";
   ctx.fillStyle = "rgba(203,213,225,0.55)";
-  ctx.font = "italic 500 34px 'Cormorant Garamond', Georgia, serif";
+  ctx.font = "italic 500 34px Fraunces, Georgia, serif";
   ctx.fillText(`“${ANCHOR_VERSE.text}”`, W / 2, H - 112);
   ctx.fillStyle = "rgba(148,163,184,0.6)";
-  ctx.font = "500 22px Inter, sans-serif";
+  ctx.font = "500 22px 'DM Sans', sans-serif";
   ctx.letterSpacing = "5px";
   ctx.fillText(ANCHOR_VERSE.ref.toUpperCase(), W / 2, H - 70);
   return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
@@ -452,13 +452,13 @@ export async function shareOrDownload(blob: Blob, text: string, filename: string
  */
 export async function renderSignedCard(opts: { title: string; subtitle?: string | null; dateISO: string; verse: string; reference: string; names: string[] }): Promise<Blob> {
   await Promise.all(
-    ["600 92px Inter", "700 38px Inter", "500 48px Inter", "500 56px 'Cormorant Garamond'"].map((f) => document.fonts?.load(f).catch(() => null)),
+    ["600 92px 'DM Sans'", "700 38px 'DM Sans'", "500 48px 'DM Sans'", "500 56px Fraunces"].map((f) => document.fonts?.load(f).catch(() => null)),
   );
   const PAD = 80, GOLD = "#F5B041", ROW = 92;
   const measure = document.createElement("canvas").getContext("2d")!;
-  measure.font = "600 92px Inter, sans-serif";
+  measure.font = "600 92px 'DM Sans', sans-serif";
   const titleLines = opts.title.includes(", ") ? opts.title.split(/, (.*)/s).filter(Boolean).map((l, i, a) => (i < a.length - 1 ? l + "," : l)) : wrap(measure, opts.title, W - PAD * 2);
-  measure.font = "500 56px 'Cormorant Garamond', Georgia, serif";
+  measure.font = "500 56px Fraunces, Georgia, serif";
   const verseLines = wrap(measure, `“${opts.verse}”`, W - PAD * 2 - 44).slice(0, 7);
   const rows = Math.ceil(opts.names.length / 2);
   const top = 150, calH = 360;
@@ -479,19 +479,19 @@ export async function renderSignedCard(opts: { title: string; subtitle?: string 
   ctx.save(); ctx.beginPath(); ctx.roundRect(cx, top, cw, calH, 46); ctx.clip();
   ctx.fillStyle = GOLD; ctx.fillRect(cx, top, cw, 86); ctx.restore();
   ctx.textAlign = "center";
-  ctx.fillStyle = "#1b1408"; ctx.font = "700 38px Inter, sans-serif"; ctx.letterSpacing = "8px";
+  ctx.fillStyle = "#1b1408"; ctx.font = "700 38px 'DM Sans', sans-serif"; ctx.letterSpacing = "8px";
   ctx.fillText(d.toLocaleDateString("en-GB", { month: "short" }).slice(0, 3).toUpperCase(), W / 2 + 4, top + 58);
-  ctx.letterSpacing = "-4px"; ctx.fillStyle = "#14161c"; ctx.font = "600 150px Inter, sans-serif";
+  ctx.letterSpacing = "-4px"; ctx.fillStyle = "#14161c"; ctx.font = "600 150px 'DM Sans', sans-serif";
   ctx.fillText(String(d.getDate()), W / 2, top + 260);
-  ctx.letterSpacing = "7px"; ctx.fillStyle = "#6b6f7a"; ctx.font = "500 30px Inter, sans-serif";
+  ctx.letterSpacing = "7px"; ctx.fillStyle = "#6b6f7a"; ctx.font = "500 30px 'DM Sans', sans-serif";
   ctx.fillText(d.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase(), W / 2 + 4, top + 322);
 
   // Greeting
   let y = top + calH + 150;
-  ctx.letterSpacing = "-1px"; ctx.fillStyle = "#f1f1f1"; ctx.font = "600 92px Inter, sans-serif";
+  ctx.letterSpacing = "-1px"; ctx.fillStyle = "#f1f1f1"; ctx.font = "600 92px 'DM Sans', sans-serif";
   for (const l of titleLines) { ctx.fillText(l, W / 2, y); y += 104; }
   if (opts.subtitle) {
-    ctx.letterSpacing = "7px"; ctx.fillStyle = "#9aa0ad"; ctx.font = "500 34px Inter, sans-serif";
+    ctx.letterSpacing = "7px"; ctx.fillStyle = "#9aa0ad"; ctx.font = "500 34px 'DM Sans', sans-serif";
     ctx.fillText(opts.subtitle.toUpperCase(), W / 2 + 4, y - 30); y += 60;
   }
 
@@ -499,15 +499,15 @@ export async function renderSignedCard(opts: { title: string; subtitle?: string 
   ctx.textAlign = "left"; ctx.letterSpacing = "0px";
   y += 40;
   const vTop = y - 56;
-  ctx.fillStyle = "#cfd2da"; ctx.font = "500 56px 'Cormorant Garamond', Georgia, serif";
+  ctx.fillStyle = "#cfd2da"; ctx.font = "500 56px Fraunces, Georgia, serif";
   for (const l of verseLines) { ctx.fillText(l, PAD + 44, y); y += 80; }
   ctx.fillStyle = GOLD; ctx.fillRect(PAD, vTop, 7, y - 80 + 22 - vTop);
-  ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "6px";
+  ctx.font = "500 30px 'DM Sans', sans-serif"; ctx.letterSpacing = "6px";
   ctx.fillText(`${opts.reference.toUpperCase()} · KJV`, PAD + 44, y + 6);
 
   // The names, in two columns
   y += 130;
-  ctx.fillStyle = "#8b909c"; ctx.font = "500 30px Inter, sans-serif"; ctx.letterSpacing = "8px";
+  ctx.fillStyle = "#8b909c"; ctx.font = "500 30px 'DM Sans', sans-serif"; ctx.letterSpacing = "8px";
   ctx.fillText(`SIGNED BY ${opts.names.length}`, PAD, y);
   ctx.letterSpacing = "0px";
   y += 30;
@@ -517,14 +517,14 @@ export async function renderSignedCard(opts: { title: string; subtitle?: string 
     if (r >= maxRows) return;
     const x = PAD + col * (colW + 54), ry = y + r * ROW;
     ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(x, ry + ROW - 2, colW, 2);
-    ctx.fillStyle = GOLD; ctx.font = "500 30px Inter, sans-serif"; ctx.fillText("✦", x, ry + 60);
-    ctx.fillStyle = "#f1f1f1"; ctx.font = "500 48px Inter, sans-serif";
+    ctx.fillStyle = GOLD; ctx.font = "500 30px 'DM Sans', sans-serif"; ctx.fillText("✦", x, ry + 60);
+    ctx.fillStyle = "#f1f1f1"; ctx.font = "500 48px 'DM Sans', sans-serif";
     let t = n; while (t.length > 1 && ctx.measureText(t).width > colW - 56) t = t.slice(0, -1);
     ctx.fillText(t === n ? n : t.trimEnd() + "…", x + 50, ry + 64);
   });
 
   // The app name, small, at the foot
-  ctx.textAlign = "center"; ctx.fillStyle = "rgba(241,241,241,0.5)"; ctx.font = "500 26px Inter, sans-serif"; ctx.letterSpacing = "10px";
+  ctx.textAlign = "center"; ctx.fillStyle = "rgba(241,241,241,0.5)"; ctx.font = "500 26px 'DM Sans', sans-serif"; ctx.letterSpacing = "10px";
   ctx.fillText(APP_NAME, W / 2 + 5, HH - 80);
   ctx.letterSpacing = "0px";
   return new Promise((res) => c.toBlob((b) => res(b!), "image/png"));

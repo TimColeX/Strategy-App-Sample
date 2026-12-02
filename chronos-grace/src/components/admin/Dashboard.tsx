@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadDashboard, type Dashboard as Data } from "../../lib/admin";
+import { loadCountries, loadDashboard, type Dashboard as Data } from "../../lib/admin";
 
 /**
  * Admin dashboard: eight headline measures and their charts, plus a health
@@ -31,7 +31,11 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [period, setPeriod] = useState<7 | 30>(7);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
-  const load = () => loadDashboard().then((d) => { setData(d); setLoadedAt(new Date()); setError(""); }).catch(() => setError("Couldn't load the dashboard. Check your connection and try again."));
+  const [countries, setCountries] = useState<Record<number, { country: string | null; people: number }[]>>({});
+  const load = () => {
+    void Promise.all([7, 30].map((n) => loadCountries(n).then((r) => [n, r] as const))).then((all) => setCountries(Object.fromEntries(all))).catch(() => setCountries({}));
+    return loadDashboard().then((d) => { setData(d); setLoadedAt(new Date()); setError(""); }).catch(() => setError("Couldn't load the dashboard. Check your connection and try again."));
+  };
   useEffect(() => { void load(); }, []);
 
   if (error) return <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-slate-300">{error} <button onClick={() => void load()} className="ml-2 text-gold">Try again</button></p>;
@@ -90,6 +94,9 @@ export function Dashboard() {
         </Card>
         <Card title={`Shares · last ${period} days`} what="What people shared to WhatsApp and other apps">
           <HBars rows={[["Day cards", sharesNow.day_card ?? 0], ["Verse cards", sharesNow.verse_card ?? 0], ["Sent to someone", sharesNow.sent_to_someone ?? 0]]} />
+        </Card>
+        <Card title={`People by country · last ${period} days`} what="Where people opened ASTARiNUS, by their connection's country. Someone who travelled counts in each country.">
+          <Countries rows={countries[period]} />
         </Card>
         <Card title="Circle invites" what="Invites sent and accepted per week, last 8 weeks">
           <Grouped points={d.invites_by_week} />
@@ -240,15 +247,15 @@ function Columns({ points, unit, first, every = 1, percent, color }: { points: [
 }
 
 // --- Ranked horizontal bars, one hue --------------------------------------------
-function HBars({ rows }: { rows: [string, number][] }) {
+function HBars({ rows, label = "Shares by kind", unit = "shares", head = ["Kind", "Shares"] }: { rows: [string, number][]; label?: string; unit?: string; head?: [string, string] }) {
   const t = useTip();
   const W = 520, rowH = 44, H = rows.length * rowH + 6, max = Math.max(1, ...rows.map((r) => r[1])), total = rows.reduce((a, r) => a + r[1], 0);
   return (
     <div ref={t.box} className="relative">
-      <svg ref={t.svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Shares by kind" className="block h-auto w-full overflow-visible">
+      <svg ref={t.svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block h-auto w-full overflow-visible">
         {rows.map(([name, v], i) => {
           const y0 = i * rowH, w = (v / max) * (W - 64), by = y0 + 22;
-          const on = () => t.show(Math.max(w, 8) / 2, by, <TipText v={fmt(v)} rest={`${name.toLowerCase()} · ${pct(v, total)}% of shares`} />);
+          const on = () => t.show(Math.max(w, 8) / 2, by, <TipText v={fmt(v)} rest={`${unit === "shares" ? name.toLowerCase() : name} · ${pct(v, total)}% of ${unit}`} />);
           return (
             <g key={name}>
               <text x={0} y={y0 + 14} className="fill-slate-400 text-[11px]">{name}</text>
@@ -260,7 +267,27 @@ function HBars({ rows }: { rows: [string, number][] }) {
         })}
       </svg>
       {t.view}
-      <TableView head={["Kind", "Shares"]} rows={rows.map((r) => [r[0], r[1]])} />
+      <TableView head={head} rows={rows.map((r) => [r[0], r[1]])} />
+    </div>
+  );
+}
+
+// --- People by country: the top eight, then the rest folded into "Other countries" ---
+const REGION = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+function Countries({ rows }: { rows?: { country: string | null; people: number }[] }) {
+  if (!rows) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
+  const known = rows.filter((r) => r.country), unknown = rows.find((r) => !r.country)?.people ?? 0;
+  if (!known.length) return (
+    <p className="text-[13px] leading-relaxed text-slate-400">No countries yet. They appear as people open the latest version of the app{unknown ? `; ${fmt(unknown)} ${unknown === 1 ? "person" : "people"} opened an older version` : ""}.</p>
+  );
+  const name = (c: string) => { try { return REGION?.of(c) ?? c; } catch { return c; } };
+  const top = known.slice(0, 8).map((r) => [name(r.country!), r.people] as [string, number]);
+  const rest = known.slice(8).reduce((a, r) => a + r.people, 0);
+  if (rest) top.push([`Other countries (${known.length - 8})`, rest]);
+  return (
+    <div>
+      <HBars rows={top} label="People by country" unit="people" head={["Country", "People"]} />
+      {unknown > 0 && <p className="mt-2 text-[12px] text-slate-500">Not counted above: {fmt(unknown)} {unknown === 1 ? "person" : "people"} on an older version (no country).</p>}
     </div>
   );
 }

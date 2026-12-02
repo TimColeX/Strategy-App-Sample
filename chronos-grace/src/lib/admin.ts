@@ -132,6 +132,13 @@ export interface Dashboard {
   health: { clips_ready: number; clips_failed_7: number; voice_model: string | null; emails_24h: number; db_bytes: number };
 }
 
+/** People per country (two-letter code; null = not known yet), most first. */
+export async function loadCountries(days: number): Promise<{ country: string | null; people: number }[]> {
+  const { data, error } = await db().rpc("admin_countries", { p_days: days });
+  if (error) throw error;
+  return ((data ?? []) as { country: string | null; people: number }[]).map((r) => ({ country: r.country, people: Number(r.people) }));
+}
+
 export async function loadDashboard(): Promise<Dashboard> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data, error } = await db().rpc("admin_dashboard", { p_tz: tz });

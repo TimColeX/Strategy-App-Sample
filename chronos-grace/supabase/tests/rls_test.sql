@@ -71,8 +71,9 @@ do $$ begin
   begin perform push_subscribe('https://push.example.com/b', 'k', 'a', 'Mars/Olympus'); raise exception 'bad tz accepted';
   exception when others then if sqlerrm = 'bad tz accepted' then raise; end if; end;
   if (select count(*) from push_subscriptions) <> 1 then raise exception 'subscription count'; end if;
-  if circle_reminders_replace('[{"date":"2026-11-30","title":"Bisi''s birthday is tomorrow"},{"date":"2026-12-25","title":"Later"}]') <> 2 then raise exception 'reminders not saved'; end if;
-  if circle_reminders_replace('[{"date":"2026-11-30","title":"Bisi''s birthday is tomorrow"}]') <> 1 then raise exception 'reminders not replaced'; end if;
+  -- dates relative to today (the function only keeps upcoming ones)
+  if circle_reminders_replace(jsonb_build_array(jsonb_build_object('date', current_date + 1, 'title', 'Bisi''s birthday is tomorrow'), jsonb_build_object('date', current_date + 20, 'title', 'Later'))) <> 2 then raise exception 'reminders not saved'; end if;
+  if circle_reminders_replace(jsonb_build_array(jsonb_build_object('date', current_date + 1, 'title', 'Bisi''s birthday is tomorrow'))) <> 1 then raise exception 'reminders not replaced'; end if;
   begin perform 1 from circle_reminders; raise exception 'reminders readable';
   exception when insufficient_privilege then null; end;
   begin perform * from push_take_due(); raise exception 'app may not run the job';
@@ -84,11 +85,11 @@ reset role;
 set role service_role;
 do $$ declare r record; n int; begin
   -- 18:00 in Lagos: too early
-  if (select count(*) from push_take_due('2026-11-29 17:00Z')) <> 0 then raise exception 'sent too early'; end if;
-  -- 20:00 Lagos on 29 Nov: tomorrow's lines (own reminder; Ayo's birthday is 14 March, so none from the invite)
-  select * into r from push_take_due('2026-11-29 19:00Z');
-  if r.for_date <> '2026-11-30' or r.lines <> array['Bisi''s birthday is tomorrow'] then raise exception 'due wrong %', r; end if;
-  if (select count(*) from push_take_due('2026-11-29 21:00Z')) <> 0 then raise exception 'sent twice'; end if;
+  if (select count(*) from push_take_due((current_date::text || ' 17:00Z')::timestamptz)) <> 0 then raise exception 'sent too early'; end if;
+  -- 20:00 Lagos today: tomorrow's lines (own reminder; Ayo's birthday is 14 March, so none from the invite)
+  select * into r from push_take_due((current_date::text || ' 19:00Z')::timestamptz);
+  if r.for_date <> current_date + 1 or r.lines <> array['Bisi''s birthday is tomorrow'] then raise exception 'due wrong %', r; end if;
+  if (select count(*) from push_take_due((current_date::text || ' 21:00Z')::timestamptz)) <> 0 then raise exception 'sent twice'; end if;
   -- the evening before Ayo's birthday and before a milestone day (day 16,384)
   select * into r from push_take_due(((date '1982-03-14' + 16383)::text || ' 19:30Z')::timestamptz);
   if r.lines is null or not ('Ayo has a milestone day tomorrow' = any(r.lines)) then raise exception 'shared milestone missing %', r; end if;
@@ -387,3 +388,26 @@ do $$ declare r record; n int; begin
   if exists (select 1 from push_take_due('2027-01-05 19:30Z') where endpoint = 'https://push.example.com/m') then raise exception 'evening reminder sent with reminders off'; end if;
 end $$;
 \echo MORNING VERSE TESTS PASSED
+
+-- People per country (admin only)
+insert into app_events (name, props, device) values
+  ('app_open', '{"country":"CA"}', 'dev-country-1'), ('app_open', '{"country":"ca"}', 'dev-country-2'),
+  ('app_open', '{"country":"NG"}', 'dev-country-3'), ('app_open', '{}', 'dev-country-4'),
+  ('app_open', '{}', 'dev-country-1'), ('app_open', '{"country":"<x>"}', 'dev-country-5');
+set role authenticated;
+set request.jwt.claims = '{"email":"ade@example.com","is_anonymous":false}';
+do $$ begin
+  begin perform * from admin_countries(); raise exception 'non-admin saw countries';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claims = '{"email":"admin@example.com","is_anonymous":false}';
+do $$ declare ca bigint; ng bigint; unk bigint; begin
+  select people into ca from admin_countries(30) where country = 'CA';
+  select people into ng from admin_countries(30) where country = 'NG';
+  select people into unk from admin_countries(30) where country is null;
+  if ca is distinct from 2 or ng is distinct from 1 then raise exception 'country counts wrong ca=% ng=%', ca, ng; end if;
+  if unk < 2 then raise exception 'unknown devices not counted %', unk; end if;            -- dev-country-4 and -5 (and older test opens)
+  if exists (select 1 from admin_countries(30) where country = '<X>') then raise exception 'bad code accepted'; end if;
+end $$;
+reset role;
+\echo COUNTRY TESTS PASSED

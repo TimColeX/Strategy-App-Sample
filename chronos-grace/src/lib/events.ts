@@ -40,7 +40,21 @@ export function trackDailyOpen() {
   const today = new Date().toDateString();
   try { if (localStorage.getItem("astarinus:last-open") === today) return; localStorage.setItem("astarinus:last-open", today); } catch { /* count it anyway */ }
   const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  track("app_open", { installed: standalone });
+  // The country (two letters, from Cloudflare by connection) for the admin's "people by country".
+  // If it can't be found quickly, the open is counted without one.
+  void whereFrom().then((country) => track("app_open", country ? { installed: standalone, country } : { installed: standalone }));
+}
+
+async function whereFrom(): Promise<string | null> {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 2500);
+    const res = await fetch("/api/where", { signal: ctl.signal, cache: "no-store" });
+    clearTimeout(t);
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
+    const c = (await res.json() as { country?: unknown }).country;
+    return typeof c === "string" && /^[A-Z]{2}$/.test(c) ? c : null;
+  } catch { return null; }
 }
 
 export function track(name: EventName, props: Record<string, string | number | boolean> = {}) {

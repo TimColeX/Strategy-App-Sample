@@ -16,6 +16,8 @@ export interface CircleMember {
   id: string;
   name: string;
   relation: string;
+  /** Family, friends, church, work or other (chosen when added; guessed from `relation` for older entries). */
+  group?: "family" | "friends" | "church" | "work" | "other";
   /** Known full birth date (entered by you). Absent for friends who shared through an invite. */
   birthDate?: string;
   /** A friend invited to add their own birthday. Only month and day ever reach this device. */

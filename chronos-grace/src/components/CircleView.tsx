@@ -1,15 +1,17 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence } from "framer-motion";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
 import { circleInviteLink, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type MyShare } from "../lib/circleInvites";
+import { GROUPS, groupOf, guessGroup, type CircleGroup } from "../lib/circleGroups";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
+import { Panel } from "./Panel";
 import { DayBadge } from "./DayBadge";
 import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
-import { upcomingCircleEvents } from "../lib/circleEvents";
 import { disableReminders, enableReminders, pushStatus, type PushStatus } from "../lib/push";
 import { CARD_WINDOW_DAYS, SignedCardPanel, type CardOccasion } from "./SignedCardPanel";
 import { INVITE_BACK_KEY } from "./GuestCircleInvite";
@@ -35,6 +37,89 @@ type Row =
   | { type: "shared"; member: CircleMember; birthday: { days: number; date: YMD }; milestoneToday: boolean; sortKey: number }
   | { type: "pending"; member: CircleMember; sortKey: number };
 
+// ---------------------------------------------------------------------------
+// Small pieces, shared by the list, the cards and the sheets
+
+const TINTS = ["#F5B041", "#9BC2FF", "#E9A3C9", "#9EE6C2", "#C9B6FF", "#FFB08A"];
+const tintFor = (name: string) => TINTS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
+const norm = (s: string) => s.trim().toLowerCase();
+const shortDate = (d: YMD, days: number) => {
+  const dt = new Date(Date.UTC(d.y, d.m - 1, d.d));
+  return dt.toLocaleDateString("en-GB", days < 7 ? { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" });
+};
+const whenLabel = (days: number, date: YMD) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? `In ${days} days` : shortDate(date, days));
+
+function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  return (
+    <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-[#0B0F1C]"
+      style={{ width: size, height: size, background: tintFor(name), fontSize: Math.round(size * 0.4) }}>
+      {(name.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
+type BadgeKind = "both" | "sees" | "waiting" | "expired";
+function Badge({ kind }: { kind: BadgeKind }) {
+  const look: Record<BadgeKind, [string, string]> = {
+    both: ["⇄ Both ways", "border-gold/35 bg-gold/[0.12] text-[#FFD58A]"],
+    sees: ["Sees yours", "border-[#6EA8FF]/35 bg-[#6EA8FF]/[0.12] text-[#BFD5FF]"],
+    waiting: ["Waiting", "border-dashed border-white/25 text-slate-400"],
+    expired: ["Expired", "border-dashed border-white/25 text-slate-500"],
+  };
+  const [text, cls] = look[kind];
+  return <span className={`inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-medium ${cls}`}>{text}</span>;
+}
+
+/** The next thing to celebrate for a row (shown in the list and on Coming up cards). */
+function nextFor(row: Row): { what: string; days: number | null; when: string; today: boolean } {
+  if (row.type === "known") {
+    const ms = row.next.daysRemaining <= row.birthday.days;
+    const days = ms ? row.next.daysRemaining : row.birthday.days;
+    const date = ms ? row.next.date : row.birthday.date;
+    return { what: ms ? `Day ${fmt(row.next.dayNumber)}` : "Birthday", days, when: whenLabel(days, date), today: days === 0 };
+  }
+  if (row.type === "shared") {
+    if (row.milestoneToday) return { what: "A milestone day", days: 0, when: "Today", today: true };
+    return { what: "Birthday", days: row.birthday.days, when: whenLabel(row.birthday.days, row.birthday.date), today: row.birthday.days === 0 };
+  }
+  const expired = row.member.invite?.state === "expired";
+  return { what: expired ? "Invite expired" : "Invite sent", days: null, when: expired ? "Send a new one" : "Waiting for them", today: false };
+}
+
+const pill = "inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition";
+const pillOn = "border-gold/50 bg-gold/[0.14] text-[#FFE7B8]";
+const pillOff = "border-white/12 text-slate-300 hover:border-white/25";
+const twin = "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition active:scale-[0.98]";
+const twinPrimary = `${twin} bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] text-[#111]`;
+const twinGhost = `${twin} border border-white/15 bg-white/[0.03] font-medium text-slate-100`;
+
+/** Choose a group: required, pre-selected from the words typed (until the person picks one themselves). */
+function GroupPicker({ value, onChange, from }: { value: CircleGroup | null; onChange: (g: CircleGroup) => void; from?: string }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="label">Group</legend>
+      <div className="flex flex-wrap gap-2">
+        {GROUPS.map((g) => (
+          <button type="button" key={g.key} onClick={() => onChange(g.key)} aria-pressed={value === g.key}
+            className={`${pill} h-10 px-4 text-[14px] ${value === g.key ? pillOn : pillOff}`}>
+            {value === g.key && <span aria-hidden className="mr-1.5">✓</span>}{g.label}
+          </button>
+        ))}
+      </div>
+      {from && value && <p className="mt-2 text-[12.5px] text-slate-400">Picked <b className="font-semibold text-[#FFE7B8]">{GROUPS.find((g) => g.key === value)!.label}</b> from “{from}”. Tap another group if that's not right.</p>}
+    </fieldset>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+type Sheet =
+  | { kind: "person"; id: string }
+  | { kind: "menu" }
+  | { kind: "add" }
+  | { kind: "invite"; name?: string }
+  | { kind: "settings" };
+
 export function CircleView({
   members, inclusive, onChange, onAdded, onBless, dayNumber, inviterName, flash,
 }: {
@@ -49,11 +134,18 @@ export function CircleView({
   flash: (msg: string) => void;
 }) {
   const [inviteBack, setInviteBack] = useState<string | null>(() => { try { return localStorage.getItem(INVITE_BACK_KEY); } catch { return null; } });
-  const [mode, setMode] = useState<"none" | "add" | "invite">(members.length === 0 && !inviteBack ? "add" : "none");
-  const [prefill, setPrefill] = useState("");
   const clearInviteBack = () => { try { localStorage.removeItem(INVITE_BACK_KEY); } catch { /* ignore */ } setInviteBack(null); };
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sort, setSort] = useState<"soonest" | "az">("soonest");
+  const [filter, setFilter] = useState<CircleGroup | null>(null);
+  const [query, setQuery] = useState("");
+  const [sharers, setSharers] = useState<MyShare[]>([]);
   const today = localToday();
   const todayISO = toISO(today);
+
+  // People who can see your birthday (shares linked to your account).
+  const loadSharers = () => { if (invitesAvailable()) myShares().then(setSharers).catch(() => setSharers([])); };
+  useEffect(loadSharers, []);
 
   // Refresh friends who shared their birthday through an invite.
   useEffect(() => {
@@ -101,103 +193,351 @@ export function CircleView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, inclusive, todayISO]);
 
+  // Match "who can see your birthday" to the people in your Circle (by name), so nobody is listed twice.
+  const sharerFor = (m: CircleMember) => sharers.find((s) => norm(s.inviter_name) === norm(m.name));
+  const badgeFor = (row: Row): BadgeKind | null => {
+    if (row.type === "pending") return row.member.invite?.state === "expired" ? "expired" : "waiting";
+    return sharerFor(row.member) ? "both" : null;
+  };
+  const unmatched = sharers.filter((s) => !members.some((m) => norm(m.name) === norm(s.inviter_name)));
+
   const remove = (m: CircleMember) => {
     if (m.invite && invitesAvailable()) void deleteCircleInvite(m.invite.id).catch(() => {});
     onChange(members.filter((x) => x.id !== m.id));
   };
+  const resend = async (m: CircleMember) => {
+    try {
+      const inv = await createCircleInvite(inviterName, m.name);
+      onChange(members.map((x) => (x.id === m.id ? { ...x, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } } : x)));
+      await shareInvite(inviterName, m.name, inv.id);
+    } catch { flash("Couldn't create the invite. Please try again online."); }
+  };
 
-  const soon = upcomingCircleEvents(members, today, inclusive, 1);
   const joined = members.filter((m) => m.invite?.joinedNotice);
   const dismissJoin = (id: string) => onChange(members.map((m) => (m.id === id && m.invite ? { ...m, invite: { ...m.invite, joinedNotice: false } } : m)));
 
+  const coming = rows.filter((r) => { const n = nextFor(r); return n.days !== null && n.days <= 30; }).slice(0, 5);
+  const thisWeek = rows.filter((r) => { const n = nextFor(r); return n.days !== null && n.days <= 6; }).length;
+  const counts = GROUPS.map((g) => ({ ...g, n: members.filter((m) => groupOf(m) === g.key).length })).filter((g) => g.n > 0);
+  const q = norm(query);
+  const listed = rows
+    .filter((r) => (!filter || groupOf(r.member) === filter) && (!q || norm(r.member.name).includes(q) || norm(r.member.relation).includes(q)))
+    .sort((a, b) => (sort === "az" ? a.member.name.localeCompare(b.member.name) : a.sortKey - b.sortKey));
+  const listedSharers = filter ? [] : unmatched.filter((s) => !q || norm(s.inviter_name).includes(q));
+  const person = sheet?.kind === "person" ? rows.find((r) => r.member.id === sheet.id) : undefined;
+  const empty = members.length === 0;
+
+  const settingsButton = (
+    <button onClick={() => setSheet({ kind: "settings" })} aria-label="Circle settings"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 hover:text-slate-100">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+    </button>
+  );
+
   return (
-    <Page eyebrow="Circle" title="Circle of Blessings" badge={<DayBadge day={dayNumber} />}>
-      <p className="mb-4 text-sm text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
+    <Page eyebrow="Circle" title="Circle of Blessings" badge={<DayBadge day={dayNumber} />} actions={empty ? undefined : settingsButton}>
+      {empty ? (
+        <p className="mb-5 text-[15px] leading-relaxed text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
+      ) : (
+        <p className="-mt-3 mb-5 text-[14px] text-slate-400">
+          {members.length} {members.length === 1 ? "person" : "people"}
+          {thisWeek > 0 && <> · <span className="text-gold">{thisWeek} special {thisWeek === 1 ? "day" : "days"} this week</span></>}
+        </p>
+      )}
 
       {joined.map((m) => (
-        <div key={`j-${m.id}`} className="mb-3 rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
-          <p className="font-medium text-star">✦ {m.name} joined your Circle</p>
-          <p className="mt-1 text-sm text-slate-400">They added their birthday, so you'll know their special days. Send a quick thank you?</p>
-          <div className="mt-3 flex gap-2">
-            <button onClick={() => dismissJoin(m.id)} className="btn-ghost flex-1 text-sm">Later</button>
-            <button onClick={async () => { await shareThanks(m.name, inviterName); dismissJoin(m.id); }} className="btn-primary flex-1 text-sm">Say thank you</button>
-          </div>
-        </div>
+        <Notice key={`j-${m.id}`} title={`✦ ${m.name} joined your Circle`} text="They added their birthday, so you'll know their special days. Send a quick thank you?"
+          left={["Later", () => dismissJoin(m.id)]} right={["Say thank you", async () => { await shareThanks(m.name, inviterName); dismissJoin(m.id); }]} />
       ))}
-
-      {soon.length > 0 && (
-        <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-          {soon.map((e) => (
-            <p key={`${e.memberId}-${e.kind}-${e.date}`} className="text-sm text-slate-200">
-              <span className={e.daysAway === 0 ? "text-gold" : "text-beacon"}>{e.daysAway === 0 ? "Today" : "Tomorrow"}</span> · {e.label}
-            </p>
-          ))}
-        </div>
+      {inviteBack && invitesAvailable() && (
+        <Notice title={`Invite ${inviteBack} back`} text={`${inviteBack} added you to their Circle. Send them a private link so you can celebrate their days too.`}
+          left={["No thanks", clearInviteBack]} right={[`Invite ${inviteBack}`, () => setSheet({ kind: "invite", name: inviteBack })]} />
       )}
 
-      {inviteBack && mode !== "invite" && invitesAvailable() && (
-        <div className="mb-3 rounded-2xl border border-gold/20 bg-gold/[0.04] p-4">
-          <p className="font-medium text-star">Invite {inviteBack} back</p>
-          <p className="mt-1 text-sm text-slate-400">{inviteBack} added you to their Circle. Send them a private link so you can celebrate their days too.</p>
-          <div className="mt-3 flex gap-2">
-            <button onClick={clearInviteBack} className="btn-ghost flex-1 text-sm">No thanks</button>
-            <button onClick={() => { setPrefill(inviteBack); setMode("invite"); }} className="btn-primary flex-1 text-sm">Invite {inviteBack}</button>
+      {empty ? (
+        <div className="space-y-3">
+          <AddChoices onKnow={() => setSheet({ kind: "add" })} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite" }) : undefined} />
+          {unmatched.map((s) => <SharerNudge key={s.remove_token} name={s.inviter_name} onInvite={() => setSheet({ kind: "invite", name: s.inviter_name })} />)}
+        </div>
+      ) : (
+        <>
+          {members.length > 8 && (
+            <label className="mb-6 flex h-12 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B95A7" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your Circle" aria-label="Search your Circle"
+                className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-100 placeholder:text-slate-500 focus:outline-none" />
+              {query && <button onClick={() => setQuery("")} aria-label="Clear search" className="text-slate-500">✕</button>}
+            </label>
+          )}
+
+          {coming.length > 0 && !q && (
+            <section className="mb-8">
+              <SectionHead title="Coming up" note="next 30 days" />
+              <div className="space-y-3">
+                {coming.map((r) => {
+                  const n = nextFor(r);
+                  const occasion = r.type === "known" ? (r.next.daysRemaining === 0 ? { kind: "milestone", m: r.next } as Occasion : r.birthday.days === 0 ? { kind: "birthday" } as Occasion : null)
+                    : r.type === "shared" ? (r.milestoneToday ? { kind: "private-milestone" } as Occasion : r.birthday.days === 0 ? { kind: "birthday" } as Occasion : null) : null;
+                  return (
+                    <article key={r.member.id} className={`rounded-3xl border p-4 ${n.today ? "border-gold/40 bg-gold/[0.08]" : "border-gold/20 bg-gold/[0.04]"}`}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={r.member.name} size={44} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[16px] text-star"><span className="font-semibold">{r.member.name}</span>{r.member.relation && <span className="text-slate-500"> · {r.member.relation}</span>}</p>
+                          <p className="mt-0.5 text-[13px] text-gold">{n.what}</p>
+                        </div>
+                        <span className={`shrink-0 text-[12.5px] ${n.today ? "font-semibold text-gold" : "text-slate-400"}`}>{n.when}</span>
+                      </div>
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        {occasion
+                          ? <button onClick={() => onBless(r.member, occasion)} className={twinPrimary}><IconShare width={15} height={15} /> Send a blessing</button>
+                          : <button onClick={() => setSheet({ kind: "person", id: r.member.id })} className={twinPrimary}>Signed card</button>}
+                        <button onClick={() => setSheet({ kind: "person", id: r.member.id })} className={twinGhost}>{occasion ? "Signed card" : "Details"}</button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <SectionHead title={filter ? `${GROUPS.find((g) => g.key === filter)!.label} · ${listed.length}` : `Everyone · ${members.length + unmatched.length}`} />
+            <div className="-mx-5 mb-2 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Sort and filter">
+              <button onClick={() => setSort("soonest")} aria-pressed={sort === "soonest"} className={`${pill} snap-start ${sort === "soonest" ? pillOn : pillOff}`}>Soonest</button>
+              <button onClick={() => setSort("az")} aria-pressed={sort === "az"} className={`${pill} snap-start ${sort === "az" ? pillOn : pillOff}`}>A–Z</button>
+              {counts.length > 1 && <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-white/12" />}
+              {counts.length > 1 && counts.map((g) => (
+                <button key={g.key} onClick={() => setFilter(filter === g.key ? null : g.key)} aria-pressed={filter === g.key}
+                  className={`${pill} snap-start ${filter === g.key ? pillOn : pillOff}`}>{g.label}<span className="ml-1.5 tabular-nums opacity-70">{g.n}</span></button>
+              ))}
+            </div>
+
+            <ul>
+              {listed.map((r) => {
+                const n = nextFor(r), badge = badgeFor(r);
+                return (
+                  <li key={r.member.id}>
+                    <button onClick={() => setSheet({ kind: "person", id: r.member.id })}
+                      className="flex min-h-[66px] w-full items-center gap-3 border-b border-white/[0.06] py-3 text-left">
+                      <Avatar name={r.member.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15.5px] text-slate-100">{r.member.name}{r.member.relation && <span className="text-slate-500"> · {r.member.relation}</span>}</span>
+                        <span className={`mt-0.5 block truncate text-[13px] ${n.today ? "text-gold" : "text-slate-400"}`}>{n.what} · {n.when}</span>
+                      </span>
+                      {badge && <Badge kind={badge} />}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
+                    </button>
+                  </li>
+                );
+              })}
+              {listedSharers.map((s) => (
+                <li key={s.remove_token}>
+                  <button onClick={() => setSheet({ kind: "invite", name: s.inviter_name })}
+                    className="flex min-h-[66px] w-full items-center gap-3 border-b border-white/[0.06] py-3 text-left">
+                    <Avatar name={s.inviter_name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15.5px] text-slate-100">{s.inviter_name}</span>
+                      <span className="mt-0.5 block truncate text-[13px] text-[#BFD5FF]">Tap to add theirs</span>
+                    </span>
+                    <Badge kind="sees" />
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {listed.length + listedSharers.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{q ? `No one called “${query}”.` : "No one in this group yet."}</p>}
+            {/* room for the + button, so the last rows can scroll clear of it */}
+            <div aria-hidden className="h-20" />
+          </section>
+        </>
+      )}
+
+      {!empty && (
+        <button onClick={() => setSheet({ kind: "menu" })} aria-label="Add to your Circle"
+          className="fixed bottom-[calc(var(--tabbar)+0.9rem)] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-30 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] text-[#111] shadow-[0_10px_30px_rgba(245,176,65,0.35),0_4px_12px_rgba(0,0,0,0.5)] transition active:scale-95">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      )}
+
+      <AnimatePresence>
+        {sheet?.kind === "menu" && (
+          <Panel key="menu" title="Add to your Circle" onClose={() => setSheet(null)}>
+            <AddChoices onKnow={() => setSheet({ kind: "add" })} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite" }) : undefined} />
+            {unmatched.length > 0 && <div className="mt-3 space-y-3">{unmatched.map((s) => <SharerNudge key={s.remove_token} name={s.inviter_name} onInvite={() => setSheet({ kind: "invite", name: s.inviter_name })} />)}</div>}
+          </Panel>
+        )}
+        {sheet?.kind === "add" && (
+          <Panel key="add" title="Add someone" onClose={() => setSheet(null)}>
+            <AddForm onCancel={() => setSheet(null)} onAdd={(m) => { onChange([...members, m]); setSheet(null); onAdded?.(m.name); }} />
+          </Panel>
+        )}
+        {sheet?.kind === "invite" && (
+          <Panel key="invite" title="Invite to your Circle" onClose={() => setSheet(null)}>
+            <InviteForm inviterName={inviterName} flash={flash} initialName={sheet.name} onCancel={() => setSheet(null)}
+              onCreated={(added) => {
+                onChange([...members, ...added]); setSheet(null);
+                if (added.length) onAdded?.(added[added.length - 1].name);
+                if (inviteBack && added.some((m) => norm(m.name) === norm(inviteBack))) clearInviteBack();
+              }} />
+          </Panel>
+        )}
+        {sheet?.kind === "settings" && (
+          <Panel key="settings" title="Circle settings" onClose={() => setSheet(null)}>
+            <Reminders members={members} inclusive={inclusive} flash={flash} />
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-400">People who share their birthday with you show only the month and day, never the year. Your Circle is kept on this phone, and privately with your account if you added an email.</p>
+          </Panel>
+        )}
+        {person && (
+          <Panel key="person" title="Circle" onClose={() => setSheet(null)}>
+            <PersonSheet row={person} sharer={sharerFor(person.member)} organizerName={inviterName} flash={flash}
+              onBless={(o) => { setSheet(null); onBless(person.member, o); }}
+              onResend={() => void resend(person.member)}
+              onGroup={(g) => onChange(members.map((m) => (m.id === person.member.id ? { ...m, group: g } : m)))}
+              onStopSharing={async (s) => {
+                try { await removeSharedBirthday(s.remove_token); loadSharers(); flash(`${s.inviter_name} no longer sees your birthday.`); }
+                catch { flash("Couldn't change that. Please try again online."); }
+              }}
+              onRemove={() => { remove(person.member); setSheet(null); flash(`${person.member.name} was removed from your Circle.`); }} />
+          </Panel>
+        )}
+      </AnimatePresence>
+    </Page>
+  );
+}
+
+function SectionHead({ title, note }: { title: string; note?: string }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between">
+      <h2 className="text-[11px] font-medium uppercase tracking-[0.26em] text-slate-400">{title}</h2>
+      {note && <span className="text-[12px] text-slate-500">{note}</span>}
+    </div>
+  );
+}
+
+/** A dismissable card with two equal buttons. */
+function Notice({ title, text, left, right }: { title: string; text: string; left: [string, () => void]; right: [string, () => void] }) {
+  return (
+    <div className="mb-4 rounded-3xl border border-gold/25 bg-gold/[0.05] p-4">
+      <p className="font-medium text-star">{title}</p>
+      <p className="mt-1 text-[13.5px] leading-relaxed text-slate-400">{text}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button onClick={left[1]} className={twinGhost}>{left[0]}</button>
+        <button onClick={right[1]} className={twinPrimary}>{right[0]}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The two ways to add someone. */
+function AddChoices({ onKnow, onInvite }: { onKnow: () => void; onInvite?: () => void }) {
+  const option = (icon: ReactNode, title: string, text: string, onClick: () => void, gold: boolean) => (
+    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-3xl border p-4 text-left transition active:scale-[0.99] ${gold ? "border-gold/30 bg-gold/[0.06]" : "border-white/12 bg-white/[0.03]"}`}>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${gold ? "bg-gold/[0.14] text-gold" : "bg-[#6EA8FF]/[0.14] text-[#9BC2FF]"}`}>{icon}</span>
+      <span className="min-w-0"><span className="block text-[15.5px] font-semibold text-slate-100">{title}</span><span className="mt-0.5 block text-[13px] leading-snug text-slate-400">{text}</span></span>
+    </button>
+  );
+  return (
+    <div className="space-y-3">
+      {option(<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
+        "I know their birthday", "Add their name and birth date", onKnow, true)}
+      {onInvite && option(<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>,
+        "Invite them to add it", "Send a private link. You'll only see the month and day. Several people at once is fine.", onInvite, false)}
+    </div>
+  );
+}
+
+function SharerNudge({ name, onInvite }: { name: string; onInvite: () => void }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-[#6EA8FF]/25 bg-[#6EA8FF]/[0.06] p-3.5">
+      <Avatar name={name} size={36} />
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-slate-300"><b className="font-semibold text-slate-100">{name}</b> can see your birthday but isn't in your Circle yet.</p>
+      <button onClick={onInvite} className="h-9 shrink-0 rounded-full border border-[#6EA8FF]/40 px-3.5 text-[13px] font-medium text-[#BFD5FF]">Invite back</button>
+    </div>
+  );
+}
+
+/** One person, opened from the list: what's coming, blessing and signed card, both directions of sharing, group, remove. */
+function PersonSheet({ row, sharer, organizerName, flash, onBless, onResend, onGroup, onStopSharing, onRemove }: {
+  row: Row; sharer?: MyShare; organizerName: string; flash: (m: string) => void;
+  onBless: (o: Occasion) => void; onResend: () => void; onGroup: (g: CircleGroup) => void; onStopSharing: (s: MyShare) => void; onRemove: () => void;
+}) {
+  const m = row.member;
+  const [changing, setChanging] = useState(false);
+  const [confirm, setConfirm] = useState<"stop" | "remove" | null>(null);
+  const group = groupOf(m);
+  const groupLabel = GROUPS.find((g) => g.key === group)!.label;
+  // "Friend" in the Friends group says the same thing twice: show the group only.
+  const label = m.relation && ![groupLabel.toLowerCase(), groupLabel.toLowerCase().replace(/s$/, "")].includes(norm(m.relation)) ? m.relation : "";
+  const badge: BadgeKind | null = row.type === "pending" ? (m.invite?.state === "expired" ? "expired" : "waiting") : sharer ? "both" : null;
+  return (
+    <div className="space-y-5 pb-2">
+      <div className="flex items-center gap-4">
+        <Avatar name={m.name} size={56} />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-serif text-[30px] leading-tight text-star">{m.name}</h2>
+          <p className="mt-0.5 text-[13px] text-slate-400">
+            {label && <>{label} · </>}<span className="text-slate-300">{groupLabel}</span>
+            <button onClick={() => setChanging((v) => !v)} className="ml-2 text-gold">{changing ? "Done" : "Change"}</button>
+          </p>
+        </div>
+        {badge && <Badge kind={badge} />}
+      </div>
+      {changing && <GroupPicker value={group} onChange={(g) => { onGroup(g); setChanging(false); }} />}
+
+      <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+        <p className="text-[11px] uppercase tracking-[0.24em] text-slate-400">Coming up</p>
+        <div className="mt-2"><RowDetail row={row} /></div>
+      </div>
+
+      <RowAction row={row} onBless={(_m, o) => onBless(o)} onResend={onResend} />
+      <RowGroup row={row} organizerName={organizerName} flash={flash} />
+
+      {row.type !== "pending" && (
+        <div className="rounded-3xl border border-white/10 bg-white/[0.03] px-4">
+          <div className="border-b border-white/[0.06] py-3.5">
+            <p className="text-[14.5px] text-slate-100">You see {m.name}'s birthday</p>
+            <p className="mt-0.5 text-[12.5px] text-slate-400">{row.type === "shared" ? "Shared by them · month and day only" : "You added it yourself"}</p>
+          </div>
+          <div className="py-3.5">
+            {sharer ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0"><span className="block text-[14.5px] text-slate-100">{m.name} can see your birthday</span>
+                    <span className="mt-0.5 block text-[12.5px] text-slate-400">Since {new Date(sharer.shared_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · never the year</span></span>
+                  {confirm !== "stop" && <button onClick={() => setConfirm("stop")} className="h-9 shrink-0 rounded-full border border-white/15 px-4 text-[13px] text-slate-200">Stop sharing</button>}
+                </div>
+                {confirm === "stop" && (
+                  <div className="mt-3 rounded-2xl bg-white/[0.04] p-3">
+                    <p className="text-[13px] text-slate-300">{m.name} won't see your birthday or be reminded of it any more.</p>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button onClick={() => setConfirm(null)} className={twinGhost}>Keep sharing</button>
+                      <button onClick={() => { setConfirm(null); onStopSharing(sharer); }} className={`${twin} border border-rose-300/40 font-medium text-rose-200`}>Stop sharing</button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-[13px] text-slate-400">{m.name} doesn't see your birthday. If they invite you to their Circle, it will show here.</p>
+            )}
           </div>
         </div>
       )}
 
-      <ul className="space-y-3">
-        {rows.map((row) => (
-          <li key={row.member.id} className="rounded-2xl border border-white/5 bg-white/[0.03] p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-slate-100">
-                  {row.member.name} {row.member.relation && <span className="text-sm font-normal text-slate-500">· {row.member.relation}</span>}
-                </p>
-                <RowDetail row={row} />
-              </div>
-              <button onClick={() => remove(row.member)} aria-label={`Remove ${row.member.name}`} className="rounded-full p-2 text-slate-500 hover:text-slate-300">
-                <IconTrash width={18} height={18} />
-              </button>
-            </div>
-            <RowGroup row={row} organizerName={inviterName} flash={flash} />
-            <RowAction row={row} onBless={onBless} onResend={async () => {
-              try {
-                const inv = await createCircleInvite(inviterName, row.member.name);
-                onChange(members.map((m) => (m.id === row.member.id ? { ...m, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } } : m)));
-                await shareInvite(inviterName, row.member.name, inv.id);
-              } catch { flash("Couldn't create the invite. Please try again online."); }
-            }} />
-          </li>
-        ))}
-      </ul>
-
-      {mode === "add" && (
-        <AddForm onCancel={members.length ? () => setMode("none") : undefined} onAdd={(m) => { onChange([...members, m]); setMode("none"); onAdded?.(m.name); }} />
-      )}
-      {mode === "invite" && (
-        <InviteForm inviterName={inviterName} flash={flash} initialName={prefill} onCancel={() => { setMode("none"); setPrefill(""); }}
-          onCreated={(added) => {
-            onChange([...members, ...added]); setMode("none");
-            if (added.length) onAdded?.(added[added.length - 1].name);
-            if (prefill && added.some((m) => m.name === prefill)) clearInviteBack();
-            setPrefill("");
-          }} />
-      )}
-      {mode === "none" && <button onClick={() => setMode("add")} className="btn-primary mt-4 w-full">Add someone</button>}
-
-      {mode !== "invite" && invitesAvailable() && (
-        <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4 text-center">
-          <p className="text-sm text-slate-300">Don't know their birthday?</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">Send a private link so they can add it themselves. You'll only ever see the month and day.</p>
-          <button onClick={() => setMode("invite")} className="btn-ghost mt-3 w-full">Invite them to add it</button>
-          <p className="mt-2 text-[11px] text-slate-500">You can invite several people at once, e.g. a family group.</p>
+      {confirm === "remove" ? (
+        <div className="rounded-2xl border border-rose-300/25 bg-rose-300/[0.05] p-3">
+          <p className="text-[13px] text-slate-300">Remove {m.name} from your Circle?{m.invite ? " Their invite link will stop working." : ""}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => setConfirm(null)} className={twinGhost}>Keep</button>
+            <button onClick={onRemove} className={`${twin} border border-rose-300/40 font-medium text-rose-200`}>Remove</button>
+          </div>
         </div>
+      ) : (
+        <button onClick={() => setConfirm("remove")} className="flex w-full items-center justify-center gap-2 py-2 text-[14px] text-rose-300/90">
+          <IconTrash width={16} height={16} /> Remove {m.name} from your Circle
+        </button>
       )}
-
-      {members.length > 0 && <Reminders members={members} inclusive={inclusive} flash={flash} />}
-      <SharingWith flash={flash} />
-    </Page>
+    </div>
   );
 }
 
@@ -254,15 +594,15 @@ function RowAction({ row, onBless, onResend }: { row: Row; onBless: (m: CircleMe
     else hint = `You can send a blessing on their birthday, ${formatDate(row.birthday.date, false)}, or on a milestone day.`;
   } else {
     return (
-      <button onClick={onResend} className="btn-ghost mt-3 w-full text-sm">
+      <button onClick={onResend} className={twinGhost}>
         {row.member.invite?.state === "expired" ? "Send a new invite" : "Send the invite again"}
       </button>
     );
   }
-  if (!occasion) return <p className="mt-3 rounded-xl bg-white/[0.03] px-3 py-2 text-xs text-slate-500">{hint}</p>;
+  if (!occasion) return <p className="rounded-2xl bg-white/[0.03] px-4 py-3 text-[13px] leading-relaxed text-slate-400">{hint}</p>;
   const label = occasion.kind === "birthday" ? "Send birthday blessing" : "Send blessing";
   return (
-    <button onClick={() => onBless(row.member, occasion!)} className="btn-primary mt-3 flex w-full items-center justify-center gap-2">
+    <button onClick={() => onBless(row.member, occasion!)} className={twinPrimary}>
       <IconShare width={16} height={16} /> {label}
     </button>
   );
@@ -282,7 +622,7 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 }
 
-interface Draft { key: number; name: string; relation: string }
+interface Draft { key: number; name: string; relation: string; group?: CircleGroup }
 
 function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
   inviterName: string; initialName?: string; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
@@ -294,11 +634,12 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
     e.preventDefault();
     const list = people.map((d) => ({ ...d, name: d.name.trim(), relation: d.relation.trim() })).filter((d) => d.name);
     if (!list.length) return flash("Add at least one name.");
+    if (list.some((d) => !(d.group ?? guessGroup(d.relation)))) return flash("Choose a group for each person.");
     setBusy(true);
     try {
       // One link per person, so each one agrees to share for themselves.
       const made = await Promise.all(list.map(async (d) => ({ d, inv: await createCircleInvite(inviterName, d.name) })));
-      onCreated(made.map(({ d, inv }) => ({ id: crypto.randomUUID?.() ?? `${Date.now()}-${d.key}`, name: d.name, relation: d.relation, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } })));
+      onCreated(made.map(({ d, inv }) => ({ id: crypto.randomUUID?.() ?? `${Date.now()}-${d.key}`, name: d.name, relation: d.relation, group: d.group ?? guessGroup(d.relation) ?? "other", invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } })));
       if (made.length === 1) await shareInvite(inviterName, made[0].d.name, made[0].inv.id);
       else await shareGroupInvite(inviterName, made.map(({ d, inv }) => ({ name: d.name, id: inv.id })));
     } catch {
@@ -308,7 +649,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
     }
   };
   return (
-    <form onSubmit={submit} className="mt-4 min-w-0 space-y-4 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
+    <form onSubmit={submit} className="min-w-0 space-y-5">
       <p className="text-sm text-slate-300">Each person gets their own private link to add their birthday. You'll see only the month and day, and you'll be told on their milestone days.</p>
       {people.map((d, i) => (
         <div key={d.key} className={`space-y-3 ${i ? "border-t border-white/5 pt-4" : ""}`}>
@@ -325,19 +666,20 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
           </div>
           <label className="block">
             <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-            <input className="field" placeholder="e.g. Sister" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
+            <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
           </label>
+          <GroupPicker value={d.group ?? guessGroup(d.relation)} onChange={(g) => set(d.key, { group: g })} from={!d.group && guessGroup(d.relation) ? d.relation.trim() : undefined} />
         </div>
       ))}
       {people.length < 12 && (
         <button type="button" onClick={() => setPeople((p) => [...p, { key: Math.max(...p.map((x) => x.key)) + 1, name: "", relation: "" }])}
-          className="w-full rounded-xl border border-dashed border-white/15 py-2.5 text-sm text-slate-300 hover:border-gold/40">
+          className="h-11 w-full rounded-full border border-dashed border-white/20 text-[14px] text-slate-300 hover:border-gold/40">
           + Add another person
         </button>
       )}
-      <div className="flex gap-2">
-        <button type="button" onClick={onCancel} className="btn-ghost flex-1">Cancel</button>
-        <button className="btn-primary flex-1" disabled={busy}>{busy ? "Creating…" : people.filter((d) => d.name.trim()).length > 1 ? "Create & send links" : "Create & send link"}</button>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCancel} className={twinGhost}>Cancel</button>
+        <button className={twinPrimary} disabled={busy}>{busy ? "Creating…" : people.filter((d) => d.name.trim()).length > 1 ? "Create & send links" : "Create & send link"}</button>
       </div>
     </form>
   );
@@ -378,57 +720,6 @@ function RowGroup({ row, organizerName, flash }: { row: Row; organizerName: stri
   }
   if (!occasion || occasion.daysAway > CARD_WINDOW_DAYS) return null;
   return <SignedCardPanel honoree={row.member.name} organizer={organizerName} memberKey={row.member.id} occasion={occasion} flash={flash} />;
-}
-
-/** "Who can see your birthday": invites you accepted from this account, each with Stop sharing. */
-function SharingWith({ flash }: { flash: (m: string) => void }) {
-  const [list, setList] = useState<MyShare[] | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
-  useEffect(() => {
-    if (!invitesAvailable()) return;
-    let alive = true;
-    myShares().then((l) => alive && setList(l)).catch(() => alive && setList([]));
-    return () => { alive = false; };
-  }, []);
-  if (!list?.length) return null;
-  const stop = async (s: MyShare) => {
-    try {
-      await removeSharedBirthday(s.remove_token);
-      setList((l) => (l ?? []).filter((x) => x.remove_token !== s.remove_token));
-      setConfirm(null);
-      flash(`${s.inviter_name} no longer has your birthday.`);
-    } catch { flash("Couldn't change that. Please try again online."); }
-  };
-  return (
-    <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4">
-      <p className="text-sm text-slate-200">Who can see your birthday</p>
-      <p className="mt-0.5 text-xs text-slate-500">They see the month and day only, never the year.</p>
-      <ul className="mt-3 divide-y divide-white/5">
-        {list.map((s) => (
-          <li key={s.remove_token} className="py-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block truncate text-[15px] text-star">{s.inviter_name}</span>
-                <span className="block text-xs text-slate-500">Since {new Date(s.shared_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
-              </span>
-              {confirm === s.remove_token ? null : (
-                <button onClick={() => setConfirm(s.remove_token)} className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300">Stop sharing</button>
-              )}
-            </div>
-            {confirm === s.remove_token && (
-              <div className="mt-2 rounded-xl bg-white/[0.03] p-3">
-                <p className="text-xs text-slate-300">{s.inviter_name} won't see your birthday or be reminded of it any more.</p>
-                <div className="mt-2 flex gap-2">
-                  <button onClick={() => setConfirm(null)} className="btn-ghost flex-1 text-sm">Keep sharing</button>
-                  <button onClick={() => void stop(s)} className="flex-1 rounded-full border border-rose-300/40 px-3 py-2 text-sm text-rose-200">Stop sharing</button>
-                </div>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /** "Remind me the day before": web push, sent the evening before. */
@@ -475,30 +766,36 @@ function Reminders({ members, inclusive, flash }: { members: CircleMember[]; inc
 function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCancel?: () => void }) {
   const [name, setName] = useState("");
   const [relation, setRelation] = useState("");
+  const [group, setGroup] = useState<CircleGroup | null>(null);
+  const [picked, setPicked] = useState(false); // the person chose the group themselves
   const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
   const [err, setErr] = useState("");
+  const guessed = picked ? null : guessGroup(relation);
+  const shown = picked ? group : guessed;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const b = parseISODate(date);
     if (!name.trim()) return setErr("Add a name.");
+    if (!shown) return setErr("Choose a group.");
     if (!b || toUTCDay(b) > toUTCDay(localToday())) return setErr("Choose a valid birth date.");
-    onAdd({ id: crypto.randomUUID?.() ?? String(Date.now()), name: name.trim(), relation: relation.trim(), birthDate: date });
+    onAdd({ id: crypto.randomUUID?.() ?? String(Date.now()), name: name.trim(), relation: relation.trim(), group: shown, birthDate: date });
   };
   return (
-    <form onSubmit={submit} className="mt-4 min-w-0 space-y-4 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
+    <form onSubmit={submit} className="min-w-0 space-y-5">
       <label className="block">
         <span className="label">Name</span>
-        <input className="field" placeholder="e.g. David" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
+        <input className="field" placeholder="e.g. Kemi" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} maxLength={40} autoComplete="off" />
       </label>
       <label className="block">
-        <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-        <input className="field" placeholder="e.g. Friend" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
+        <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional, your own words)</span></span>
+        <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
+      <GroupPicker value={shown} onChange={(g) => { setGroup(g); setPicked(true); setErr(""); }} from={!picked && guessed ? relation.trim() : undefined} />
       <DateField value={date} onChange={setDate} />
       {err && <p className="text-sm text-amber">{err}</p>}
-      <div className="flex gap-2">
-        {onCancel && <button type="button" onClick={onCancel} className="btn-ghost flex-1">Cancel</button>}
-        <button className="btn-primary flex-1">Save</button>
+      <div className={`grid gap-2 ${onCancel ? "grid-cols-2" : "grid-cols-1"}`}>
+        {onCancel && <button type="button" onClick={onCancel} className={twinGhost}>Cancel</button>}
+        <button className={twinPrimary}>{name.trim() ? `Add ${name.trim()}` : "Add"}</button>
       </div>
     </form>
   );

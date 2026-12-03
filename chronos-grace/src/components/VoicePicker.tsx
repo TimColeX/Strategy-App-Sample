@@ -1,9 +1,8 @@
-import { setVoiceGender, useDeviceVoiceName, useVoiceGender } from "../lib/voice";
+import { setVoiceGender, useVoiceGender } from "../lib/voice";
 
-/** Female / male narration voice, used for blessings and Bible listening. */
+/** Female / male narration voice: the ASTARiNUS voice for blessings and the KJV. */
 export function VoicePicker() {
   const g = useVoiceGender();
-  const { name, matches } = useDeviceVoiceName();
   return (
     <div>
       <span className="label">Narration voice</span>
@@ -14,12 +13,6 @@ export function VoicePicker() {
           </button>
         ))}
       </div>
-      {/* Only speak up when the phone lacks a voice of the chosen kind (used when a recording isn't available). */}
-      {name && !matches && (
-        <p className="mt-2 text-xs leading-relaxed text-slate-500">
-          Your phone doesn't seem to have a {g} English voice installed, so “{name}” will be used where there's no recording. You can add voices in your phone's accessibility settings.
-        </p>
-      )}
     </div>
   );
 }

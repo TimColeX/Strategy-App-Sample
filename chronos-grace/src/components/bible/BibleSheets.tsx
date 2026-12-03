@@ -257,20 +257,22 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
         <Row label="Keep listening" hint="Carry on into the next chapter automatically." on={s.continuous} onClick={() => updateSettings({ continuous: !s.continuous })} />
         <div>
           <span className="label">Narrator</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(s.t === "web" ? ["henson"] : s.t === "bsb" ? ["souer", "hays", "david"] : ["astarinus"]).map((r) => (
-              <button key={r} onClick={() => updateSettings(s.t === "bsb" ? { narrator: "human", reader: r } : { narrator: "human" })} aria-pressed={s.narrator === "human" && (s.t !== "bsb" || s.reader === r)}
-                className={`chip justify-center py-2 ${s.narrator === "human" && (s.t !== "bsb" || s.reader === r) ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
-            ))}
-            <button onClick={() => updateSettings({ narrator: "phone" })} aria-pressed={s.narrator === "phone"}
-              className={`chip justify-center py-2 ${s.narrator === "phone" ? "chip-on" : ""}`}>Phone voice</button>
-          </div>
+          {s.t === "bsb" ? (
+            <div className="grid grid-cols-3 gap-2">
+              {["souer", "hays", "david"].map((r) => (
+                <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={s.reader === r || (r === "souer" && !["hays", "david"].includes(s.reader))}
+                  className={`chip justify-center py-2 ${s.reader === r || (r === "souer" && !["hays", "david"].includes(s.reader)) ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[14px] text-slate-200">{s.t === "web" ? "Winfred W. Henson" : "The ASTARiNUS voice"}</p>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
             {s.t === "kjv"
-              ? "Trial: Psalm 23, John 1 and Genesis 5 are read by the ASTARiNUS voice (your narration voice below), each verse lit as it's read. Other KJV chapters use your phone's voice."
+              ? "Being recorded: for now Psalm 23, John 1 and Genesis 5 can be heard, each verse lit as it's read, in your narration voice below. Other chapters are for reading."
               : s.t === "web"
-                ? "Winfred W. Henson reads the World English Bible (a public-domain recording from ebible.org). Listening from a chosen verse uses your phone's voice."
-                : "Human narrators read the Berean Standard Bible, streamed free from openbible.com. Listening from a chosen verse uses your phone's voice."}
+                ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
+                : "Human narrators read the Berean Standard Bible, streamed free from openbible.com."}
           </p>
         </div>
         <VoicePicker />

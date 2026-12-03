@@ -591,6 +591,7 @@ export default function App() {
     stopSpeech.current = speak(newYearBlessingText(), pulse, {
       onStart: (recorded) => { setSpeaking("playing"); track("blessing_played", { recorded }); },
       onEnd: () => { setSpeaking("idle"); stopSpeech.current = null; },
+      onUnavailable: () => flash("The blessing couldn't play just now. Check your connection and try again."),
     }, NEW_YEAR_LINES.map((l) => l.text));
   };
   const shareNewYear = async (year: number) => {
@@ -628,6 +629,7 @@ export default function App() {
         // Only after a blessing has been heard to the end, and a moment later, never mid-blessing.
         if (!userStoppedBlessing.current) setTimeout(() => offerSupport("blessing"), 2500);
       },
+      onUnavailable: () => { userStoppedBlessing.current = true; flash("The blessing couldn't play just now. Check your connection and try again."); },
     }, pieces.map((p) => p.text));
   };
 

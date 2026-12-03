@@ -5,7 +5,6 @@ import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, 
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
-import { readChapter } from "../../lib/bibleAudio";
 import { readChapterHuman } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
 import {
@@ -92,7 +91,10 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
           const target = pendingVerse.current;
           pendingVerse.current = null;
           if (!(target && scrollToVerse(target))) scroller.current?.scrollTo({ top: 0 });
-          if (autoplay.current) { autoplay.current = false; start(1, v); }
+          if (autoplay.current) {
+            autoplay.current = false;
+            void chapterNarrators(s.t, s.b, s.c).then((n) => { if (n) start(1, v, n); else { setReading(null); ambient.duck(false); } });
+          }
         });
       })
       .catch(() => alive && setError("This chapter couldn't load. Check your connection and try again."));
@@ -130,47 +132,29 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     setReading(null);
     ambient.duck(false);
   }
-  function start(from: number, list = verses, forcePhone = false) {
+  /** Plays the chapter's recording (WEB, BSB, and the recorded KJV chapters); there is no phone voice. */
+  function start(from: number, list = verses, rec = narrators) {
     if (!list?.length) return;
+    if (!rec) { flash("This chapter doesn't have a recording yet."); return; }
     stopReading.current?.();
     ambient.duck(true);
     const at = { b: s.b, c: s.c };
+    const fromVerse = rec.timings ? from : 1; // without timings a recording starts at the top
     const finished = () => {
       stopReading.current = null;
-      if (from === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
+      if (fromVerse === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
       if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
       else { setReading(null); ambient.duck(false); }
     };
-    // A human narrator for whole chapters: BSB free from AO Lab / openbible.com, WEB from our own audio bucket.
-    if (s.narrator === "human" && narrators && from === 1 && !forcePhone) {
-      const reader = narrators.readers.includes(s.reader) ? s.reader : narrators.readers[0];
-      stopReading.current = readChapterHuman({
-        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate, src: narrators.src, timings: narrators.timings,
-        onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
-        onDone: finished,
-        onFail: () => {
-          if (!("speechSynthesis" in window)) { stop(); flash("Listening isn't available right now."); return; }
-          flash("Continuing with your phone's voice");
-          start(1, list, true);
-        },
-      });
-      setReading(0); // playing, with no verse highlighted until timings say so
-      return;
-    }
-    if (!("speechSynthesis" in window)) { ambient.duck(false); flash("Listening isn't supported in this browser."); return; }
-    stopReading.current = readChapter(list, from, s.rate, {
-      onVerse: (n) => {
-        setReading(n);
-        scrollToVerse(n, true);
-      },
-      onFail: () => {
-        stopReading.current = null;
-        setReading(null);
-        ambient.duck(false);
-        flash("Listening isn't available on this device right now.");
-      },
+    const reader = rec.readers.includes(s.reader) ? s.reader : rec.readers[0];
+    stopReading.current = readChapterHuman({
+      bookId: rec.bookId, c: s.c, reader, verses: list, rate: s.rate, src: rec.src, timings: rec.timings, from: fromVerse,
+      onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
       onDone: finished,
+      onFail: () => { stop(); flash("The recording couldn't play just now. Check your connection and try again."); },
     });
+    setReading(0); // playing, with no verse highlighted until timings say so
+    if (from > 1 && fromVerse === 1) flash("Playing from the start of the chapter");
   }
   useEffect(() => () => stopReading.current?.(), []);
 
@@ -309,10 +293,12 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
                 className="glass-soft grid h-12 w-12 place-items-center rounded-full text-slate-200 disabled:opacity-30">
                 <IconChevronLeft />
               </button>
-              <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Stop listening" : "Listen to this chapter"}
-                className="glass-soft grid h-16 w-16 place-items-center rounded-full text-[#E8D5A8]">
-                {reading !== null ? <IconStop width={22} height={22} /> : <IconPlay width={24} height={24} />}
-              </button>
+              {narrators || reading !== null ? (
+                <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Stop listening" : "Listen to this chapter"}
+                  className="glass-soft grid h-16 w-16 place-items-center rounded-full text-[#E8D5A8]">
+                  {reading !== null ? <IconStop width={22} height={22} /> : <IconPlay width={24} height={24} />}
+                </button>
+              ) : <span aria-hidden className="h-16 w-16" />}
               <button disabled={!next} onClick={() => next && go(next.b, next.c)} aria-label="Next chapter"
                 className="glass-soft grid h-12 w-12 place-items-center rounded-full text-slate-200 disabled:opacity-30">
                 <IconChevronRight />
@@ -333,12 +319,12 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
                 <button onClick={() => highlight(null)} aria-label="Remove highlight"
                   className="grid h-8 w-8 place-items-center rounded-full border border-white/20 text-slate-400"><IconClose width={14} height={14} /></button>
               </div>
-              <div className="mt-3 grid grid-cols-5 gap-1 text-[11px] text-slate-300">
+              <div className={`mt-3 grid ${narrators ? "grid-cols-5" : "grid-cols-4"} gap-1 text-[11px] text-slate-300`}>
                 <Action label={allBookmarked ? "Unmark" : "Bookmark"} onClick={bookmark}><IconBookmark width={20} height={20} /></Action>
                 <Action label="Copy" onClick={copy}><IconCopy width={20} height={20} /></Action>
                 <Action label="Share" onClick={share}><IconShare width={20} height={20} /></Action>
                 <Action label="Send" onClick={send}><IconCircle width={20} height={20} /></Action>
-                <Action label="Listen" onClick={listenFrom}><IconHeadphones width={20} height={20} /></Action>
+                {narrators && <Action label="Listen" onClick={listenFrom}><IconHeadphones width={20} height={20} /></Action>}
               </div>
             </motion.div>
           )}

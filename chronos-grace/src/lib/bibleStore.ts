@@ -25,7 +25,7 @@ export interface ReaderSettings {
   jesusColour: boolean;
   rate: number;       // listening speed
   continuous: boolean; // keep listening into the next chapter
-  narrator: "human" | "phone"; // a human narrator where one exists (BSB), else the phone's voice
+  narrator: "human" | "phone"; // always "human" now (recordings only); "phone" kept for older saved settings
   reader: string;              // which human narrator (BSB: souer, hays, david)
 }
 
@@ -40,7 +40,7 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 
 let marks: Record<string, Mark> = read(MARKS_KEY, {});
 let settings: ReaderSettings = read(SETTINGS_KEY, DEFAULTS);
-if ((settings.narrator as string) === "daystarius") settings = { ...settings, narrator: "human" }; // older setting
+if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" }; // older settings ("daystarius", "phone"): recordings only now
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

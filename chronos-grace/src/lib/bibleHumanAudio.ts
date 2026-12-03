@@ -18,6 +18,8 @@ export function readChapterHuman(opts: {
   src?: string;
   /** Its verse start times, if it has them ({ starts: [seconds] }). */
   timings?: string;
+  /** Start at this verse (needs timings; without them the chapter plays from the start). */
+  from?: number;
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
 }): () => void {
   let stopped = false;
@@ -27,10 +29,16 @@ export function readChapterHuman(opts: {
   audio.playbackRate = opts.rate;
   let starts: number[] = [];
   // Per-verse timings, where AO Lab has them for this reader.
+  // Starting mid-chapter: play silently from the tap (so the phone allows it), then jump to the verse.
+  const seek = (opts.from ?? 1) > 1 && !!opts.timings;
+  if (seek) audio.muted = true;
   if (opts.timings) fetch(opts.timings.replace("{voice}", voice))
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => { if (Array.isArray(j?.starts)) starts = j.starts; })
-    .catch(() => {});
+    .then((j) => {
+      if (Array.isArray(j?.starts)) starts = j.starts;
+      if (seek && !stopped) { const at = starts[(opts.from ?? 1) - 1]; if (typeof at === "number") audio.currentTime = at; audio.muted = false; }
+    })
+    .catch(() => { audio.muted = false; });
   else if (!opts.src) fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {

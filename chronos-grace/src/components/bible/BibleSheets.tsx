@@ -269,7 +269,7 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
           )}
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
             {s.t === "kjv"
-              ? "Being recorded: for now Psalm 23, John 1 and Genesis 5 can be heard, each verse lit as it's read, in your narration voice below. Other chapters are for reading."
+              ? "The ASTARiNUS voice is reading through the KJV, New Testament first. Chapters with a play button are ready, each verse lit as it's read; the rest are for reading for now."
               : s.t === "web"
                 ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
                 : "Human narrators read the Berean Standard Bible, streamed free from openbible.com."}

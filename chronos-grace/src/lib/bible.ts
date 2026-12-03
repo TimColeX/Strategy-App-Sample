@@ -66,11 +66,24 @@ function loadBook(t: Translation, b: number): Promise<RawBook> {
 }
 
 /** Human narrators for a chapter (BSB), with the API's book id. */
-export interface ChapterNarrators { bookId: string; readers: string[]; /** a ready-made recording (WEB), instead of AO Lab's */ src?: string }
+export interface ChapterNarrators {
+  bookId: string; readers: string[];
+  /** A ready-made recording at our own address, instead of AO Lab's. "{voice}" = the chosen narration voice (female/male). */
+  src?: string;
+  /** Verse start times for `src` ({ starts: [seconds] }), for highlighting as it's read. */
+  timings?: string;
+}
+
+/** KJV chapters recorded so far with the ASTARiNUS voices (a trial). */
+export const KJV_RECORDED = new Set(["19:23", "43:1", "1:5"]);
 
 export async function chapterNarrators(t: Translation, b: number, c: number): Promise<ChapterNarrators | null> {
   // WEB: Winfred W. Henson's public-domain reading (ebible.org), copied to our audio bucket.
   if (t === "web") return { bookId: String(b), readers: ["henson"], src: `${AUDIO_BASE}/bible/web/${b}/${c}.mp3` };
+  // KJV: read verse by verse by the ASTARiNUS voices (Fish Audio), with exact verse timings.
+  if (t === "kjv") return KJV_RECORDED.has(`${b}:${c}`)
+    ? { bookId: String(b), readers: ["astarinus"], src: `${AUDIO_BASE}/bible/kjv/{voice}/${b}/${c}.mp3`, timings: `${AUDIO_BASE}/bible/kjv/{voice}/${b}/${c}.json` }
+    : null;
   const a = (await loadBook(t, b)).a;
   if (!a) return null;
   const readers = a.readers ?? a.r?.[c - 1] ?? [];

@@ -1,4 +1,5 @@
 import type { Verse } from "./bible";
+import { getVoiceGender } from "./voice";
 
 /**
  * Human narration of a whole chapter (BSB, from openbible.com via AO Lab's
@@ -9,21 +10,28 @@ import type { Verse } from "./bible";
 const AUDIO_BASE = "https://audio.bible.helloao.org/api/BSB";
 const API_BASE = "https://bible.helloao.org/api/BSB";
 
-export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson" };
+export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson", astarinus: "ASTARiNUS voice" };
 
 export function readChapterHuman(opts: {
   bookId: string; c: number; reader: string; verses: Verse[]; rate: number;
-  /** A recording at our own address (WEB); it has no verse timings. */
+  /** A recording at our own address (WEB, KJV); "{voice}" = the chosen narration voice. */
   src?: string;
+  /** Its verse start times, if it has them ({ starts: [seconds] }). */
+  timings?: string;
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
 }): () => void {
   let stopped = false;
-  const audio = new Audio(opts.src ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
+  const voice = getVoiceGender();
+  const audio = new Audio(opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
   audio.preload = "auto";
   audio.playbackRate = opts.rate;
   let starts: number[] = [];
   // Per-verse timings, where AO Lab has them for this reader.
-  if (!opts.src) fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
+  if (opts.timings) fetch(opts.timings.replace("{voice}", voice))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (Array.isArray(j?.starts)) starts = j.starts; })
+    .catch(() => {});
+  else if (!opts.src) fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       const list = (j?.timings ?? j?.audioTimings ?? j) as { verse?: number; start?: number }[] | null;

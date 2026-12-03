@@ -145,7 +145,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     if (s.narrator === "human" && narrators && from === 1 && !forcePhone) {
       const reader = narrators.readers.includes(s.reader) ? s.reader : narrators.readers[0];
       stopReading.current = readChapterHuman({
-        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate, src: narrators.src,
+        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate, src: narrators.src, timings: narrators.timings,
         onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
         onDone: finished,
         onFail: () => {

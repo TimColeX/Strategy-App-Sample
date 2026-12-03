@@ -4,3 +4,4 @@ dist
 .env
 dist-single
 public/bible
+tsconfig.tsbuildinfo

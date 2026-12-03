@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type Ref, type Translation, type Verse } from "../../lib/bible";
+import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Ref, type Translation, type Verse } from "../../lib/bible";
 import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
@@ -43,7 +43,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   const autoplay = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [heading, setHeading] = useState<string | null>(null);
-  const [narrators, setNarrators] = useState<{ bookId: string; readers: string[] } | null>(null);
+  const [narrators, setNarrators] = useState<ChapterNarrators | null>(null);
   const progress = useProgress();
   const journey = useMemo(() => summary(progress), [progress]);
   const chapterDone = !!progress[`${s.b}:${s.c}`];
@@ -141,11 +141,11 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
       if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
       else { setReading(null); ambient.duck(false); }
     };
-    // A human narrator (BSB) for whole chapters, free from AO Lab / openbible.com.
+    // A human narrator for whole chapters: BSB free from AO Lab / openbible.com, WEB from our own audio bucket.
     if (s.narrator === "human" && narrators && from === 1 && !forcePhone) {
       const reader = narrators.readers.includes(s.reader) ? s.reader : narrators.readers[0];
       stopReading.current = readChapterHuman({
-        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate,
+        bookId: narrators.bookId, c: s.c, reader, verses: list, rate: s.rate, src: narrators.src,
         onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
         onDone: finished,
         onFail: () => {

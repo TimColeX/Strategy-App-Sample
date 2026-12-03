@@ -258,15 +258,19 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
         <div>
           <span className="label">Narrator</span>
           <div className="grid grid-cols-2 gap-2">
-            {(["souer", "hays", "david"] as const).map((r) => (
-              <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={s.narrator === "human" && s.reader === r}
-                className={`chip justify-center py-2 ${s.narrator === "human" && s.reader === r ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
+            {(s.t === "web" ? ["henson"] : s.t === "bsb" ? ["souer", "hays", "david"] : []).map((r) => (
+              <button key={r} onClick={() => updateSettings(s.t === "web" ? { narrator: "human" } : { narrator: "human", reader: r })} aria-pressed={s.narrator === "human" && (s.t === "web" || s.reader === r)}
+                className={`chip justify-center py-2 ${s.narrator === "human" && (s.t === "web" || s.reader === r) ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
             ))}
-            <button onClick={() => updateSettings({ narrator: "phone" })} aria-pressed={s.narrator === "phone"}
-              className={`chip justify-center py-2 ${s.narrator === "phone" ? "chip-on" : ""}`}>Phone voice</button>
+            <button onClick={() => { if (s.t !== "kjv") updateSettings({ narrator: "phone" }); }} aria-pressed={s.narrator === "phone" || s.t === "kjv"}
+              className={`chip justify-center py-2 ${s.narrator === "phone" || s.t === "kjv" ? "chip-on" : ""}`}>Phone voice</button>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            Human narrators read the Berean Standard Bible (BSB), streamed free from openbible.com. KJV and WEB, and listening from a chosen verse, use your phone's voice.
+            {s.t === "kjv"
+              ? "The KJV is read by your phone's voice for now. Switch to the WEB or BSB to hear a human narrator."
+              : s.t === "web"
+                ? "Winfred W. Henson reads the World English Bible (a public-domain recording from ebible.org). Listening from a chosen verse uses your phone's voice."
+                : "Human narrators read the Berean Standard Bible, streamed free from openbible.com. Listening from a chosen verse uses your phone's voice."}
           </p>
         </div>
         <VoicePicker />

@@ -9,19 +9,21 @@ import type { Verse } from "./bible";
 const AUDIO_BASE = "https://audio.bible.helloao.org/api/BSB";
 const API_BASE = "https://bible.helloao.org/api/BSB";
 
-export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert" };
+export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson" };
 
 export function readChapterHuman(opts: {
   bookId: string; c: number; reader: string; verses: Verse[]; rate: number;
+  /** A recording at our own address (WEB); it has no verse timings. */
+  src?: string;
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
 }): () => void {
   let stopped = false;
-  const audio = new Audio(`${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
+  const audio = new Audio(opts.src ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
   audio.preload = "auto";
   audio.playbackRate = opts.rate;
   let starts: number[] = [];
   // Per-verse timings, where AO Lab has them for this reader.
-  fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
+  if (!opts.src) fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       const list = (j?.timings ?? j?.audioTimings ?? j) as { verse?: number; start?: number }[] | null;

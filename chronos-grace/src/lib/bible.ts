@@ -1,4 +1,5 @@
 import { BOOKS } from "../data/books";
+import { AUDIO_BASE } from "./clips";
 
 export type Translation = "kjv" | "web" | "bsb";
 export const TRANSLATIONS: Record<Translation, { short: string; name: string }> = {
@@ -65,7 +66,11 @@ function loadBook(t: Translation, b: number): Promise<RawBook> {
 }
 
 /** Human narrators for a chapter (BSB), with the API's book id. */
-export async function chapterNarrators(t: Translation, b: number, c: number): Promise<{ bookId: string; readers: string[] } | null> {
+export interface ChapterNarrators { bookId: string; readers: string[]; /** a ready-made recording (WEB), instead of AO Lab's */ src?: string }
+
+export async function chapterNarrators(t: Translation, b: number, c: number): Promise<ChapterNarrators | null> {
+  // WEB: Winfred W. Henson's public-domain reading (ebible.org), copied to our audio bucket.
+  if (t === "web") return { bookId: String(b), readers: ["henson"], src: `${AUDIO_BASE}/bible/web/${b}/${c}.mp3` };
   const a = (await loadBook(t, b)).a;
   if (!a) return null;
   const readers = a.readers ?? a.r?.[c - 1] ?? [];

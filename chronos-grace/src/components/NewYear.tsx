@@ -12,7 +12,7 @@ import { unlockAudio } from "../lib/clipPlayer";
 function audio(): AudioContext | null {
   const a = ambient.context;
   if (a) return a;
-  const c = unlockAudio();
+  const c = unlockAudio(false); // not always inside a tap: don't rebuild here
   return c && c.state === "running" ? c : null;
 }
 

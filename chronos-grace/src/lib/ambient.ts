@@ -26,6 +26,7 @@
  *   looped from memory (an AudioBuffer), the way the spoken blessings play.
  */
 import { AUDIO_BASE } from "./clips";
+import { awayCount, closeQuietly, stale } from "./audioWake";
 
 export const AMBIENT = {
   /** Tried in order; the first that loads wins. */
@@ -56,6 +57,7 @@ class AmbientSound {
   private el: HTMLAudioElement | null = null;
   private sourceIndex = 0;
   private ctx: AudioContext | null = null;
+  private madeAt = 0;
   private gain: GainNode | null = null;
   private wired = false;
   private ducked = false;
@@ -115,6 +117,7 @@ class AmbientSound {
     this.wired = true;
     try {
       this.ctx = new AudioContext();
+      this.madeAt = awayCount();
       if (this.bufferMode) {
         this.gain = this.ctx.createGain();
         this.gain.gain.value = 0;
@@ -135,7 +138,8 @@ class AmbientSound {
 
   /** Home Screen iPhone: download and decode the track once, then start it. */
   private async loadBuffer() {
-    if (this.buffer || this.loading || !this.ctx) return;
+    if (this.buffer) { this.startBuffer(); return; }
+    if (this.loading || !this.ctx) return;
     this.loading = true;
     try {
       const res = await fetch(AMBIENT.sources[this.sourceIndex]);
@@ -158,6 +162,14 @@ class AmbientSound {
     this.ramp(AMBIENT.fadeInSeconds);
   }
 
+  /** Drop the old context (the decoded track is kept and reused). */
+  private rebuild() {
+    this.stopBuffer();
+    this.gain?.disconnect();
+    closeQuietly(this.ctx);
+    this.ctx = null; this.gain = null; this.wired = false;
+  }
+
   private stopBuffer() {
     try { this.node?.stop(); } catch { /* already stopped */ }
     this.node?.disconnect();
@@ -174,6 +186,9 @@ class AmbientSound {
     const nav = navigator as Navigator & { audioSession?: { type: string } };
     try { if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback"; } catch { /* older iOS */ }
     if (!this.enabled || !this.el) return;
+    // Home Screen iPhone, back from the background: the old context often plays only
+    // silence. Build a new one inside this tap and restart the (already downloaded) track.
+    if (this.bufferMode && this.wired && stale(this.ctx, this.madeAt)) this.rebuild();
     this.wire();
     if (this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
     if (this.bufferMode) {
@@ -191,7 +206,7 @@ class AmbientSound {
   /** Playing for real (so the tap listener can rest). */
   get awake() {
     if (!this.enabled) return this.unlocked;
-    if (this.bufferMode) return !!this.node && !!this.ctx && this.ctx.state === "running";
+    if (this.bufferMode) return !!this.node && !!this.ctx && this.ctx.state === "running" && !stale(this.ctx, this.madeAt);
     return !!this.el && !this.el.paused && (!this.ctx || this.ctx.state === "running");
   }
 
@@ -213,8 +228,8 @@ class AmbientSound {
       this.ramp(0.4);
     } else {
       // Back in front: wake the context and the track. If iPhone refuses, the next tap does it.
+      if (this.bufferMode) return; // the next tap builds a fresh context and restarts the track
       void this.ctx?.resume().catch(() => {});
-      if (this.bufferMode) { if (this.node) this.ramp(AMBIENT.fadeInSeconds); else this.startBuffer(); return; }
       if (this.el.paused) void this.el.play().then(() => this.ramp(AMBIENT.fadeInSeconds), () => {});
       else this.ramp(AMBIENT.fadeInSeconds);
     }

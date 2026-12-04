@@ -1,21 +1,33 @@
 import { clipFingerprint, clipUrl, AUDIO_BASE, type VoiceConfig } from "./clips";
 import type { VoiceGender } from "./voice";
+import { awayCount, closeQuietly, stale } from "./audioWake";
 
 /**
  * Plays a blessing from the recorded clip library: every piece is fetched
  * (cached by the service worker after the first listen), decoded, and
  * scheduled back to back through one AnalyserNode so the stars pulse with
  * the voice. If any piece isn't recorded yet, returns null and the caller
- * falls back to the phone's own voice. Listening never triggers a recording.
+ * says the blessing can't play. Listening never triggers a recording.
  */
 let ctx: AudioContext | null = null;
+let madeAt = 0;
 let voices: Promise<VoiceConfig | null> | null = null;
 
-/** Call synchronously inside the tap handler, so iPhone allows the sound that follows. */
-export function unlockAudio(): AudioContext | null {
+/**
+ * Call synchronously inside the tap handler, so iPhone allows the sound that follows.
+ * After the app has been in the background, iPhone gets a fresh context (the old one
+ * often stays silent). Pass `fromTap = false` when not inside a tap: then nothing is
+ * rebuilt, since a context made outside a tap can't start.
+ */
+export function unlockAudio(fromTap = true): AudioContext | null {
   try {
+    if (fromTap && stale(ctx, madeAt)) {
+      closeQuietly(ctx);
+      ctx = new AudioContext();
+      madeAt = awayCount();
+    }
     ctx ??= new AudioContext();
-    void ctx.resume();
+    void ctx.resume().catch(() => {});
     return ctx;
   } catch { return null; }
 }
@@ -81,9 +93,14 @@ export function playClips(buffers: AudioBuffer[], pulse: { current: number }, on
   };
   raf = requestAnimationFrame(tick);
   let done = false;
+  // Leaving the app ends the blessing, so the button isn't left stuck on "playing"
+  // (iPhone freezes the sound in the background and it may never finish).
+  const onHide = () => { if (document.hidden) finish(); };
+  document.addEventListener("visibilitychange", onHide);
   const finish = () => {
     if (done) return;
     done = true;
+    document.removeEventListener("visibilitychange", onHide);
     cancelAnimationFrame(raf);
     pulse.current = 0;
     for (const s of sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }

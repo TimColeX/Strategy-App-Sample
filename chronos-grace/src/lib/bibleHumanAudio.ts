@@ -12,6 +12,10 @@ const API_BASE = "https://bible.helloao.org/api/BSB";
 
 export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson", astarinus: "ASTARiNUS voice" };
 
+let setLiveRate: ((r: number) => void) | null = null;
+/** Change the speed of the chapter that's playing now (the speed chips). */
+export const setReadingRate = (r: number) => setLiveRate?.(r);
+
 export function readChapterHuman(opts: {
   bookId: string; c: number; reader: string; verses: Verse[]; rate: number;
   /** A recording at our own address (WEB, KJV); "{voice}" = the chosen narration voice. */
@@ -26,7 +30,14 @@ export function readChapterHuman(opts: {
   const voice = getVoiceGender();
   const audio = new Audio(opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
   audio.preload = "auto";
-  audio.playbackRate = opts.rate;
+  // Loading resets playbackRate to defaultPlaybackRate (Safari does), so set both,
+  // and again once it's playing.
+  let rate = opts.rate;
+  const applyRate = (r: number) => { audio.defaultPlaybackRate = r; audio.playbackRate = r; };
+  applyRate(opts.rate);
+  audio.addEventListener("loadedmetadata", () => applyRate(rate));
+  audio.addEventListener("playing", () => { if (audio.playbackRate !== rate) applyRate(rate); });
+  setLiveRate = (r) => { rate = r; applyRate(r); };
   let starts: number[] = [];
   // Per-verse timings, where AO Lab has them for this reader.
   // Starting mid-chapter: play silently from the tap (so the phone allows it), then jump to the verse.
@@ -56,5 +67,5 @@ export function readChapterHuman(opts: {
   audio.onended = () => { if (!stopped) opts.onDone(); };
   audio.onerror = () => { if (!stopped) { stopped = true; opts.onFail(); } };
   audio.play().catch(() => { if (!stopped) { stopped = true; opts.onFail(); } });
-  return () => { stopped = true; audio.pause(); audio.removeAttribute("src"); };
+  return () => { stopped = true; setLiveRate = null; audio.pause(); audio.removeAttribute("src"); };
 }

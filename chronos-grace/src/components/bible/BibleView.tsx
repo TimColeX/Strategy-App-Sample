@@ -5,7 +5,7 @@ import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, 
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
-import { readChapterHuman } from "../../lib/bibleHumanAudio";
+import { readChapterHuman, setReadingRate } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
@@ -157,6 +157,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     if (from > 1 && fromVerse === 1) flash("Playing from the start of the chapter");
   }
   useEffect(() => () => stopReading.current?.(), []);
+  useEffect(() => { setReadingRate(s.rate); }, [s.rate]); // speed changes apply to the chapter already playing
 
   // --- Selection actions ------------------------------------------------------------
   const keys = selected.map((v) => verseKey(s.b, s.c, v));

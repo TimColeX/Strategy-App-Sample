@@ -247,9 +247,9 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
         <div>
           <span className="label">Listening speed</span>
           <div className="grid grid-cols-4 gap-2">
-            {[0.8, 0.95, 1.05, 1.2].map((r, i) => (
+            {[0.9, 1, 1.15, 1.3].map((r, i) => (
               <button key={r} onClick={() => updateSettings({ rate: r })} className={`chip justify-center py-2 ${Math.abs(s.rate - r) < 0.01 ? "chip-on" : ""}`}>
-                {["Slow", "Calm", "Normal", "Brisk"][i]}
+                {["Slower", "Natural", "Brisk", "Fast"][i]}
               </button>
             ))}
           </div>

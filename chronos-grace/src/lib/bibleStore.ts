@@ -31,7 +31,7 @@ export interface ReaderSettings {
 
 const MARKS_KEY = "chronos-grace:bible-marks";
 const SETTINGS_KEY = "chronos-grace:bible-settings";
-const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 0.95, continuous: true, narrator: "human", reader: "souer" };
+const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer" };
 
 const read = <T,>(k: string, fallback: T): T => {
   try { const v = localStorage.getItem(k); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }
@@ -40,7 +40,11 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 
 let marks: Record<string, Mark> = read(MARKS_KEY, {});
 let settings: ReaderSettings = read(SETTINGS_KEY, DEFAULTS);
-if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" }; // older settings ("daystarius", "phone"): recordings only now
+if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" };
+// Speeds were once tuned for the phone's voice (0.95 was the default, which drags a
+// human recording). Move older choices up to the matching step of the new scale.
+{ const old: Record<string, number> = { "0.8": 0.9, "0.95": 1, "1.05": 1.15, "1.2": 1.3 };
+  const to = old[String(settings.rate)]; if (to) settings = { ...settings, rate: to }; } // older settings ("daystarius", "phone"): recordings only now
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

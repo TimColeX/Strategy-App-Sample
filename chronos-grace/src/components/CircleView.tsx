@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { circleInviteLink, circleMutual, confirmedBirthDate, createCircleInvite, deleteCircleInvite, editPendingInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
+import { circleInviteLink, circleMutual, confirmedBirthDate, createCircleInvite, deleteCircleInvite, editPendingInvite, fetchSharedBirthdays, invitesAvailable, myShares, pauseSharedBirthday, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
 import { GROUPS, groupOf, guessGroup, type CircleGroup } from "../lib/circleGroups";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
@@ -84,6 +84,7 @@ function nextFor(row: Row): { what: string; days: number | null; when: string; t
     if (row.milestoneToday) return { what: "A milestone day", days: 0, when: "Today", today: true };
     return { what: "Birthday", days: row.birthday.days, when: whenLabel(row.birthday.days, row.birthday.date), today: row.birthday.days === 0 };
   }
+  if (!row.member.invite) return { what: "Sees yours", days: null, when: "Connect", today: false };
   const expired = row.member.invite?.state === "expired";
   return { what: expired ? "Invite expired" : "Invite sent", days: null, when: expired ? "Send a new one" : "Waiting for them", today: false };
 }
@@ -250,11 +251,13 @@ export function CircleView({
       const s = sharers.find((x) => !claimed.has(x.remove_token) && norm(x.inviter_name) === norm(m.name));
       if (s) { match.set(m.id, s); claimed.add(s.remove_token); }
     }
-    return { sharerFor: (m: CircleMember) => match.get(m.id), unmatched: sharers.filter((s) => !claimed.has(s.remove_token)) };
+    return { sharerFor: (m: CircleMember) => match.get(m.id), unmatched: sharers.filter((s) => !claimed.has(s.remove_token) && !s.paused) };
   }, [members, sharers, mutual]);
   const badgeFor = (row: Row): BadgeKind | null => {
+    const sh = sharerFor(row.member);
+    if (row.type === "pending" && !row.member.invite) return sh && !sh.paused ? "sees" : null;
     if (row.type === "pending" || (row.type === "known" && row.member.invite && row.member.invite.state !== "shared")) return row.member.invite?.state === "expired" ? "expired" : "waiting";
-    return sharerFor(row.member) ? "both" : null;
+    return sh && !sh.paused ? "both" : null;
   };
 
   // Removing someone is complete: their link stops, they stop seeing your birthday,
@@ -514,9 +517,10 @@ export function CircleView({
               onBless={(o) => { setSheet(null); onBless(person.member, o); }}
               onResend={() => void resend(person.member)}
               onEdit={() => setSheet({ kind: "edit", id: person.member.id })}
-              onStopSharing={async (s) => {
-                try { await removeSharedBirthday(s.remove_token); loadSharers(); flash(`${s.inviter_name} no longer sees your birthday.`); }
-                catch { flash("Couldn't change that. Please try again online."); }
+              onShareToggle={async (sh, on) => {
+                setSharers((all) => all.map((x) => (x.remove_token === sh.remove_token ? { ...x, paused: !on } : x)));
+                try { await pauseSharedBirthday(sh.remove_token, !on); flash(on ? `${sh.inviter_name} can see your birthday again.` : `${sh.inviter_name} no longer sees your birthday.`); }
+                catch { setSharers((all) => all.map((x) => (x.remove_token === sh.remove_token ? { ...x, paused: on } : x))); flash("Couldn't change that. Please try again online."); }
               }}
               onRemove={() => { remove(person.member); setSheet(null); flash(`${person.member.name} was removed from your Circle.`); }} />
           </Panel>
@@ -578,18 +582,21 @@ function SharerNudge({ name, onInvite }: { name: string; onInvite: () => void })
 }
 
 /** One person, opened from the list: what's coming, blessing and signed card, both directions of sharing, group, remove. */
-function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, canConnect, hasMyBirth, onConnect, onShareAgain, onCancelLink, onBless, onResend, onEdit, onStopSharing, onRemove }: {
+function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, canConnect, hasMyBirth, onConnect, onShareAgain, onCancelLink, onBless, onResend, onEdit, onShareToggle, onRemove }: {
   row: Row; sharer?: MyShare; organizerName: string; flash: (m: string) => void; journey?: ReactNode; journeyOf?: CircleJourney;
   canConnect: boolean; hasMyBirth: boolean; onConnect: (shareMine: boolean) => void; onShareAgain: () => void; onCancelLink: () => void;
-  onBless: (o: Occasion) => void; onResend: () => void; onEdit: () => void; onStopSharing: (s: MyShare) => void; onRemove: () => void;
+  onBless: (o: Occasion) => void; onResend: () => void; onEdit: () => void; onShareToggle: (s: MyShare, on: boolean) => Promise<void>; onRemove: () => void;
 }) {
   const m = row.member;
-  const [confirm, setConfirm] = useState<"stop" | "remove" | null>(null);
+  const [confirm, setConfirm] = useState<"remove" | null>(null);
+  const [toggling, setToggling] = useState(false);
   const group = groupOf(m);
   const groupLabel = GROUPS.find((g) => g.key === group)!.label;
   // "Friend" in the Friends group says the same thing twice: show the group only.
   const label = m.relation && ![groupLabel.toLowerCase(), groupLabel.toLowerCase().replace(/s$/, "")].includes(norm(m.relation)) ? m.relation : "";
-  const badge: BadgeKind | null = row.type === "pending" || (row.type === "known" && m.invite && m.invite.state !== "shared") ? (m.invite?.state === "expired" ? "expired" : "waiting") : sharer ? "both" : null;
+  const on = !!sharer && !sharer.paused;
+  const badge: BadgeKind | null = row.type === "pending" && !m.invite ? (on ? "sees" : null)
+    : row.type === "pending" || (row.type === "known" && m.invite && m.invite.state !== "shared") ? (m.invite?.state === "expired" ? "expired" : "waiting") : on ? "both" : null;
   return (
     <div className="space-y-5 pb-2">
       <div className="flex items-center gap-4">
@@ -612,37 +619,32 @@ function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, ca
       </div>
 
       <RowAction row={row} onBless={(_m, o) => onBless(o)} onResend={onResend} />
-      {row.type === "known" && canConnect && (
+      {(row.type === "known" || (row.type === "pending" && !m.invite)) && canConnect && (
         !m.invite ? <ConnectCard name={m.name} hasMyBirth={hasMyBirth} onConnect={onConnect} />
         : m.invite.state !== "shared" ? <ConnectWaiting name={m.name} invite={m.invite} onShareAgain={onShareAgain} onCancel={onCancelLink} onNew={() => onConnect(m.invite?.shareMine ?? true)} />
         : null
       )}
       <RowGroup row={row} organizerName={organizerName} flash={flash} />
 
-      {row.type !== "pending" && (
+      {(row.type !== "pending" || !m.invite) && (
         <div className="rounded-3xl border border-white/10 bg-white/[0.03] px-4">
-          <div className="border-b border-white/[0.06] py-3.5">
-            <p className="text-[14.5px] text-slate-100">You see {m.name}'s birthday</p>
-            <p className="mt-0.5 text-[12.5px] text-slate-400">{row.type === "shared" ? "Shared by them · month and day only" : m.invite?.state === "shared" ? `You added it · confirmed by ${m.name}` : "You added it yourself"}</p>
-          </div>
+          {row.type !== "pending" && (
+            <div className="border-b border-white/[0.06] py-3.5">
+              <p className="text-[14.5px] text-slate-100">You see {m.name}'s birthday</p>
+              <p className="mt-0.5 text-[12.5px] text-slate-400">{row.type === "shared" ? "Shared by them · month and day only" : m.invite?.state === "shared" ? `You added it · confirmed by ${m.name}` : "You added it yourself"}</p>
+            </div>
+          )}
           <div className="py-3.5">
             {sharer ? (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0"><span className="block text-[14.5px] text-slate-100">{m.name} can see your birthday</span>
-                    <span className="mt-0.5 block text-[12.5px] text-slate-400">Since {new Date(sharer.shared_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · never the year</span></span>
-                  {confirm !== "stop" && <button onClick={() => setConfirm("stop")} className="h-9 shrink-0 rounded-full border border-white/15 px-4 text-[13px] text-slate-200">Stop sharing</button>}
-                </div>
-                {confirm === "stop" && (
-                  <div className="mt-3 rounded-2xl bg-white/[0.04] p-3">
-                    <p className="text-[13px] text-slate-300">{m.name} won't see your birthday or be reminded of it any more.</p>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button onClick={() => setConfirm(null)} className={twinGhost}>Keep sharing</button>
-                      <button onClick={() => { setConfirm(null); onStopSharing(sharer); }} className={`${twin} border border-rose-300/40 font-medium text-rose-200`}>Stop sharing</button>
-                    </div>
-                  </div>
-                )}
-              </>
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0"><span className="block text-[14.5px] text-slate-100">{m.name} can see my birthday</span>
+                  <span className="mt-0.5 block text-[12.5px] text-slate-400">{on ? "Day and month only, never the year" : `Off · ${m.name} won't see it or be reminded`}</span></span>
+                <button role="switch" aria-checked={on} aria-label={`${m.name} can see my birthday`} disabled={toggling}
+                  onClick={async () => { setToggling(true); try { await onShareToggle(sharer, !on); } finally { setToggling(false); } }}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-gold" : "bg-white/15"}`}>
+                  <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-6" : "left-1"}`} />
+                </button>
+              </div>
             ) : (
               <p className="text-[13px] text-slate-400">{m.name} doesn't see your birthday. If they invite you to their Circle, it will show here.</p>
             )}
@@ -696,6 +698,7 @@ function RowDetail({ row }: { row: Row }) {
     );
   }
   const inv = row.member.invite;
+  if (!inv) return <p className="mt-0.5 text-sm text-slate-500">Can see your birthday · connect to see theirs</p>;
   return (
     <p className="mt-0.5 text-sm text-slate-500">
       {inv?.state === "expired" ? "Invite expired before they replied" : `Invite sent · waiting for them${inv?.expiresAt ? ` (link works until ${formatDate(parseISODate(inv.expiresAt.slice(0, 10))!, false)})` : ""}`}
@@ -704,6 +707,7 @@ function RowDetail({ row }: { row: Row }) {
 }
 
 function RowAction({ row, onBless, onResend }: { row: Row; onBless: (m: CircleMember, o: Occasion) => void; onResend: () => void }) {
+  if (row.type === "pending" && !row.member.invite) return null; // not invited: Connect is offered below
   // Blessings are sent on the day: a milestone day or a birthday.
   let occasion: Occasion | null = null;
   let hint = "";

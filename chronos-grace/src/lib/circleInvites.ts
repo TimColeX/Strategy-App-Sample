@@ -110,6 +110,13 @@ export async function acceptConnect(id: string, birthISO: string, back: boolean,
   return data as { token: string; back_invite: string | null; back_month: number | null; back_day: number | null };
 }
 
+/** "X can see my birthday" off (paused) or back on. */
+export async function pauseSharedBirthday(token: string, pause: boolean): Promise<boolean> {
+  const { data, error } = await need().rpc("circle_share_pause", { p_token: token, p_pause: pause });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function removeSharedBirthday(token: string): Promise<boolean> {
   const { data, error } = await need().rpc("circle_share_remove", { p_token: token });
   if (error) throw error;
@@ -125,7 +132,7 @@ export async function getShareInfo(token: string): Promise<ShareInfo | null> {
 }
 
 /** Who can see your birthday (shares linked to your account). */
-export interface MyShare { inviter_name: string; shared_at: string; remove_token: string }
+export interface MyShare { inviter_name: string; shared_at: string; remove_token: string; paused?: boolean }
 export async function myShares(): Promise<MyShare[]> {
   const sb = need();
   const { data: s } = await sb.auth.getSession();

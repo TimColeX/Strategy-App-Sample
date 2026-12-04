@@ -43,6 +43,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const [mode, setMode] = useState<"me" | "form" | "email" | "code">(() => (me ? "me" : "form"));
   const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
+  const [sharedAsMe, setSharedAsMe] = useState(false);
 
   useEffect(() => {
     if (!cloudEnabled) { setInfo("error"); return; }
@@ -54,26 +55,36 @@ export function GuestCircleInvite({ id }: { id: string }) {
 
   if (token) {
     const link = removalLink(token);
+    // Someone who uses the app: it's all in their Circle now, nothing to keep.
+    if (sharedAsMe) {
+      return (
+        <Shell>
+          <div className="text-center">
+            <p className="text-[13px] tracking-[0.2em] text-gold">✦ DONE</p>
+            <h1 className="mt-2 font-serif text-[34px] leading-tight text-star">{info.inviter_name} can now see your birthday</h1>
+            <p className="mt-3 text-slate-400">Day and month only, never the year. {info.inviter_name} is in your Circle, where you can turn this off any time.</p>
+            <a href={`${location.pathname}#/circle`} className="btn-primary mt-8 inline-flex w-full items-center justify-center">Open my Circle</a>
+          </div>
+        </Shell>
+      );
+    }
     return (
       <Shell>
         <div className="text-center">
           <h1 className="font-serif text-[34px] leading-tight text-star">Thank you, {info.invitee_name}.</h1>
           <p className="mt-3 text-slate-400">{info.inviter_name} can now celebrate your birthday and your milestone days with you.</p>
-          {me && mode === "me" && <p className="mt-2 text-sm text-slate-400">You'll find {info.inviter_name} in your Circle under “Who can see your birthday”, where you can stop sharing any time.</p>}
         </div>
-        <div className="glass mt-8 rounded-3xl p-5 text-sm">
-          <p className="text-slate-300">Keep this private link if you ever want to remove your birthday:</p>
-          <p className="mt-2 break-all rounded-xl bg-white/[0.04] px-3 py-2 font-mono text-xs text-slate-400 select-all">{link}</p>
-          <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* select manually */ } }}
-            className="btn-ghost mt-3 w-full">{copied ? "Copied" : "Copy link"}</button>
-        </div>
-        <div className="mt-6 rounded-3xl border border-gold/20 bg-gold/[0.04] p-5 text-center">
+        <div className="mt-8 rounded-3xl border border-gold/20 bg-gold/[0.04] p-5 text-center">
           <p className="font-medium text-star">Celebrate {info.inviter_name} too</p>
-          <p className="mt-1 text-sm text-slate-400">{me ? `Add ${info.inviter_name} to your Circle so you never miss their special days either. We'll prepare the invite for you to send.` : `Count your own days, then invite ${info.inviter_name} to your Circle so you never miss their special days either.`}</p>
+          <p className="mt-1 text-sm text-slate-400">Count your own days, then invite {info.inviter_name} to your Circle so you never miss their special days either.</p>
           <button onClick={() => { rememberInviteBack(info.inviter_name); location.href = location.pathname + "#/circle"; }} className="btn-primary mt-4 w-full">
-            {me ? `Invite ${info.inviter_name} to my Circle` : `Start and invite ${info.inviter_name} back`}
+            Start and invite {info.inviter_name} back
           </button>
         </div>
+        <p className="mt-6 text-center text-[12.5px] leading-relaxed text-slate-500">
+          Changed your mind later? Keep this link to remove your birthday:{" "}
+          <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* ignore */ } }} className="text-slate-300 underline underline-offset-2">{copied ? "Copied" : "Copy link"}</button>
+        </p>
       </Shell>
     );
   }
@@ -95,7 +106,19 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const share = async (birth: string, asMe: boolean) => {
     if (!agree) return setErr("Please tick the box to agree to share.");
     setErr(""); setBusy(true);
-    try { setToken(await acceptCircleInvite(id, birth, asMe)); }
+    try {
+      const t = await acceptCircleInvite(id, birth, asMe);
+      // Already uses the app: put the inviter in their Circle (it syncs to the Home Screen app).
+      if (asMe) {
+        const circle = loadCircle();
+        if (!circle.some((m) => m.name.trim().toLowerCase() === info.inviter_name.trim().toLowerCase())) {
+          saveCircle([...circle, { id: crypto.randomUUID?.() ?? String(Date.now()), name: info.inviter_name, relation: "", group: "other" }]);
+          try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+        }
+        setSharedAsMe(true);
+      }
+      setToken(t);
+    }
     catch { setErr("That didn't go through. The link may have expired or already been used."); }
     finally { setBusy(false); }
   };

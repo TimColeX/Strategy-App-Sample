@@ -180,6 +180,11 @@ export function GuestCircleInvite({ id }: { id: string }) {
         <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">{info.invitee_name}, you're invited</p>
         <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">{info.inviter_name} would love to celebrate you</h1>
         <div className="glass mt-8 space-y-4 rounded-3xl p-5">
+          {accountsAvailable() && !me && (
+          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
+            <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-200"><b className="font-semibold text-star">Already use {APP_NAME}?</b><span className="block text-[12px] text-slate-400">Sign in so it's linked to your app</span></p>
+            <button type="button" onClick={() => { setMode("email"); setErr(""); }} className="h-10 shrink-0 rounded-full bg-gold px-4 text-[13.5px] font-semibold text-[#0B0F1C]">Sign in</button>
+          </div>)}
           <ul className="space-y-2 text-sm leading-relaxed text-slate-300">
             <li>✦ {info.inviter_name} will see only your birthday's <b className="font-medium text-star">month and day</b>, never the year.</li>
             <li>✦ They'll be told when you reach a <b className="font-medium text-star">milestone day</b> in your life, so they can send you wishes. Your age and day count stay private.</li>
@@ -192,11 +197,6 @@ export function GuestCircleInvite({ id }: { id: string }) {
           </label>
           {err && <p className="text-sm text-amber">{err}</p>}
           <button className="btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Share my birthday"}</button>
-          {accountsAvailable() && (
-            <button type="button" onClick={() => { setMode("email"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">
-              Already use {APP_NAME}? Sign in so you don't have to type it
-            </button>
-          )}
         </div>
         <p className="mt-4 text-center text-xs text-slate-500">{APP_NAME} by RADARLADE Solutions. Your full birth date is stored securely and never shown to {info.inviter_name}.</p>
       </form>
@@ -417,6 +417,11 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
       <h1 className="mt-2 text-center font-serif text-[34px] leading-tight text-star">{who} wants to connect with you</h1>
       <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">On {APP_NAME}, {who} counts the days of the people they love, to bless them on milestone days. Connect to celebrate each other and read the Bible together.</p>
       <div className="glass mt-7 space-y-4 rounded-3xl p-5">
+        {!me && accountsAvailable() && (
+          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
+            <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-200"><b className="font-semibold text-star">Already use {APP_NAME}?</b><span className="block text-[12px] text-slate-400">Sign in so it's linked to your app</span></p>
+            <button type="button" onClick={() => { setSignIn("email"); setErr(""); }} className="h-10 shrink-0 rounded-full bg-gold px-4 text-[13.5px] font-semibold text-[#0B0F1C]">Sign in</button>
+          </div>)}
         {useMine && me ? (
           <div>
             <p className="label">Your birthday</p>
@@ -441,9 +446,6 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
         {err && <p className="text-sm text-amber">{err}</p>}
         <button onClick={() => void accept()} disabled={busy} className="btn-primary w-full">{busy ? "Connecting…" : "Accept"}</button>
         <p className="text-center text-[12px] text-slate-500">You can remove this any time. Nothing else from your phone is shared.</p>
-        {!me && accountsAvailable() && (
-          <button onClick={() => { setSignIn("email"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Already use {APP_NAME}? Sign in first</button>
-        )}
       </div>
     </Shell>
   );

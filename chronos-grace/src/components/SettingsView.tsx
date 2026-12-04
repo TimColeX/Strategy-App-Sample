@@ -122,17 +122,20 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle, days you're looking forward to and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
         </div>
         {confirmReset ? (
-          <div className="space-y-2">
-          <p className="text-center text-[12.5px] leading-snug text-slate-400">{profile.email
-            ? "This erases everything on this phone and signs you out. Your account keeps your days; sign in again to bring them back."
-            : "This erases your days, Circle, days you're looking forward to and Bible journey from this phone. It can't be undone."}</p>
-          <div className="flex gap-2">
-            <button onClick={() => setConfirmReset(false)} className="btn-ghost flex-1">Keep</button>
-            <button onClick={onReset} className="flex-1 rounded-full bg-red-500/20 px-5 py-3 text-sm font-medium text-red-200">Erase everything</button>
-          </div>
+          <div ref={(el) => el?.scrollIntoView({ behavior: "smooth", block: "center" })} role="alertdialog" aria-labelledby="reset-title" className="rounded-3xl border border-red-300/25 bg-red-500/[0.06] p-4">
+            <p id="reset-title" className="font-serif text-[22px] text-star">Start over?</p>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-300">{profile.email
+              ? "This erases everything on this phone and signs you out. Your account keeps your days, Circle and Bible journey; sign in again with your email to bring them back."
+              : "This erases your days, your Circle, the days you're looking forward to and your Bible journey from this phone. Without an email, they can't be brought back."}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button onClick={() => setConfirmReset(false)} className="btn-primary w-full">Keep everything</button>
+              <button onClick={onReset} className="w-full rounded-full border border-red-300/40 px-4 py-3 text-sm font-medium text-red-200">Erase all</button>
+            </div>
           </div>
         ) : (
-          <button onClick={() => setConfirmReset(true)} className="btn-ghost w-full text-slate-400">Start over</button>
+          <div className="pt-3 text-center">
+            <button onClick={() => setConfirmReset(true)} className="text-[12.5px] text-slate-500 underline underline-offset-4">Erase this phone and start over</button>
+          </div>
         )}
         <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>

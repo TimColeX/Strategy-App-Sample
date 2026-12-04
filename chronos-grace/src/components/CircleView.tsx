@@ -185,7 +185,7 @@ export function CircleView({
         if (!m.invite) return m;
         const r = byId.get(m.invite.id);
         let invite = m.invite;
-        if (r) invite = { ...invite, state: "shared", month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today, ...(invite.state !== "shared" ? { joinedNotice: true } : {}) };
+        if (r) invite = { ...invite, state: "shared", month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today, everShared: true, ...(invite.state !== "shared" && !invite.everShared ? { joinedNotice: true } : {}) };
         else if (invite.state === "shared") invite = { ...invite, state: "pending", month: undefined, day: undefined, milestoneToday: undefined }; // they removed it
         else if (invite.state === "pending" && invite.expiresAt && new Date(invite.expiresAt) < new Date()) invite = { ...invite, state: "expired" };
         // Someone you added yourself confirmed their birthday. The server says only whether the

@@ -784,7 +784,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
           </div>
           <label className="block">
             <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-            <input className="field" placeholder="e.g. Cousin, big sis, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
+            <input className="field" placeholder="e.g. Brother, Cousin, big sis, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
           </label>
           <GroupPicker value={d.group ?? guessGroup(d.relation)} onChange={(g) => set(d.key, { group: g })} from={!d.group && guessGroup(d.relation) ? d.relation.trim() : undefined} />
         </div>
@@ -952,11 +952,11 @@ function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => voi
     <form onSubmit={submit} className="min-w-0 space-y-5">
       <label className="block">
         <span className="label">Name</span>
-        <input className="field" placeholder="e.g. Kemi" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} maxLength={40} autoComplete="off" />
+        <input className="field" placeholder="e.g. David" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} maxLength={40} autoComplete="off" />
       </label>
       <label className="block">
         <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional, your own words)</span></span>
-        <input className="field" placeholder="e.g. Cousin, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
+        <input className="field" placeholder="e.g. Brother, Cousin, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
       <GroupPicker value={shown} onChange={(g) => { setGroup(g); setPicked(true); setErr(""); }} from={!picked && guessed ? relation.trim() : undefined} />
       {dateEditable && <DateField blank={!initial} value={date} onChange={(v) => { setDate(v); setErr(""); }} />}

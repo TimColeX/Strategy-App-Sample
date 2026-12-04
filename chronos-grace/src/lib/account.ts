@@ -75,6 +75,9 @@ export async function finishMove(): Promise<number> {
   let code: string | null = null;
   try { code = localStorage.getItem(MOVE_KEY); } catch { /* ignore */ }
   if (!code || !supabase) return 0;
+  // Only once signed in with the email: a guest asking now would lose the code.
+  const { data: auth } = await supabase.auth.getSession();
+  if (!auth.session || auth.session.user.is_anonymous) return 0;
   const { data, error } = await supabase.rpc("account_move_finish", { p_code: code });
   if (error) return 0; // offline: keep the code and try again next time
   try { localStorage.removeItem(MOVE_KEY); } catch { /* ignore */ }

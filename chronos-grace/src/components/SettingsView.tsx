@@ -41,7 +41,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
   const [changingEmail, setChangingEmail] = useState(false);
 
   return (
-    <Page eyebrow="Profile" title={profile.name ? profile.name : "You"} badge={<DayBadge day={dayNumber} />}>
+    <Page eyebrow="My Profile" title={profile.name ? profile.name : "You"} badge={<DayBadge day={dayNumber} />}>
       <div className="space-y-5">
         <label className="block">
           <span className="label">First name</span>

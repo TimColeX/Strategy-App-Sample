@@ -40,11 +40,10 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 
 let marks: Record<string, Mark> = read(MARKS_KEY, {});
 let settings: ReaderSettings = read(SETTINGS_KEY, DEFAULTS);
-if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" };
-// Speeds were once tuned for the phone's voice (0.95 was the default, which drags a
-// human recording). Move older choices up to the matching step of the new scale.
-{ const old: Record<string, number> = { "0.8": 0.9, "0.95": 1, "1.05": 1.15, "1.2": 1.3 };
-  const to = old[String(settings.rate)]; if (to) settings = { ...settings, rate: to }; } // older settings ("daystarius", "phone"): recordings only now
+if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" }; // older settings ("daystarius", "phone"): recordings only now
+// Listening speed starts at Natural (1) for everyone. Speeds from the old scale (tuned for
+// the phone's voice; 0.95 dragged a human recording) are reset to Natural once.
+if (![0.9, 1, 1.15, 1.3].includes(settings.rate)) settings = { ...settings, rate: 1 };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -81,4 +80,5 @@ export function updateSettings(change: Partial<ReaderSettings>) {
 }
 
 export const useMarks = () => useSyncExternalStore(subscribe, () => marks);
+export const getSettings = () => settings;
 export const useReaderSettings = () => useSyncExternalStore(subscribe, () => settings);

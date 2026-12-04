@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { circleInviteLink, circleMutual, confirmedBirthDate, createCircleInvite, deleteCircleInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
+import { circleInviteLink, circleMutual, confirmedBirthDate, createCircleInvite, deleteCircleInvite, editPendingInvite, fetchSharedBirthdays, invitesAvailable, myShares, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
 import { GROUPS, groupOf, guessGroup, type CircleGroup } from "../lib/circleGroups";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
@@ -119,6 +119,7 @@ type Sheet =
   | { kind: "person"; id: string }
   | { kind: "menu" }
   | { kind: "add" }
+  | { kind: "edit"; id: string }
   | { kind: "invite"; name?: string }
   | { kind: "settings" }
   | { kind: "together" };
@@ -282,6 +283,17 @@ export function CircleView({
   };
 
   const joined = members.filter((m) => m.invite?.joinedNotice);
+  // Fix a mistake. While a link is waiting, the server's copy (name, and the year to check) follows.
+  const saveEdit = async (next: CircleMember) => {
+    const before = members.find((x) => x.id === next.id);
+    onChange(members.map((x) => (x.id === next.id ? next : x)));
+    setSheet({ kind: "person", id: next.id });
+    const inv = next.invite;
+    if (!inv || inv.state === "shared" || !before) return flash(`${next.name} updated.`);
+    if (before.name === next.name && before.birthDate === next.birthDate) return flash(`${next.name} updated.`);
+    try { await editPendingInvite(inv.id, next.name, inv.connect ? next.birthDate : undefined); flash(`${next.name} updated.`); }
+    catch { flash(`Saved on this phone. Couldn't update ${next.name}'s link; please try again online.`); }
+  };
   const dismissJoin = (id: string) => onChange(members.map((m) => (m.id === id && m.invite ? { ...m, invite: { ...m.invite, joinedNotice: false } } : m)));
 
   const coming = rows.filter((r) => { const n = nextFor(r); return n.days !== null && n.days <= 30; }).slice(0, 5);
@@ -293,6 +305,7 @@ export function CircleView({
     .sort((a, b) => (sort === "az" ? a.member.name.localeCompare(b.member.name) : a.sortKey - b.sortKey));
   const listedSharers = filter ? [] : unmatched.filter((s) => !q || norm(s.inviter_name).includes(q));
   const person = sheet?.kind === "person" ? rows.find((r) => r.member.id === sheet.id) : undefined;
+  const editing = sheet?.kind === "edit" ? members.find((m) => m.id === sheet.id) : undefined;
   const empty = members.length === 0;
 
   const settingsButton = (
@@ -455,6 +468,11 @@ export function CircleView({
             <AddForm onCancel={() => setSheet(null)} onAdd={(m) => { onChange([...members, m]); setSheet(null); onAdded?.(m.name); }} />
           </Panel>
         )}
+        {sheet?.kind === "edit" && editing && (
+          <Panel key="edit" title={`Edit ${editing.name}`} onClose={() => setSheet({ kind: "person", id: editing.id })}>
+            <AddForm initial={editing} onCancel={() => setSheet({ kind: "person", id: editing.id })} onAdd={(m) => void saveEdit(m)} />
+          </Panel>
+        )}
         {sheet?.kind === "invite" && (
           <Panel key="invite" title="Invite to your Circle" onClose={() => setSheet(null)}>
             <InviteForm inviterName={inviterName} flash={flash} initialName={sheet.name} onCancel={() => setSheet(null)}
@@ -490,7 +508,7 @@ export function CircleView({
               onCancelLink={() => cancelLink(person.member)}
               onBless={(o) => { setSheet(null); onBless(person.member, o); }}
               onResend={() => void resend(person.member)}
-              onGroup={(g) => onChange(members.map((m) => (m.id === person.member.id ? { ...m, group: g } : m)))}
+              onEdit={() => setSheet({ kind: "edit", id: person.member.id })}
               onStopSharing={async (s) => {
                 try { await removeSharedBirthday(s.remove_token); loadSharers(); flash(`${s.inviter_name} no longer sees your birthday.`); }
                 catch { flash("Couldn't change that. Please try again online."); }
@@ -555,13 +573,12 @@ function SharerNudge({ name, onInvite }: { name: string; onInvite: () => void })
 }
 
 /** One person, opened from the list: what's coming, blessing and signed card, both directions of sharing, group, remove. */
-function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, canConnect, hasMyBirth, onConnect, onShareAgain, onCancelLink, onBless, onResend, onGroup, onStopSharing, onRemove }: {
+function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, canConnect, hasMyBirth, onConnect, onShareAgain, onCancelLink, onBless, onResend, onEdit, onStopSharing, onRemove }: {
   row: Row; sharer?: MyShare; organizerName: string; flash: (m: string) => void; journey?: ReactNode; journeyOf?: CircleJourney;
   canConnect: boolean; hasMyBirth: boolean; onConnect: (shareMine: boolean) => void; onShareAgain: () => void; onCancelLink: () => void;
-  onBless: (o: Occasion) => void; onResend: () => void; onGroup: (g: CircleGroup) => void; onStopSharing: (s: MyShare) => void; onRemove: () => void;
+  onBless: (o: Occasion) => void; onResend: () => void; onEdit: () => void; onStopSharing: (s: MyShare) => void; onRemove: () => void;
 }) {
   const m = row.member;
-  const [changing, setChanging] = useState(false);
   const [confirm, setConfirm] = useState<"stop" | "remove" | null>(null);
   const group = groupOf(m);
   const groupLabel = GROUPS.find((g) => g.key === group)!.label;
@@ -576,12 +593,11 @@ function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, ca
           <h2 className="truncate font-serif text-[30px] leading-tight text-star">{m.name}</h2>
           <p className="mt-0.5 text-[13px] text-slate-400">
             {label && <>{label} · </>}<span className="text-slate-300">{groupLabel}</span>
-            <button onClick={() => setChanging((v) => !v)} className="ml-2 text-gold">{changing ? "Done" : "Change"}</button>
+            <button onClick={onEdit} className="ml-2 text-gold">Edit</button>
           </p>
         </div>
         {badge && <Badge kind={badge} />}
       </div>
-      {changing && <GroupPicker value={group} onChange={(g) => { onGroup(g); setChanging(false); }} />}
 
       {journey}
 
@@ -912,12 +928,17 @@ function Reminders({ members, inclusive, flash }: { members: CircleMember[]; inc
   );
 }
 
-function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCancel?: () => void }) {
-  const [name, setName] = useState("");
-  const [relation, setRelation] = useState("");
-  const [group, setGroup] = useState<CircleGroup | null>(null);
-  const [picked, setPicked] = useState(false); // the person chose the group themselves
-  const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
+/** Add someone, or (with `initial`) fix a mistake in someone already added. */
+function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => void; onCancel?: () => void; initial?: CircleMember }) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [relation, setRelation] = useState(initial?.relation ?? "");
+  const [group, setGroup] = useState<CircleGroup | null>(initial ? groupOf(initial) : null);
+  const [picked, setPicked] = useState(!!initial); // the person chose the group themselves
+  const [date, setDate] = useState(initial?.birthDate ?? DEFAULT_BIRTH_DATE);
+  // Once they've confirmed or shared it, the birthday is theirs: it can't be changed here.
+  const confirmed = initial?.invite?.state === "shared";
+  const dateEditable = !initial || (!confirmed && !!initial.birthDate);
+  const waiting = !!initial?.invite && !confirmed && !!initial.invite.connect;
   const [err, setErr] = useState("");
   const guessed = picked ? null : guessGroup(relation);
   const shown = picked ? group : guessed;
@@ -926,7 +947,8 @@ function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCanc
     const b = parseISODate(date);
     if (!name.trim()) return setErr("Add a name.");
     if (!shown) return setErr("Choose a group.");
-    if (!b || toUTCDay(b) > toUTCDay(localToday())) return setErr("Choose a valid birth date.");
+    if (dateEditable && (!b || toUTCDay(b) > toUTCDay(localToday()))) return setErr("Choose a valid birth date.");
+    if (initial) return onAdd({ ...initial, name: name.trim(), relation: relation.trim(), group: shown, ...(dateEditable ? { birthDate: date } : {}) });
     onAdd({ id: crypto.randomUUID?.() ?? String(Date.now()), name: name.trim(), relation: relation.trim(), group: shown, birthDate: date });
   };
   return (
@@ -940,11 +962,17 @@ function AddForm({ onAdd, onCancel }: { onAdd: (m: CircleMember) => void; onCanc
         <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
       <GroupPicker value={shown} onChange={(g) => { setGroup(g); setPicked(true); setErr(""); }} from={!picked && guessed ? relation.trim() : undefined} />
-      <DateField value={date} onChange={setDate} />
+      {dateEditable && <DateField value={date} onChange={setDate} />}
+      {waiting && <p className="-mt-2 text-[12.5px] leading-relaxed text-slate-400">Your link to {initial!.name} is still waiting. Any change here is used when {initial!.name} answers.</p>}
+      {initial && confirmed && (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-[13px] leading-relaxed text-slate-400">
+          <span className="text-gold">✓</span>&nbsp; <b className="font-medium text-slate-200">Birthday {initial.invite?.connect ? "confirmed" : "shared"} by {initial.name}.</b> It's theirs now, so it can't be changed here.
+        </div>
+      )}
       {err && <p className="text-sm text-amber">{err}</p>}
       <div className={`grid gap-2 ${onCancel ? "grid-cols-2" : "grid-cols-1"}`}>
         {onCancel && <button type="button" onClick={onCancel} className={twinGhost}>Cancel</button>}
-        <button className={twinPrimary}>{name.trim() ? `Add ${name.trim()}` : "Add"}</button>
+        <button className={twinPrimary}>{initial ? "Save" : name.trim() ? `Add ${name.trim()}` : "Add"}</button>
       </div>
     </form>
   );

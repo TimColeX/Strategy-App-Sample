@@ -34,6 +34,15 @@ export async function createCircleInvite(inviterName: string, inviteeName: strin
   return data as { id: string; expires_at: string };
 }
 
+/** Correct the name (and, for a connect link, the year to check) while the link is still waiting. */
+export async function editPendingInvite(id: string, name: string, birthISO?: string) {
+  const sb = need();
+  await ensureSession();
+  const { data, error } = await sb.rpc("circle_invite_edit", { p_id: id, p_name: name, p_year: birthISO ? Number(birthISO.slice(0, 4)) : null });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function deleteCircleInvite(id: string) {
   const sb = need();
   await sb.from("circle_invites").delete().eq("id", id);

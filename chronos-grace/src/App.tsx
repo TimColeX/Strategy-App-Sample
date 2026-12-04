@@ -31,7 +31,8 @@ import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
-import { accountsAvailable, loadCloudProfile, markSeen, saveCloudProfile } from "./lib/account";
+import { accountsAvailable, finishMove, loadCloudProfile, markSeen, saveCloudProfile, signedOutOfEmail } from "./lib/account";
+import { ConfirmAccount } from "./components/ConfirmAccount";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
 import { SpotlightTour, tourSeen } from "./components/SpotlightTour";
@@ -239,6 +240,8 @@ export default function App() {
             flash("Updated from your account.");
           }
         }
+        // Anything a guest account on this phone made, now carried to the email account.
+        await finishMove();
         // Then the Circle and the Bible.
         await syncBackup({ circle: circleRef.current, setCircle: replaceCircle });
       } catch { /* offline: try next time */ }
@@ -261,6 +264,13 @@ export default function App() {
   }, [profile?.email]);
   // A Circle change on this device: kept here, and (with an email) sent to the account backup shortly after.
   const backupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The app shows an email but lost its sign-in to it: ask to confirm (once per opening).
+  const [confirmAcct, setConfirmAcct] = useState(false);
+  useEffect(() => {
+    if (!profile?.email || !accountsAvailable()) return;
+    void signedOutOfEmail(profile.email).then((out) => { if (out) setConfirmAcct(true); }, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.email]);
   const circleRef = useRef<CircleMember[]>(circle);
   circleRef.current = circle;
   const replaceCircle = (c: CircleMember[]) => { circleRef.current = c; setCircle(c); saveCircle(c); };
@@ -1042,6 +1052,18 @@ export default function App() {
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {confirmAcct && profile && !needsAccount && (
+          <ConfirmAccount key="confirm" profile={profile} onLater={() => setConfirmAcct(false)}
+            onDone={async (p) => {
+              updateProfile(p);
+              await syncBackup({ circle: circleRef.current, setCircle: replaceCircle }).catch(() => {});
+              setConfirmAcct(false);
+              flash("You're signed in. Everything is together again.");
+              setTimeout(() => location.reload(), 1600); // fetch the Circle afresh under the account
+            }} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {keepSafe && profile && (
           <KeepSafePrompt key="keep" profile={profile}

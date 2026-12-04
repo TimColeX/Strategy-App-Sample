@@ -32,6 +32,7 @@ export async function sendEmailCode(email: string, prefer: CodeMode = "link"): P
   const sb = need();
   const address = email.trim().toLowerCase();
   if (prefer === "signin") {
+    await startMove();
     const { error } = await sb.auth.signInWithOtp({ email: address, options: { shouldCreateUser: false } });
     if (error) throw friendly(error);
     return "signin";
@@ -52,6 +53,43 @@ export async function verifyEmailCode(email: string, code: string, mode: CodeMod
   const sb = need();
   const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: mode === "link" ? "email_change" : "email" });
   if (error) throw friendly(error);
+  if (mode === "signin") await finishMove();
+}
+
+// --- From a guest account to the email account ---------------------------------
+// If this phone was quietly using a guest account (it lost its sign-in), the invites
+// and shares it made belong to that guest. Before signing in, the guest asks for a
+// one-time code; once signed in, the code moves them to the email account.
+const MOVE_KEY = "astarinus:move-code";
+
+async function startMove() {
+  const sb = need();
+  const { data } = await sb.auth.getSession();
+  if (!data.session?.user.is_anonymous) return;
+  const { data: code } = await sb.rpc("account_move_start");
+  if (code) try { localStorage.setItem(MOVE_KEY, String(code)); } catch { /* ignore */ }
+}
+
+/** After signing in: bring across what the guest account had. Returns how many links moved. */
+export async function finishMove(): Promise<number> {
+  let code: string | null = null;
+  try { code = localStorage.getItem(MOVE_KEY); } catch { /* ignore */ }
+  if (!code || !supabase) return 0;
+  const { data, error } = await supabase.rpc("account_move_finish", { p_code: code });
+  if (error) return 0; // offline: keep the code and try again next time
+  try { localStorage.removeItem(MOVE_KEY); } catch { /* ignore */ }
+  return Number(data) || 0;
+}
+
+/**
+ * The app shows an email, but isn't signed in to that account (signed out, or on a
+ * guest account). null = can't tell (no cloud).
+ */
+export async function signedOutOfEmail(email: string | undefined): Promise<boolean | null> {
+  if (!supabase || !email) return null;
+  const { data } = await supabase.auth.getSession();
+  const u = data.session?.user;
+  return !u || !!u.is_anonymous || (u.email ?? "").toLowerCase() !== email.trim().toLowerCase();
 }
 
 function friendly(e: { message: string; status?: number }) {

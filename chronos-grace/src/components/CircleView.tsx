@@ -257,8 +257,16 @@ export function CircleView({
     return sharerFor(row.member) ? "both" : null;
   };
 
+  // Removing someone is complete: their link stops, they stop seeing your birthday,
+  // and nothing suggests inviting them back.
   const remove = (m: CircleMember) => {
     if (m.invite && invitesAvailable()) void deleteCircleInvite(m.invite.id).catch(() => {});
+    const s = sharerFor(m);
+    if (s) {
+      setSharers((all) => all.filter((x) => x.remove_token !== s.remove_token));
+      void removeSharedBirthday(s.remove_token).catch(() => {}).finally(loadSharers);
+    }
+    if (inviteBack && norm(inviteBack) === norm(m.name)) clearInviteBack();
     onChange(members.filter((x) => x.id !== m.id));
   };
   const resend = async (m: CircleMember) => {
@@ -644,7 +652,7 @@ function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, ca
 
       {confirm === "remove" ? (
         <div className="rounded-2xl border border-rose-300/25 bg-rose-300/[0.05] p-3">
-          <p className="text-[13px] text-slate-300">Remove {m.name} from your Circle?{m.invite ? " Their invite link will stop working." : ""}</p>
+          <p className="text-[13px] text-slate-300">Remove {m.name} from your Circle?{sharer ? ` You'll stop seeing each other's birthdays.` : m.invite ? " Their invite link will stop working." : ""}</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button onClick={() => setConfirm(null)} className={twinGhost}>Keep</button>
             <button onClick={onRemove} className={`${twin} border border-rose-300/40 font-medium text-rose-200`}>Remove</button>

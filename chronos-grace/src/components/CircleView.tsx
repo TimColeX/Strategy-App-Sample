@@ -9,7 +9,7 @@ import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
 import { Panel } from "./Panel";
 import { DayBadge } from "./DayBadge";
-import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
+import { DateField } from "./DateField";
 import { IconShare, IconTrash } from "./icons";
 import { countdownLabel } from "./MilestoneViews";
 import { disableReminders, enableReminders, pushStatus, type PushStatus } from "../lib/push";
@@ -931,7 +931,7 @@ function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => voi
   const [relation, setRelation] = useState(initial?.relation ?? "");
   const [group, setGroup] = useState<CircleGroup | null>(initial ? groupOf(initial) : null);
   const [picked, setPicked] = useState(!!initial); // the person chose the group themselves
-  const [date, setDate] = useState(initial?.birthDate ?? DEFAULT_BIRTH_DATE);
+  const [date, setDate] = useState(initial?.birthDate ?? "");
   // Once they've confirmed or shared it, the birthday is theirs: it can't be changed here.
   const confirmed = initial?.invite?.state === "shared";
   const dateEditable = !initial || (!confirmed && !!initial.birthDate);
@@ -959,7 +959,7 @@ function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => voi
         <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
       <GroupPicker value={shown} onChange={(g) => { setGroup(g); setPicked(true); setErr(""); }} from={!picked && guessed ? relation.trim() : undefined} />
-      {dateEditable && <DateField value={date} onChange={setDate} />}
+      {dateEditable && <DateField blank={!initial} value={date} onChange={(v) => { setDate(v); setErr(""); }} />}
       {waiting && <p className="-mt-2 text-[12.5px] leading-relaxed text-slate-400">Your link to {initial!.name} is still waiting. Any change here is used when {initial!.name} answers.</p>}
       {initial && confirmed && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-[13px] leading-relaxed text-slate-400">

@@ -7,7 +7,7 @@ import { CIRCLE_AT_KEY } from "../lib/backup";
 import { EmailCode } from "./EmailCode";
 import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { APP_NAME } from "../lib/brand";
-import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
+import { DateField } from "./DateField";
 import { Mark } from "./icons";
 import { AboutText } from "./AboutCard";
 
@@ -33,7 +33,7 @@ function rememberInviteBack(name: string) {
 /** Page a friend opens from a Circle invite: add their birthday privately. No app or sign-in needed. */
 export function GuestCircleInvite({ id }: { id: string }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof getCircleInvite>> | "loading" | "error">("loading");
-  const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
+  const [date, setDate] = useState("");
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -185,7 +185,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
             <li>✦ They'll be told when you reach a <b className="font-medium text-star">milestone day</b> in your life, so they can send you wishes. Your age and day count stay private.</li>
             <li>✦ You can remove it at any time.</li>
           </ul>
-          <DateField value={date} onChange={setDate} label="Your birth date" />
+          <DateField blank value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birth date" />
           <label className="flex items-start gap-3 text-sm text-slate-300">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#F5B041]" />
             I agree to share this with {info.inviter_name} as described.
@@ -323,7 +323,6 @@ export function GuestCircleRemove({ token }: { token: string }) {
 }
 
 type InviteInfo = NonNullable<Awaited<ReturnType<typeof getCircleInvite>>>;
-const NO_DATE = "1900-01-01"; // starts here so nothing is pre-filled; they choose their own
 
 /**
  * A connect link: someone added this person to their Circle and now asks them to
@@ -335,7 +334,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
   const [useMine, setUseMine] = useState(!!me);
   const [signIn, setSignIn] = useState<"no" | "email" | "code">("no");
   const [email, setEmail] = useState("");
-  const [date, setDate] = useState(NO_DATE);
+  const [date, setDate] = useState("");
   const [back, setBack] = useState(!!info.can_add_back);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -346,7 +345,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
   const accept = async () => {
     const birth = useMine && me ? me.birthDate : date;
     const b = parseISODate(birth);
-    if (!b || birth === NO_DATE || toUTCDay(b) > toUTCDay(localToday())) return setErr("Please choose your birth date.");
+    if (!b || toUTCDay(b) > toUTCDay(localToday())) return setErr("Please choose your birth date.");
     setErr(""); setBusy(true);
     try {
       const r = await acceptConnect(id, birth, back, me?.name || info.invitee_name);
@@ -428,7 +427,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
             <button onClick={() => setUseMine(false)} className="mt-2 text-[13px] text-slate-400 underline-offset-4 hover:underline">Not you? Enter a birth date instead</button>
           </div>
         ) : (
-          <DateField value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birthday" />
+          <DateField blank value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birthday" />
         )}
         <p className="flex gap-2 rounded-2xl bg-gold/[0.07] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#FFE7B8]">
           <span aria-hidden>🔒</span><span>{who} will see only the day and month, <b className="font-semibold">never the year</b>. The year stays private and simply lets the app count your days.</span>

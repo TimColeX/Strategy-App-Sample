@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { FormEvent, useState } from "react";
 import { localToday, parseISODate, toUTCDay } from "../lib/dates";
-import { DateField, DEFAULT_BIRTH_DATE } from "./DateField";
+import { DateField } from "./DateField";
 import { APP_NAME } from "../lib/brand";
 import { accountsAvailable, EMAIL_RE, loadCloudProfile, type CodeMode } from "../lib/account";
 import type { UserProfile } from "../lib/storage";
@@ -18,7 +18,7 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
   const [step, setStep] = useState<"details" | "code" | "signin" | "signin-code">("details");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [date, setDate] = useState(DEFAULT_BIRTH_DATE);
+  const [date, setDate] = useState("");
   const [error, setError] = useState("");
 
   const submit = (e: FormEvent) => {
@@ -59,7 +59,7 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
       <div className="glass rounded-3xl p-5">
         {step === "details" && (
           <form onSubmit={submit} className="space-y-4">
-            <DateField value={date} onChange={(d) => { setDate(d); setError(""); }} />
+            <DateField blank value={date} onChange={(d) => { setDate(d); setError(""); }} />
             <label className="block">
               <span className="label">First name</span>
               <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="given-name" placeholder="Your name" className="field" maxLength={40} required />

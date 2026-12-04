@@ -15,6 +15,8 @@ import { countdownLabel } from "./MilestoneViews";
 import { disableReminders, enableReminders, pushStatus, type PushStatus } from "../lib/push";
 import { CARD_WINDOW_DAYS, SignedCardPanel, type CardOccasion } from "./SignedCardPanel";
 import { INVITE_BACK_KEY } from "./GuestCircleInvite";
+import { dismissReadTogether, loadCircleJourneys, readThisWeek, setReadTogether, useReadTogether, type CircleJourney } from "../lib/readTogether";
+import { JourneyLine, JourneyRing, PersonJourney, ReadTogetherAsk, TogetherJoined, WeekInWord } from "./ReadTogether";
 
 /** What a blessing is for. Friends who shared through an invite never reveal their day number. */
 export type Occasion =
@@ -118,7 +120,8 @@ type Sheet =
   | { kind: "menu" }
   | { kind: "add" }
   | { kind: "invite"; name?: string }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  | { kind: "together" };
 
 export function CircleView({
   members, inclusive, onChange, onAdded, onBless, dayNumber, inviterName, flash,
@@ -141,6 +144,17 @@ export function CircleView({
   const [query, setQuery] = useState("");
   const [sharers, setSharers] = useState<MyShare[]>([]);
   const [mutual, setMutual] = useState<Mutual[]>([]);
+  // Read Together: Bible journeys of people who are in your Circle and you in theirs.
+  const rt = useReadTogether();
+  const [rtBusy, setRtBusy] = useState(false);
+  useEffect(() => { if (invitesAvailable()) void loadCircleJourneys().catch(() => {}); }, []);
+  const journeyFor = (m: CircleMember): CircleJourney | undefined => (m.invite ? rt.rows.find((j) => j.invite_id === m.invite!.id) : undefined);
+  const turnOnReading = async () => {
+    setRtBusy(true);
+    try { await setReadTogether(true); setSheet({ kind: "together" }); }
+    catch { flash("Couldn't turn on Read Together. Please try again online."); }
+    finally { setRtBusy(false); }
+  };
   const today = localToday();
   const todayISO = toISO(today);
 
@@ -274,6 +288,13 @@ export function CircleView({
           left={["No thanks", clearInviteBack]} right={[`Invite ${inviteBack}`, () => setSheet({ kind: "invite", name: inviteBack })]} />
       )}
 
+      {!empty && !rt.on && !rt.asked && members.some((m) => journeyFor(m)) && (
+        <ReadTogetherAsk names={members.filter((m) => journeyFor(m)).map((m) => m.name)} busy={rtBusy} onYes={() => void turnOnReading()} onLater={dismissReadTogether} />
+      )}
+      {!empty && rt.on && !q && (
+        <WeekInWord names={members.filter((m) => { const j = journeyFor(m); return j?.joined && readThisWeek(j.recent); }).map((m) => m.name)} />
+      )}
+
       {empty ? (
         <div className="space-y-3">
           <AddChoices onKnow={() => setSheet({ kind: "add" })} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite" }) : undefined} />
@@ -301,7 +322,7 @@ export function CircleView({
                   return (
                     <article key={r.member.id} className={`rounded-3xl border p-4 ${n.today ? "border-gold/40 bg-gold/[0.08]" : "border-gold/20 bg-gold/[0.04]"}`}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={r.member.name} size={44} />
+                        <JourneyRing size={44} journey={journeyFor(r.member)}><Avatar name={r.member.name} size={44} /></JourneyRing>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[16px] text-star"><span className="font-semibold">{r.member.name}</span>{r.member.relation && <span className="text-slate-500"> · {r.member.relation}</span>}</p>
                           <p className="mt-0.5 text-[13px] text-gold">{n.what}</p>
@@ -346,10 +367,11 @@ export function CircleView({
                   <li key={r.member.id}>
                     <button onClick={() => setSheet({ kind: "person", id: r.member.id })}
                       className="flex min-h-[66px] w-full items-center gap-3 border-b border-white/[0.06] py-3 text-left">
-                      <Avatar name={r.member.name} />
+                      <JourneyRing size={40} journey={journeyFor(r.member)}><Avatar name={r.member.name} /></JourneyRing>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15.5px] text-slate-100">{r.member.name}{r.member.relation && <span className="text-slate-500"> · {r.member.relation}</span>}</span>
                         <span className={`mt-0.5 block truncate text-[13px] ${n.today ? "text-gold" : "text-slate-400"}`}>{n.what} · {n.when}</span>
+                        <JourneyLine journey={journeyFor(r.member)} />
                       </span>
                       {badge && <Badge kind={badge} />}
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
@@ -414,9 +436,19 @@ export function CircleView({
             <p className="mt-4 text-[13px] leading-relaxed text-slate-400">People who share their birthday with you show only the month and day, never the year. Your Circle is kept on this phone, and privately with your account if you added an email.</p>
           </Panel>
         )}
+        {sheet?.kind === "together" && (
+          <Panel key="together" title="Read Together" onClose={() => setSheet(null)}>
+            <TogetherJoined
+              people={members.flatMap((m) => { const j = journeyFor(m); return j?.joined ? [{ name: m.name, journey: j }] : []; })}
+              waiting={members.filter((m) => { const j = journeyFor(m); return j && !j.joined; }).map((m) => m.name)}
+              avatar={(name, size) => <Avatar name={name} size={size} />} onDone={() => setSheet(null)} />
+          </Panel>
+        )}
         {person && (
           <Panel key="person" title="Circle" onClose={() => setSheet(null)}>
             <PersonSheet row={person} sharer={sharerFor(person.member)} organizerName={inviterName} flash={flash}
+              journey={<PersonJourney name={person.member.name} journey={journeyFor(person.member)} on={rt.on} busy={rtBusy} onTurnOn={() => void turnOnReading()} />}
+              journeyOf={journeyFor(person.member)}
               onBless={(o) => { setSheet(null); onBless(person.member, o); }}
               onResend={() => void resend(person.member)}
               onGroup={(g) => onChange(members.map((m) => (m.id === person.member.id ? { ...m, group: g } : m)))}
@@ -484,8 +516,8 @@ function SharerNudge({ name, onInvite }: { name: string; onInvite: () => void })
 }
 
 /** One person, opened from the list: what's coming, blessing and signed card, both directions of sharing, group, remove. */
-function PersonSheet({ row, sharer, organizerName, flash, onBless, onResend, onGroup, onStopSharing, onRemove }: {
-  row: Row; sharer?: MyShare; organizerName: string; flash: (m: string) => void;
+function PersonSheet({ row, sharer, organizerName, flash, journey, journeyOf, onBless, onResend, onGroup, onStopSharing, onRemove }: {
+  row: Row; sharer?: MyShare; organizerName: string; flash: (m: string) => void; journey?: ReactNode; journeyOf?: CircleJourney;
   onBless: (o: Occasion) => void; onResend: () => void; onGroup: (g: CircleGroup) => void; onStopSharing: (s: MyShare) => void; onRemove: () => void;
 }) {
   const m = row.member;
@@ -499,7 +531,7 @@ function PersonSheet({ row, sharer, organizerName, flash, onBless, onResend, onG
   return (
     <div className="space-y-5 pb-2">
       <div className="flex items-center gap-4">
-        <Avatar name={m.name} size={56} />
+        <JourneyRing size={56} journey={journeyOf}><Avatar name={m.name} size={56} /></JourneyRing>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-serif text-[30px] leading-tight text-star">{m.name}</h2>
           <p className="mt-0.5 text-[13px] text-slate-400">
@@ -510,6 +542,8 @@ function PersonSheet({ row, sharer, organizerName, flash, onBless, onResend, onG
         {badge && <Badge kind={badge} />}
       </div>
       {changing && <GroupPicker value={group} onChange={(g) => { onGroup(g); setChanging(false); }} />}
+
+      {journey}
 
       <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
         <p className="text-[11px] uppercase tracking-[0.24em] text-slate-400">Coming up</p>

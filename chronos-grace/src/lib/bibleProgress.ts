@@ -111,6 +111,8 @@ export function streak(days = state.days, now = new Date()) {
 export const formatPercent = (p: number) => (p > 0 && p < 0.1 ? "<0.1%" : p >= 100 ? "100%" : `${p.toFixed(1)}%`);
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Run after any change to the journey (Read Together keeps the shared numbers current). */
+export const subscribeProgress = subscribe;
 export const useProgress = () => useSyncExternalStore(subscribe, () => state.done);
 export const useJourney = () => useSyncExternalStore(subscribe, () => state);
 export const chapterVerseCount = (b: number, c: number) => VERSES[b - 1]?.[c - 1] ?? 0;

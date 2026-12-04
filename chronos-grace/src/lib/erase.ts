@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { disableMorning, disableReminders } from "./push";
+import { stopSharingReading } from "./readTogether";
 
 /** Device settings that are about the phone, not the person: kept when starting over. */
 const KEEP = new Set(["chronos-grace:voice", "chronos-grace:ambient", "chronos-grace:bible-settings", "chronos-grace:debug", "astarinus:device", "daystarius-admin"]);
@@ -17,6 +18,7 @@ export async function eraseThisDevice() {
     (async () => {
       await disableReminders().catch(() => {});
       await disableMorning().catch(() => {});
+      await stopSharingReading().catch(() => {}); // Read Together: out of everyone's Circle
       if (supabase) {
         const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
         if (data.user?.is_anonymous) await supabase.from("user_backup").delete().eq("user_id", data.user.id).then(() => {}, () => {});

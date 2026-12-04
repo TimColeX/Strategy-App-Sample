@@ -14,6 +14,8 @@ import { disableMorning, enableMorning, morningStatus, type MorningLine, type Pu
 import { finish as finishPrompt } from "../lib/prompts";
 import { Page } from "./Page";
 import { IconList } from "./icons";
+import { setReadTogether, useReadTogether } from "../lib/readTogether";
+import { cloudEnabled } from "../lib/supabase";
 
 export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
   /** The "Days that matter" card. */
@@ -95,6 +97,7 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         {accountsAvailable() && profile.email && <EmailChoices />}
         <VoicePicker />
         <MorningVerse lines={morningLines} flash={flash} />
+        {cloudEnabled && <ReadTogetherSetting flash={flash} />}
         <Toggle label="Show my day count when I share" hint="Off: your cards and messages leave out the day number, so they don't hint at your age." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle, days that matter and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
@@ -121,6 +124,23 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
         )}
       </AnimatePresence>
     </Page>
+  );
+}
+
+/** Read Together: share Bible progress with people in your Circle who have you in theirs. Off is off both ways. */
+function ReadTogetherSetting({ flash }: { flash: (m: string) => void }) {
+  const { on } = useReadTogether();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Toggle label="Read Together"
+      hint={on ? "Your Circle (people who have you in theirs too) sees how far you've read and your reading days this week. Never which chapters." : "Share how far you've read with people in your Circle who have you in theirs, and see theirs."}
+      on={on} onClick={async () => {
+        if (busy) return;
+        setBusy(true);
+        try { await setReadTogether(!on); flash(on ? "Read Together is off. Your journey is no longer shown." : "Read Together is on."); }
+        catch { flash("Couldn't change that. Please try again online."); }
+        finally { setBusy(false); }
+      }} />
   );
 }
 

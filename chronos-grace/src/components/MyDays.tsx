@@ -33,9 +33,9 @@ export function MyDaysCard({ days, birth, today, inclusive, onOpen, onAdd }: {
   const ahead = upcoming(days, today), past = memories(days, today);
   const full = ahead.length >= MAX_UPCOMING;
   return (
-    <section aria-label="Days ahead that matter" className="rounded-3xl border border-[#FFBEAA]/[0.28] bg-[#FFAA96]/[0.05] p-4">
+    <section aria-label="Days I'm looking forward to" className="rounded-3xl border border-[#FFBEAA]/[0.28] bg-[#FFAA96]/[0.05] p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-[#FFF3EE]">Days ahead that matter</h2>
+        <h2 className="text-[16px] font-semibold text-[#FFF3EE]">Days I'm looking forward to</h2>
         <span className="text-xs text-slate-400">{ahead.length} of {MAX_UPCOMING} · private</span>
       </div>
       <p className="mt-1 text-[13px] leading-snug text-slate-400">

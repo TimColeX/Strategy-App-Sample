@@ -388,7 +388,7 @@ export function CircleView({
           )}
 
           <section>
-            <SectionHead title={filter ? `${GROUPS.find((g) => g.key === filter)!.label} · ${listed.length}` : `Everyone · ${members.length + unmatched.length}`} />
+            <SectionHead title={filter ? `${GROUPS.find((g) => g.key === filter)!.label} · ${listed.length}` : "Everyone"} />
             <div className="-mx-5 mb-2 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Sort and filter">
               <div role="group" aria-label="Sort" className="inline-flex h-8 shrink-0 snap-start items-center rounded-full border border-white/[0.10] bg-white/[0.03] p-0.5">
                 {(["soonest", "az"] as const).map((k) => (

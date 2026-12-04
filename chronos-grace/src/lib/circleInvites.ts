@@ -16,12 +16,18 @@ export function circleInviteLink(id: string) {
   return `${location.origin}${location.pathname}#/circle-invite/${id}`;
 }
 
-export async function createCircleInvite(inviterName: string, inviteeName: string) {
+/**
+ * A one-use link. With `connect`, it's for someone you added yourself: `yearHint` is the
+ * year you typed (never shown to them; the server only says whether it matches theirs),
+ * and `inviterBirth`, when given, lets them add you to their Circle too.
+ */
+export async function createCircleInvite(inviterName: string, inviteeName: string, opts?: { connect: true; yearHint?: number; inviterBirth?: string | null }) {
   const sb = need();
   await ensureSession();
   const { data, error } = await sb
     .from("circle_invites")
-    .insert({ inviter_name: inviterName || "A friend", invitee_name: inviteeName })
+    .insert({ inviter_name: inviterName || "A friend", invitee_name: inviteeName,
+      ...(opts ? { connect: true, year_hint: opts.yearHint ?? null, inviter_birth: opts.inviterBirth ?? null } : {}) })
     .select("id, expires_at")
     .single();
   if (error) throw error;
@@ -33,12 +39,33 @@ export async function deleteCircleInvite(id: string) {
   await sb.from("circle_invites").delete().eq("id", id);
 }
 
-export interface SharedBirthday { invite_id: string; birth_month: number; birth_day: number; milestone_today: boolean }
+export interface SharedBirthday {
+  invite_id: string; birth_month: number; birth_day: number; milestone_today: boolean;
+  /** Connect links only: whether the year you typed matches theirs (null for ordinary invites). */
+  year_ok?: boolean | null;
+  /** A connect link (yours, or one made when you accepted someone's). */
+  connect?: boolean;
+  /** The name on your own invite. */
+  name?: string;
+}
+
+/**
+ * Someone you added yourself confirmed their birthday through a connect link. The server
+ * says only whether the year you typed is right: if so, keep it with their day and month
+ * (your day count stays, now exact); if not, drop it (no wrong numbers). Ordinary invites
+ * (year_ok null) leave your entry as it is.
+ */
+export function confirmedBirthDate(typed: string | undefined, r: Pick<SharedBirthday, "birth_month" | "birth_day" | "year_ok">): string | undefined {
+  if (!typed || r.year_ok == null) return typed;
+  if (!r.year_ok) return undefined;
+  return `${typed.slice(0, 4)}-${String(r.birth_month).padStart(2, "0")}-${String(r.birth_day).padStart(2, "0")}`;
+}
 
 /** Month/day and "milestone today" for every friend who accepted, computed for your local date. */
-export async function fetchSharedBirthdays(todayISO: string): Promise<SharedBirthday[]> {
+export async function fetchSharedBirthdays(todayISO: string, onlyIfSignedIn = false): Promise<SharedBirthday[]> {
   const sb = need();
-  await ensureSession();
+  if (onlyIfSignedIn) { const { data: s } = await sb.auth.getSession(); if (!s.session) return []; }
+  else await ensureSession();
   const { data, error } = await sb.rpc("circle_shared_for_me", { p_today: todayISO });
   if (error) throw error;
   return (data ?? []) as SharedBirthday[];
@@ -48,7 +75,7 @@ export async function fetchSharedBirthdays(todayISO: string): Promise<SharedBirt
 export async function getCircleInvite(id: string) {
   const { data, error } = await need().rpc("circle_invite_info", { p_id: id });
   if (error) throw error;
-  return ((data ?? []) as { inviter_name: string; invitee_name: string; status: "open" | "used" | "expired" }[])[0] ?? null;
+  return ((data ?? []) as { inviter_name: string; invitee_name: string; status: "open" | "used" | "expired"; connect?: boolean; can_add_back?: boolean }[])[0] ?? null;
 }
 
 /**
@@ -60,6 +87,18 @@ export async function acceptCircleInvite(id: string, birthISO: string, asMe = fa
   const { data, error } = await need().rpc("circle_invite_accept", { p_id: id, p_birth: birthISO });
   if (error) throw error;
   return data as string;
+}
+
+/**
+ * Accept a connect link: share your birthday (linked to this phone's account) and, with
+ * `back`, add the sender to your Circle too. Returns your removal token and, if added
+ * back, the sender's entry (their month and day only).
+ */
+export async function acceptConnect(id: string, birthISO: string, back: boolean, myName: string) {
+  await ensureSession();
+  const { data, error } = await need().rpc("circle_connect_accept", { p_id: id, p_birth: birthISO, p_back: back, p_name: myName });
+  if (error) throw error;
+  return data as { token: string; back_invite: string | null; back_month: number | null; back_day: number | null };
 }
 
 export async function removeSharedBirthday(token: string): Promise<boolean> {

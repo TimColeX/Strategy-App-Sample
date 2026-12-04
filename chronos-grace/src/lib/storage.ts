@@ -30,6 +30,10 @@ export interface CircleMember {
     expiresAt?: string;
     /** They just added their birthday: show a "say thank you" notice until dismissed. */
     joinedNotice?: boolean;
+    /** A connect link for someone you added yourself (you keep your own entry; it gets confirmed). */
+    connect?: boolean;
+    /** Connect: you let them see your birthday too (month and day). */
+    shareMine?: boolean;
   };
 }
 

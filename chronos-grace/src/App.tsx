@@ -1020,7 +1020,7 @@ export default function App() {
       )}
 
       {profile && tab === "circle" && (
-        <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} flash={flash} />
+        <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} myBirthDate={profile.birthDate} flash={flash} />
       )}
       {profile && tab === "you" && (
         <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile}

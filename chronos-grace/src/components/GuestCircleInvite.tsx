@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
-import { acceptCircleInvite, getCircleInvite, getShareInfo, removalLink, removeSharedBirthday, type ShareInfo } from "../lib/circleInvites";
+import { acceptCircleInvite, acceptConnect, getCircleInvite, getShareInfo, removalLink, removeSharedBirthday, type ShareInfo } from "../lib/circleInvites";
 import { cloudEnabled } from "../lib/supabase";
 import { accountsAvailable, EMAIL_RE, loadCloudProfile } from "../lib/account";
-import { loadProfile, saveProfile, type UserProfile } from "../lib/storage";
+import { loadCircle, loadProfile, saveCircle, saveProfile, type CircleMember, type UserProfile } from "../lib/storage";
+import { CIRCLE_AT_KEY } from "../lib/backup";
 import { EmailCode } from "./EmailCode";
 import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { APP_NAME } from "../lib/brand";
@@ -76,6 +77,8 @@ export function GuestCircleInvite({ id }: { id: string }) {
       </Shell>
     );
   }
+
+  if (info.connect && info.status === "open") return <ConnectInvite id={id} info={info} me={me} />;
 
   if (info.status !== "open") {
     return (
@@ -315,6 +318,134 @@ export function GuestCircleRemove({ token }: { token: string }) {
         </section>
       )}
       <p className="mt-10 text-center text-[11px] text-slate-500">{APP_NAME} by RADARLADE Solutions</p>
+    </Shell>
+  );
+}
+
+type InviteInfo = NonNullable<Awaited<ReturnType<typeof getCircleInvite>>>;
+const NO_DATE = "1900-01-01"; // starts here so nothing is pre-filled; they choose their own
+
+/**
+ * A connect link: someone added this person to their Circle and now asks them to
+ * confirm. They type their own birthday (never shown the one the sender typed),
+ * and can add the sender to their own Circle in the same tap.
+ */
+function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteInfo; me: UserProfile | null }) {
+  const [me, setMe] = useState(meAtStart);
+  const [useMine, setUseMine] = useState(!!me);
+  const [signIn, setSignIn] = useState<"no" | "email" | "code">("no");
+  const [email, setEmail] = useState("");
+  const [date, setDate] = useState(NO_DATE);
+  const [back, setBack] = useState(!!info.can_add_back);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState<{ token: string; added: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const who = info.inviter_name;
+
+  const accept = async () => {
+    const birth = useMine && me ? me.birthDate : date;
+    const b = parseISODate(birth);
+    if (!b || birth === NO_DATE || toUTCDay(b) > toUTCDay(localToday())) return setErr("Please choose your birth date.");
+    setErr(""); setBusy(true);
+    try {
+      const r = await acceptConnect(id, birth, back, me?.name || info.invitee_name);
+      if (r.back_invite && r.back_month && r.back_day) {
+        // Add them to this phone's Circle (or link the entry if they're already there by name).
+        const circle = loadCircle();
+        const invite = { id: r.back_invite, state: "shared" as const, month: r.back_month, day: r.back_day, connect: true };
+        const norm = (x: string) => x.trim().toLowerCase();
+        const same = circle.find((m) => !m.invite && norm(m.name) === norm(who));
+        const next: CircleMember[] = same ? circle.map((m) => (m === same ? { ...m, invite } : m))
+          : [...circle, { id: crypto.randomUUID?.() ?? `c-${Date.now()}`, name: who, relation: "", group: "other", invite }];
+        saveCircle(next);
+        try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+      } else rememberInviteBack(who);
+      setDone({ token: r.token, added: !!r.back_invite });
+    } catch {
+      setErr("That didn't go through. The link may have expired or already been used.");
+    } finally { setBusy(false); }
+  };
+
+  // Already uses ASTARiNUS (e.g. in the Home Screen app): sign in so the connection is on their account.
+  if (signIn !== "no") return (
+    <Shell>
+      <h1 className="text-center font-serif text-[32px] leading-tight text-star">{signIn === "code" ? "Check your email" : "Welcome back"}</h1>
+      <p className="mt-2 text-center text-sm text-slate-400">Sign in with the email on your {APP_NAME} account, so {who} is connected to it.</p>
+      <div className="glass mt-8 space-y-4 rounded-3xl p-5">
+        {signIn === "email" ? (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!EMAIL_RE.test(email.trim())) return setErr("Please add a valid email address."); setErr(""); setSignIn("code"); }}>
+            <label className="block"><span className="label">Your email</span>
+              <input className="field" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); }} maxLength={120} required /></label>
+            {err && <p className="text-sm text-amber">{err}</p>}
+            <button className="btn-primary w-full">Send me a code</button>
+          </form>
+        ) : (
+          <EmailCode email={email.trim()} prefer="signin" onVerified={async () => {
+            const cp = await loadCloudProfile().catch(() => null);
+            if (cp) { const p: UserProfile = { ...(me ?? {}), name: cp.name, birthDate: cp.birth_date, inclusiveCount: false, email: email.trim().toLowerCase() }; saveProfile(p); setMe(p); setUseMine(true); }
+            setSignIn("no");
+          }} onChangeEmail={() => setSignIn("email")} />
+        )}
+        <button onClick={() => { setSignIn("no"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400">Back</button>
+      </div>
+    </Shell>
+  );
+
+  if (done) {
+    const link = removalLink(done.token);
+    return (
+      <Shell>
+        <div className="text-center">
+          <p className="text-[13px] text-gold">✦ Connected</p>
+          <h1 className="mt-2 font-serif text-[32px] leading-tight text-star">You and {who} are connected</h1>
+          <p className="mt-3 text-slate-400">{done.added ? `${who} is in your Circle and you're in theirs. Celebrate each other's days and read the Bible together.` : `${who} can now celebrate your birthday and milestone days with you.`}</p>
+        </div>
+        <a href={`${location.pathname}#/circle`} className="btn-primary mt-8 block text-center">{me ? "Open my Circle" : "Start counting my days"}</a>
+        <div className="glass mt-8 rounded-3xl p-5 text-sm">
+          <p className="text-slate-300">Keep this private link if you ever want to remove your birthday:</p>
+          <p className="mt-2 break-all rounded-xl bg-white/[0.04] px-3 py-2 font-mono text-xs text-slate-400 select-all">{link}</p>
+          <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* select manually */ } }} className="btn-ghost mt-3 w-full">{copied ? "Copied" : "Copy link"}</button>
+        </div>
+      </Shell>
+    );
+  }
+
+  const myPretty = me ? (() => { const b = parseISODate(me.birthDate); return b ? new Date(Date.UTC(b.y, b.m - 1, b.d)).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : ""; })() : "";
+  return (
+    <Shell>
+      <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">{me?.name || info.invitee_name}</p>
+      <h1 className="mt-2 text-center font-serif text-[34px] leading-tight text-star">{who} wants to connect with you</h1>
+      <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">On {APP_NAME}, {who} counts the days of the people they love, to bless them on milestone days. Connect to celebrate each other and read the Bible together.</p>
+      <div className="glass mt-7 space-y-4 rounded-3xl p-5">
+        {useMine && me ? (
+          <div>
+            <p className="label">Your birthday</p>
+            <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3">
+              <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR {APP_NAME}</p>
+              <p className="mt-1 text-[17px] text-star">{myPretty}</p>
+            </div>
+            <button onClick={() => setUseMine(false)} className="mt-2 text-[13px] text-slate-400 underline-offset-4 hover:underline">Not you? Enter a birth date instead</button>
+          </div>
+        ) : (
+          <DateField value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birthday" />
+        )}
+        <p className="flex gap-2 rounded-2xl bg-gold/[0.07] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#FFE7B8]">
+          <span aria-hidden>🔒</span><span>{who} will see only the day and month, <b className="font-semibold">never the year</b>. The year stays private and simply lets the app count your days.</span>
+        </p>
+        {info.can_add_back && (
+          <label className="flex items-start gap-3 rounded-2xl border border-white/10 px-3.5 py-3 text-[13.5px] text-slate-200">
+            <input type="checkbox" checked={back} onChange={(e) => setBack(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#F5B041]" />
+            <span>Add {who} to my Circle too<span className="block text-[12px] text-slate-400">You'll see {who}'s birthday (day and month) and can read together</span></span>
+          </label>
+        )}
+        {err && <p className="text-sm text-amber">{err}</p>}
+        <button onClick={() => void accept()} disabled={busy} className="btn-primary w-full">{busy ? "Connecting…" : "Accept"}</button>
+        <p className="text-center text-[12px] text-slate-500">You can remove this any time. Nothing else from your phone is shared.</p>
+        {!me && accountsAvailable() && (
+          <button onClick={() => { setSignIn("email"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Already use {APP_NAME}? Sign in first</button>
+        )}
+      </div>
     </Shell>
   );
 }

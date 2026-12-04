@@ -95,7 +95,7 @@ export function TogetherJoined({ people, waiting, avatar, onDone }: {
       )}
       {waiting.length > 0 && <p className="mt-5 text-[13px] text-slate-400">{waiting.join(", ")} {waiting.length === 1 ? "hasn't" : "haven't"} turned it on yet. You can invite them from their card.</p>}
       <button onClick={onDone} className={`${primary} mt-6`}>See my Circle</button>
-      <p className="mt-3 text-[12px] text-slate-500">Nothing is posted or announced. Turn it off any time in You → Settings.</p>
+      <p className="mt-3 text-[12px] text-slate-500">Nothing is posted or announced. Turn it off any time in Profile → Settings.</p>
     </div>
   );
 }

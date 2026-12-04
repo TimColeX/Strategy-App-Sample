@@ -316,14 +316,11 @@ export function CircleView({
   );
 
   return (
-    <Page eyebrow="Circle" title="Circle of Blessings" badge={<DayBadge day={dayNumber} />} actions={empty ? undefined : settingsButton}>
+    <Page eyebrow="Circle" title={empty ? "Circle of Blessings" : `${members.length} ${members.length === 1 ? "Person" : "People"}`} badge={<DayBadge day={dayNumber} />} actions={empty ? undefined : settingsButton}>
       {empty ? (
         <p className="mb-5 text-[15px] leading-relaxed text-slate-400">The hidden milestones of the people you love, so you can bless them on days nobody else knows about.</p>
-      ) : (
-        <p className="-mt-3 mb-5 text-[14px] text-slate-400">
-          {members.length} {members.length === 1 ? "person" : "people"}
-          {thisWeek > 0 && <> · <span className="text-gold">{thisWeek} special {thisWeek === 1 ? "day" : "days"} this week</span></>}
-        </p>
+      ) : thisWeek > 0 && (
+        <p className="-mt-3 mb-5 text-[14px] text-gold">{thisWeek} special {thisWeek === 1 ? "day" : "days"} this week</p>
       )}
 
       {joined.map((m) => (

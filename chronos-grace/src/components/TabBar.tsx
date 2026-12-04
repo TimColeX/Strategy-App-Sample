@@ -6,7 +6,7 @@ const TABS: { key: Tab; label: string; Icon: typeof IconHome }[] = [
   { key: "home", label: "Home", Icon: IconHome },
   { key: "bible", label: "Bible", Icon: IconBible },
   { key: "circle", label: "Circle", Icon: IconCircle },
-  { key: "you", label: "You", Icon: IconYou },
+  { key: "you", label: "Profile", Icon: IconYou },
 ];
 
 /** Frosted tab bar floating above the bottom edge. Its height is the --tabbar CSS variable. */

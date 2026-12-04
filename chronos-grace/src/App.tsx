@@ -670,7 +670,7 @@ export default function App() {
   };
   /** "Mark this day", from a future day found by search. */
   const markDay = (date: YMD) => {
-    if (upcoming(myDays, today).length >= MAX_UPCOMING) { flash("You already have three days ahead. Edit one on the You page."); return; }
+    if (upcoming(myDays, today).length >= MAX_UPCOMING) { flash("You already have three days ahead. Edit one on the Profile page."); return; }
     setDayEdit({ initialDate: toISO(date), focus: true });
   };
 

@@ -784,7 +784,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
           </div>
           <label className="block">
             <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-            <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
+            <input className="field" placeholder="e.g. Cousin, big sis, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />
           </label>
           <GroupPicker value={d.group ?? guessGroup(d.relation)} onChange={(g) => set(d.key, { group: g })} from={!d.group && guessGroup(d.relation) ? d.relation.trim() : undefined} />
         </div>
@@ -956,7 +956,7 @@ function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => voi
       </label>
       <label className="block">
         <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional, your own words)</span></span>
-        <input className="field" placeholder="e.g. cuz, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
+        <input className="field" placeholder="e.g. Cousin, big sis, my pastor" value={relation} onChange={(e) => setRelation(e.target.value)} maxLength={30} autoComplete="off" />
       </label>
       <GroupPicker value={shown} onChange={(g) => { setGroup(g); setPicked(true); setErr(""); }} from={!picked && guessed ? relation.trim() : undefined} />
       {dateEditable && <DateField blank={!initial} value={date} onChange={(v) => { setDate(v); setErr(""); }} />}

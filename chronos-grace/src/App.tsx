@@ -1033,7 +1033,7 @@ export default function App() {
         <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} myBirthDate={profile.birthDate} flash={flash} />
       )}
       {profile && tab === "you" && (
-        <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile}
+        <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile} onConfirmAccount={() => setConfirmAcct(true)}
           onReset={() => { clearProfile(); updateCircle([]); void eraseThisDevice(); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
           onMilestones={() => setOverlay({ kind: "list" })}

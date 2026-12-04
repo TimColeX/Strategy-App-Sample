@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { accountsAvailable, loadCloudProfile, saveEmailPrefs, type EmailPrefs } from "../lib/account";
+import { accountsAvailable, loadCloudProfile, saveEmailPrefs, signedOutOfEmail, type EmailPrefs } from "../lib/account";
 import { AccountGate } from "./AccountGate";
 import { DateField } from "./DateField";
 import { DayBadge } from "./DayBadge";
@@ -17,7 +17,9 @@ import { IconList } from "./icons";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
-export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
+export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
+  /** The app shows an email but isn't signed in to it: confirm with a code. */
+  onConfirmAccount: () => void;
   /** The "Days that matter" card. */
   myDays?: ReactNode;
   /** In the first week of January: play the New Year moment again. */
@@ -39,6 +41,17 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
   const [confirmReset, setConfirmReset] = useState(false);
   const [nameError, setNameError] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
+  // Is this app really signed in to the email shown? (null: still checking, or no cloud)
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!profile.email || !accountsAvailable()) return;
+    let alive = true;
+    const check = () => void signedOutOfEmail(profile.email).then((out) => { if (alive && out != null) setSignedIn(!out); }, () => {});
+    check();
+    const onVis = () => { if (!document.hidden) check(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { alive = false; document.removeEventListener("visibilitychange", onVis); };
+  }, [profile.email]);
 
   return (
     <Page eyebrow="My Profile" title={profile.name ? profile.name : "You"} badge={<DayBadge day={dayNumber} />}>
@@ -54,6 +67,12 @@ export function SettingsView({ profile, onSave, onReset, onSupport, onMilestones
             <span className="min-w-0">
               <span className="label !mb-0.5">Email</span>
               <span className={`block truncate ${profile.email ? "text-slate-100" : "text-sm text-slate-400"}`}>{profile.email ?? "Add one to keep your days safe on a new phone"}</span>
+              {profile.email && signedIn === true && (
+                <span className="mt-1 flex items-center gap-1.5 text-[12px] text-[#9FD9B4]"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#6FCF97]" />Signed in · Circle and Bible backed up</span>
+              )}
+              {profile.email && signedIn === false && (
+                <button onClick={onConfirmAccount} className="mt-1 flex items-center gap-1.5 text-left text-[12px] text-amber"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber" />Not signed in · <span className="underline underline-offset-2">Confirm now</span></button>
+              )}
             </span>
             <button onClick={() => setChangingEmail(true)} className="shrink-0 text-sm text-gold">{profile.email ? "Change" : "Add"}</button>
           </div>

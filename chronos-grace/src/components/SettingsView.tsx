@@ -39,6 +39,9 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [eraseText, setEraseText] = useState("");
+  // Without an email nothing can be brought back: typing ERASE makes sure it's meant.
+  const canErase = !!profile.email || eraseText.trim().toUpperCase() === "ERASE";
   const [nameError, setNameError] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
   // Is this app really signed in to the email shown? (null: still checking, or no cloud)
@@ -127,9 +130,16 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-300">{profile.email
               ? "This erases everything on this phone and signs you out. Your account keeps your days, Circle and Bible journey; sign in again with your email to bring them back."
               : "This erases your days, your Circle, the days you're looking forward to and your Bible journey from this phone. Without an email, they can't be brought back."}</p>
+            {!profile.email && (
+              <label className="mt-3 block">
+                <span className="text-[12.5px] text-slate-400">To confirm, type <b className="font-semibold tracking-wider text-red-200">ERASE</b></span>
+                <input value={eraseText} onChange={(e) => setEraseText(e.target.value)} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+                  aria-label="Type ERASE to confirm" placeholder="ERASE" className="field mt-1.5 text-center tracking-[0.3em]" />
+              </label>
+            )}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={() => setConfirmReset(false)} className="btn-primary w-full">Keep everything</button>
-              <button onClick={onReset} className="w-full rounded-full border border-red-300/40 px-4 py-3 text-sm font-medium text-red-200">Erase all</button>
+              <button onClick={() => { setConfirmReset(false); setEraseText(""); }} className="btn-primary w-full">Keep everything</button>
+              <button onClick={onReset} disabled={!canErase} className="w-full rounded-full border border-red-300/40 px-4 py-3 text-sm font-medium text-red-200 transition disabled:opacity-35">Erase all</button>
             </div>
           </div>
         ) : (

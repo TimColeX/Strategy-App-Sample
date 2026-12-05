@@ -14,7 +14,7 @@ import { disableMorning, enableMorning, morningStatus, type MorningLine, type Pu
 import { finish as finishPrompt } from "../lib/prompts";
 import { deleteAccount } from "../lib/erase";
 import { Page } from "./Page";
-import { GiftCard, GiverHeart, giverLine } from "./GiverHeart";
+import { GiftCard, GiverHeart, GiverLine } from "./GiverHeart";
 import { useGift } from "../lib/gifts";
 import { IconList } from "./icons";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
@@ -72,7 +72,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   return (
     <Page eyebrow="My Profile" badge={<DayBadge day={dayNumber} />}
       title={<>{profile.name ? profile.name : "You"}<GiverHeart gift={gift} onOpen={() => setGiftOpen(true)} /></>}
-      subtitle={giverLine(gift) && <p className="mt-1.5 text-[13px] text-[#D9C2FF]">{giverLine(gift)}</p>}>
+      subtitle={gift && <GiverLine gift={gift} onOpen={() => setGiftOpen(true)} />}>
       <div className="space-y-5">
         <label className="block">
           <span className="label">First name</span>

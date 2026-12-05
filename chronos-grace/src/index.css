@@ -86,11 +86,33 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
 }
 @media (prefers-reduced-motion: reduce) { .star-pulse, .star-pulse::after { animation: none; } }
 
-/* Blessed Giver: the heart breathes with the sky (6 s) for the first week, then rests. */
-.giver-pulse { animation: giver-breathe 6s ease-in-out infinite; transform-origin: center; }
-.giver-still { filter: drop-shadow(0 0 4px rgba(185, 139, 255, 0.35)); opacity: 0.9; }
-@keyframes giver-breathe {
-  0%, 100% { transform: scale(0.92); filter: drop-shadow(0 0 3px rgba(185, 139, 255, 0.55)); }
-  50% { transform: scale(1.08); filter: drop-shadow(0 0 12px rgba(185, 139, 255, 0.95)); }
+/* Blessed Giver: for the first week the heart beats (lub-dub, every 2.4 s) with a violet halo
+   blooming out behind it; afterwards it rests with a soft glow. */
+.giver-wrap { position: relative; display: inline-grid; place-items: center; }
+.giver-pulse { animation: giver-beat 2.4s ease-in-out infinite; transform-origin: center; }
+.giver-halo::before {
+  content: ""; position: absolute; inset: -8px; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, rgba(185, 139, 255, 0.85) 0%, rgba(185, 139, 255, 0.35) 40%, transparent 70%);
+  animation: giver-halo 2.4s ease-out infinite;
 }
-@media (prefers-reduced-motion: reduce) { .giver-pulse { animation: none; filter: drop-shadow(0 0 8px rgba(185, 139, 255, 0.8)); } }
+.giver-still { filter: drop-shadow(0 0 4px rgba(185, 139, 255, 0.35)); opacity: 0.9; }
+@keyframes giver-beat {
+  0%, 60%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(185, 139, 255, 0.6)); }
+  12% { transform: scale(1.24); filter: drop-shadow(0 0 14px rgba(185, 139, 255, 1)); }
+  24% { transform: scale(1.02); filter: drop-shadow(0 0 7px rgba(185, 139, 255, 0.75)); }
+  36% { transform: scale(1.16); filter: drop-shadow(0 0 12px rgba(185, 139, 255, 0.95)); }
+}
+@keyframes giver-halo {
+  0% { transform: scale(0.5); opacity: 0; }
+  12% { opacity: 1; }
+  70%, 100% { transform: scale(2.2); opacity: 0; }
+}
+/* Reduce Motion: no beating or growing, only the glow brightening and fading. */
+@keyframes giver-glow {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(185, 139, 255, 0.55)); }
+  50% { filter: drop-shadow(0 0 13px rgba(185, 139, 255, 1)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .giver-pulse { animation: giver-glow 3s ease-in-out infinite; }
+  .giver-halo::before { animation: none; opacity: 0; }
+}

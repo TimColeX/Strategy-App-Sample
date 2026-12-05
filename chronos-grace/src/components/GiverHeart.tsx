@@ -10,9 +10,11 @@ const HEART = "M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.
 
 export function HeartGlyph({ size, pulse }: { size: number; pulse: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className={pulse ? "giver-pulse" : "giver-still"}>
-      <path d={HEART} fill={GIVER_VIOLET} />
-    </svg>
+    <span aria-hidden className={`giver-wrap ${pulse ? "giver-halo" : ""}`}>
+      <svg width={size} height={size} viewBox="0 0 24 24" className={pulse ? "giver-pulse" : "giver-still"}>
+        <path d={HEART} fill={GIVER_VIOLET} />
+      </svg>
+    </span>
   );
 }
 
@@ -31,6 +33,17 @@ export function GiverHeart({ gift, onOpen }: { gift: GiftState | null; onOpen: (
 export function giverLine(gift: GiftState | null): string | null {
   const phase = giftPhase(gift);
   return phase === "new" ? "Thank you for your gift ♥" : phase === "lasting" ? "Blessed Giver" : null;
+}
+
+/** The line under the name, tappable like the heart, with a small chevron so it reads as something to open. */
+export function GiverLine({ gift, onOpen }: { gift: GiftState | null; onOpen: () => void }) {
+  const line = giverLine(gift);
+  if (!line) return null;
+  return (
+    <button onClick={onOpen} className="mt-1.5 inline-flex items-center gap-1 text-[13px] text-[#D9C2FF] active:opacity-70">
+      {line}<span aria-hidden className="text-[15px] leading-none text-[#B98BFF]/80">›</span>
+    </button>
+  );
 }
 
 /** Tapping the heart: when it was given, a verse, and thanks. */

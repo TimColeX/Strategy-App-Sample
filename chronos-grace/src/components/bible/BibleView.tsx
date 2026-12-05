@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Ref, type Translation, type Verse } from "../../lib/bible";
 import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
@@ -46,6 +46,15 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   const progress = useProgress();
   const journey = useMemo(() => summary(progress), [progress]);
   const chapterDone = !!progress[`${s.b}:${s.c}`];
+  /** A gold star lifts off the page when a chapter is completed here (it flies home to today's star). */
+  const [rise, setRise] = useState(0);
+  const quiet = useReducedMotion();
+  const doneRef = useRef({ k: "", done: false });
+  useEffect(() => {
+    const k = `${s.b}:${s.c}`, prev = doneRef.current;
+    doneRef.current = { k, done: chapterDone };
+    if (prev.k === k && !prev.done && chapterDone && active && !quiet) setRise((n) => n + 1);
+  }, [chapterDone, s.b, s.c, active, quiet]);
   const endRef = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
   /** Scroll the text area (never the whole screen) so a verse sits in the middle. */
@@ -268,9 +277,19 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
           <div ref={endRef} aria-hidden className="h-px" />
           {verses && (
             <div className="mt-10 space-y-4 text-center">
-              <p className={`font-sans text-[12px] transition-opacity duration-700 ${chapterDone ? "text-gold/90 opacity-100" : "opacity-0"}`}>
-                ✦ Chapter complete · {formatPercent(journey.percent)} of the Bible
-              </p>
+              <div className="relative">
+                <p className={`font-sans text-[12px] transition-opacity duration-700 ${chapterDone ? "text-gold/90 opacity-100" : "opacity-0"}`}>
+                  ✦ Chapter complete · {formatPercent(journey.percent)} of the Bible
+                </p>
+                <AnimatePresence>
+                  {rise > 0 && (
+                    <motion.span key={rise} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[8px] -mt-[8px] h-4 w-4 rounded-full bg-[#FFF3D6] shadow-[0_0_20px_8px_rgba(245,176,65,0.6)]"
+                      initial={{ y: 0, opacity: 0, scale: 0.4 }} animate={{ y: -220, opacity: [0, 1, 1, 0], scale: [0.4, 1.1, 1, 0.6] }}
+                      transition={{ duration: 1.9, ease: [0.4, 0, 0.6, 1], times: [0, 0.15, 0.7, 1] }}
+                      onAnimationComplete={() => setRise(0)} />
+                  )}
+                </AnimatePresence>
+              </div>
               {next && (
                 <button onClick={() => go(next.b, next.c)} className="btn-ghost w-full">
                   Continue to {bookName(next.b)} {next.c}

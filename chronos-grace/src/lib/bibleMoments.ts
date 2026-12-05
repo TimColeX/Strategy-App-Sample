@@ -87,3 +87,30 @@ export function streakGlow(s: { current: number; today: boolean }) {
   const g = Math.min(1, 0.45 + 0.08 * s.current);
   return s.today ? g : g * 0.6;
 }
+
+/** The next shooting star to reach, how close it is (0–1), and the ones after it. */
+export function nextBibleMilestone(percent: number, done: Record<string, ChapterProgress>): { title: string; progress: number; later: string[] } | null {
+  let ntChapters = 0, ntTotal = 0;
+  for (let b = 40; b <= 66; b++) for (let c = 1; c <= VERSES[b - 1].length; c++) { ntTotal++; if (done[`${b}:${c}`]) ntChapters++; }
+  const nt = ntChapters === ntTotal;
+  const short: Record<string, string> = { p10: "10%", p25: "25%", p50: "50%", nt: "the New Testament", all: "the whole Bible" };
+  const goal = (key: string) => key === "nt" ? ntChapters / ntTotal : Math.min(1, percent / ({ p10: 10, p25: 25, p50: 50, all: 100 } as Record<string, number>)[key]);
+  const open = MILESTONES.filter((m) => !m.reached(percent, nt));
+  if (!open.length) return null;
+  const [first, ...rest] = open;
+  return { title: first.title, progress: goal(first.key), later: rest.map((m) => short[m.key]) };
+}
+
+/**
+ * The star that flies home: the first chapter of a day sends a gold star from
+ * the page to today's star on Home, once a day. The first time, a short card
+ * explains what it means.
+ */
+const FLIGHT_KEY = "astarinus:word-flight";
+interface FlightState { last?: string; intro?: boolean }
+const readFlight = (): FlightState => { try { return JSON.parse(localStorage.getItem(FLIGHT_KEY) ?? "{}"); } catch { return {}; } };
+const writeFlight = (s: FlightState) => { try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(s)); } catch { /* ignore */ } };
+export const flownToday = (iso: string) => readFlight().last === iso;
+export const markFlown = (iso: string) => writeFlight({ ...readFlight(), last: iso });
+export const wordIntroSeen = () => !!readFlight().intro;
+export const markWordIntroSeen = () => writeFlight({ ...readFlight(), intro: true });

@@ -21,6 +21,8 @@ uniform float uFlare;
 uniform float uPointCap;
 /** 1 when today is one of the person's days that matter: the day star turns rose-gold. */
 uniform float uTodaySpecial;
+/** 1 once today has a chapter read or heard (after its star has flown home): the day star turns gold. */
+uniform float uTodayWord;
 attribute vec3 aPosB;
 attribute float aIndex;
 attribute float aMilestone;
@@ -113,14 +115,14 @@ void main() {
     facing = mix(facing, 1.0, uSweepOn);
   }
   if (revealedToday > 0.5) {
-    col = mix(TODAY, vec3(1.0, 0.62, 0.52), uTodaySpecial);
+    col = mix(mix(TODAY, vec3(1.0, 0.8, 0.42), uTodayWord), vec3(1.0, 0.62, 0.52), uTodaySpecial);
     spike = 2.0;   // the day star has its own, fuller look in the fragment shader
     size = 0.3 * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
-    col = mix(mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5), vec3(1.0, 0.6, 0.55), uTodaySpecial);   // a warm dawn glow around the day star (rose on a day that matters)
+    col = mix(mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5 + 0.3 * uTodayWord), vec3(1.0, 0.6, 0.55), uTodaySpecial);   // a warm dawn glow around the day star (rose on a day that matters)
     size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
     alpha = 0.85 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);

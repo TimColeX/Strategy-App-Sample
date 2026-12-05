@@ -80,3 +80,109 @@ export function BibleMomentView({ moment, percent, chapters, reducedMotion, onSh
     document.body,
   );
 }
+
+const WEEKS = 10;
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * "Your days in the Word": the last ten weeks as a calendar of stars, gold on
+ * each day with a chapter read or heard. Tapping a gold star opens that day.
+ */
+export function WordCalendar({ days, todayIso, chapters, percent, streak, next, onPick, onContinue, onClose }: {
+  days: string[]; todayIso: string; chapters: number; percent: number; streak: number;
+  next: { title: string; progress: number; later: string[] } | null;
+  onPick: (iso: string) => void; onContinue: () => void; onClose: () => void;
+}) {
+  const set = new Set(days);
+  const t = new Date(`${todayIso}T12:00:00`);
+  const start = new Date(t); start.setDate(t.getDate() - ((t.getDay() + 6) % 7) - (WEEKS - 1) * 7); // a Monday, ten weeks back
+  const cells = Array.from({ length: WEEKS * 7 }, (_, k) => { const d = new Date(start); d.setDate(start.getDate() + k); return d; });
+  const inWindow = cells.filter((d) => d <= t && set.has(isoOf(d))).length;
+  return (
+    <Panel title="Your days in the Word" onClose={onClose}>
+      <div className="space-y-4 pt-1">
+        <h3 className="font-serif text-[26px] leading-[1.1] text-star">
+          {inWindow ? `${inWindow} day${inWindow === 1 ? "" : "s"} in the last ${WEEKS} weeks` : "Your first gold star is one chapter away"}
+        </h3>
+        <div role="grid" aria-label={`The last ${WEEKS} weeks`} className="grid grid-cols-7 gap-y-1">
+          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} aria-hidden className="text-center text-[10.5px] text-slate-500">{d}</span>)}
+          {cells.map((d) => {
+            const iso = isoOf(d);
+            if (d > t) return <span key={iso} aria-hidden />;
+            const on = set.has(iso), isToday = iso === todayIso;
+            const label = `${formatDate(parseISODate(iso)!, false)}${on ? ", in the Word" : ""}`;
+            return (
+              <button key={iso} disabled={!on} onClick={() => onPick(iso)} aria-label={label}
+                className={`mx-auto grid h-8 w-8 place-items-center rounded-full ${isToday ? "ring-1 ring-gold/60" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
+                <span className={on ? "h-[9px] w-[9px] rounded-full bg-[#FFE2A6] shadow-[0_0_8px_3px_rgba(245,176,65,0.55)]" : "h-[5px] w-[5px] rounded-full bg-white/15"} />
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {[[chapters.toLocaleString("en-US"), chapters === 1 ? "chapter" : "chapters"], [String(streak), streak === 1 ? "day in a row" : "days in a row"], [formatPercent(percent), "of the Bible"]].map(([v, l]) => (
+            <div key={l} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-1 py-2.5 text-center">
+              <p className="font-serif text-[22px] leading-none text-star tabular-nums">{v}</p>
+              <p className="mt-1.5 text-[11px] text-slate-400">{l}</p>
+            </div>
+          ))}
+        </div>
+        {next && (
+          <div className="rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-3">
+            <p className="text-[13px] text-[#F3E3BC]">Next shooting star: <span className="font-semibold">{next.title}</span></p>
+            <div className="mt-2 h-[5px] overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-gradient-to-r from-[#F0A93A] to-[#F7C46C]" style={{ width: `${Math.max(2, next.progress * 100)}%` }} />
+            </div>
+            {next.later.length > 0 && <p className="mt-1.5 text-[11.5px] text-[#a99c80]">Then {next.later.length > 1 ? `${next.later.slice(0, -1).join(", ")} and ${next.later[next.later.length - 1]}` : next.later[0]}</p>}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={onClose} className={ghost}>Close</button>
+          <button onClick={onContinue} className={goldPrimary}>Continue reading</button>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/** Shown once, the first time a star from the Word lands in today's star. */
+export function WordIntro({ onClose, onSee }: { onClose: () => void; onSee: () => void }) {
+  return createPortal(
+    <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <div className="absolute inset-0 bg-obsidian/30" onClick={onClose} />
+      <motion.section role="dialog" aria-label="Your sky and the Word"
+        className="glass glass-solid absolute inset-x-4 bottom-[calc(var(--tabbar)+0.75rem)] mx-auto max-w-md rounded-[26px] border border-gold/25 p-5"
+        initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ type: "spring", damping: 24 }}>
+        <p className="text-[11px] uppercase tracking-[0.22em] text-gold/90">✦ Your sky and the Word</p>
+        <h2 className="mt-2 font-serif text-[23px] leading-[1.2] text-star">Today’s star just turned gold.</h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-slate-300">Every day you read or listen, that day’s star turns gold, and stays gold. Over time your sky shows your walk with the Word.</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button onClick={onClose} className={ghost}>Got it</button>
+          <button onClick={onSee} className={goldPrimary}>See my days</button>
+        </div>
+      </motion.section>
+    </motion.div>,
+    document.body,
+  );
+}
+
+/** A gold star streaks from the bottom of the screen into today's star, then calls onLand. */
+export function StarFlight({ to, onLand }: { to: { x: number; y: number }; onLand: () => void }) {
+  const from = { x: Math.max(24, to.x - window.innerWidth * 0.55), y: window.innerHeight - 200 };
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy), angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return createPortal(
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-30">
+      {/* The trail draws in behind the star, then fades. */}
+      <motion.div className="absolute h-[2.5px] origin-left rounded-full"
+        style={{ left: from.x, top: from.y, width: len, rotate: angle, background: "linear-gradient(90deg, rgba(245,176,65,0), rgba(245,176,65,0.3) 45%, rgba(255,226,160,0.95))" }}
+        initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: [0, 1, 1], opacity: [1, 1, 0] }} transition={{ duration: 1.7, times: [0, 0.6, 1], ease: "easeIn" }} />
+      <motion.div className="absolute -ml-[9px] -mt-[9px] h-[18px] w-[18px] rounded-full bg-[#FFF3D6] shadow-[0_0_22px_9px_rgba(245,176,65,0.65)]"
+        initial={{ left: from.x, top: from.y, scale: 0.6, opacity: 0 }}
+        animate={{ left: to.x, top: to.y, scale: [0.6, 1, 0.4], opacity: [0, 1, 0] }}
+        transition={{ duration: 1.05, ease: "easeIn", opacity: { duration: 1.05, times: [0, 0.15, 1] }, scale: { duration: 1.05, times: [0, 0.5, 1] } }}
+        onAnimationComplete={onLand} />
+    </div>,
+    document.body,
+  );
+}

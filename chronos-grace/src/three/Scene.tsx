@@ -22,6 +22,10 @@ export interface SceneHandle {
   snapshot: () => Snapshot | null;
   /** New Year: light stars `from`..`to` in order over `ms`, hold, then fade over `fadeMs`. */
   sweep: (from: number, to: number, ms: number, fadeMs?: number) => void;
+  /** Where a day's star is on screen (client px), or null when it is off screen or behind the camera. */
+  screenPos: (index: number) => { x: number; y: number } | null;
+  /** A one-shot flare on the Today star (a star from the Word has just landed). */
+  flare: () => void;
 }
 
 export interface SceneProps {
@@ -38,6 +42,8 @@ export interface SceneProps {
   memoryIndices?: number[];
   /** Today is a day that matters: the day star turns rose-gold. */
   todaySpecial?: boolean;
+  /** Today has a chapter read or heard: the day star turns gold. */
+  todayWord?: boolean;
   /** Days with a chapter read or heard: gold, twinkling Word stars. */
   wordIndices?: number[];
   /** Length of the bloom ripple; 0 = no ripple (quiet fade-in). */
@@ -185,7 +191,7 @@ function scatterLayout(n: number): Float32Array {
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
   pulse, viewport, frameBottom, frameTop, handle, onSelect, onUserMove, breathing, reducedMotion, paused,
-  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, wordIndices = NONE,
+  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, todayWord = false, wordIndices = NONE,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const userMoved = useRef(onUserMove); userMoved.current = onUserMove;
@@ -257,7 +263,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTodayWord: { value: 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
         },
       }),
     [],
@@ -334,6 +340,7 @@ function LifeCloud({
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
   useEffect(() => { material.uniforms.uTodaySpecial.value = todaySpecial ? 1 : 0; }, [todaySpecial, material]);
+  useEffect(() => { material.uniforms.uTodayWord.value = todayWord ? 1 : 0; hotUntil.current = Math.max(hotUntil.current, performance.now() + 300); }, [todayWord, material]);
   useEffect(() => { material.uniforms.uTwinkle.value = reducedMotion ? 0 : 1; }, [reducedMotion, material]);
 
   // --- Camera focus -------------------------------------------------------
@@ -395,6 +402,18 @@ function LifeCloud({
       // A guiding star sits out in the void: stand a little further back.
       const dist = index > todayIndex ? 0.45 * Math.max(0.35, r) + 0.1 : 0.6 * r + 0.15;
       startFlight(local, dir, dist);
+    },
+    screenPos(index) {
+      if (index < 0 || index >= total) return null;
+      const p = pickPos(index, new THREE.Vector3()).applyMatrix4(group.current.matrixWorld).project(camera);
+      if (p.z > 1) return null;
+      const rect = gl.domElement.getBoundingClientRect();
+      const x = ((p.x + 1) / 2) * rect.width + rect.left, y = ((1 - p.y) / 2) * rect.height + rect.top;
+      return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom ? null : { x, y };
+    },
+    flare() {
+      reveal.current.flareAt = performance.now();
+      hotUntil.current = performance.now() + 3000;
     },
     sweep(from, to, ms, fadeMs = 1800) {
       sweepRef.current = { from, to, start: performance.now(), ms, fadeMs };

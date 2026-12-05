@@ -55,8 +55,8 @@ import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
 import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
-import { chaptersOnDay, streakGlow, takeBibleMilestone, type BibleMilestone } from "./lib/bibleMoments";
-import { BibleMomentView, WordDaySheet } from "./components/BibleMoments";
+import { chaptersOnDay, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
+import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 
@@ -130,6 +130,11 @@ export default function App() {
   // Bible moments: a Word star tapped (its date), and a journey milestone being celebrated.
   const [wordDay, setWordDay] = useState<string | null>(null);
   const [bibleMoment, setBibleMoment] = useState<BibleMilestone | null>(null);
+  /** The star that flies home: today's first chapter sends a gold star into today's star (once a day). */
+  const [flight, setFlight] = useState<{ x: number; y: number } | null>(null);
+  const [landedOn, setLandedOn] = useState<string | null>(null);
+  const [wordIntro, setWordIntro] = useState(false);
+  const [wordCal, setWordCal] = useState(false);
   // New Year: the moment (which year it welcomes), and the last-seconds countdown on 31 December.
   const [newYear, setNewYear] = useState<number | null>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
@@ -194,6 +199,10 @@ export default function App() {
   const todayISO = toISO(today);
   const [rippleDay] = useState(() => readBloomDay());
   const rippleToday = !!profile && rippleDay !== todayISO && !reducedMotion;
+  const readToday = journeyState.days.includes(todayISO);
+  const landed = landedOn === todayISO || flownToday(todayISO);
+  /** Today has a chapter, but its star hasn't flown home yet (it does on the next quiet moment on Home). */
+  const flightDue = !!profile && readToday && !landed;
   useEffect(() => { if (profile) writeBloomDay(todayISO); }, [todayISO, profile]);
   const sheetRef = useRef<HTMLDivElement>(null);
   const dayRef = useRef<HTMLDivElement>(null);
@@ -231,7 +240,7 @@ export default function App() {
     if (dialog) ro.observe(dialog);
     window.addEventListener("resize", measure);
     return () => { clearTimeout(late); ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [overlay, expanded, tab, !!daySheet, !!dayEdit, !!wordDay]);
+  }, [overlay, expanded, tab, !!daySheet, !!dayEdit, !!wordDay, wordCal]);
 
   const updateProfile = (p: UserProfile) => {
     // A corrected birth date reaches everyone you share it with.
@@ -507,7 +516,7 @@ export default function App() {
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
   busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || keepSafe
-    || !!daySheet || !!dayEdit || !!wordDay || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
+    || !!daySheet || !!dayEdit || !!wordDay || wordCal || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
   // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
   const prevTab = useRef(tab);
   useEffect(() => {
@@ -526,7 +535,7 @@ export default function App() {
     return () => { clearTimeout(t); document.removeEventListener("visibilitychange", onShow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
-  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !wordCal && !flight && !wordIntro && !flightDue && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
     if (!canVisit) return;
@@ -594,14 +603,31 @@ export default function App() {
 
   // A Bible milestone (10%, 25%, 50%, the New Testament, the whole Bible): celebrated once, on Home, when nothing else is open.
   useEffect(() => {
-    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || bibleMoment || newYear || countdownSec) return;
+    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || wordCal || flight || flightDue || wordIntro || bibleMoment || newYear || countdownSec) return;
     const t = setTimeout(() => {
       const m = takeBibleMilestone(journey.percent, journeyState.done, journeyState.startedAt);
       if (m) setBibleMoment(m);
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, !!bibleMoment, journey.percent, newYear, countdownSec]);
+  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, wordIntro, !!bibleMoment, journey.percent, newYear, countdownSec]);
+
+  // The star that flies home: on the first quiet moment on Home after today's first chapter.
+  const landFlight = () => {
+    setFlight(null);
+    markFlown(todayISO); setLandedOn(todayISO);
+    scene.current?.flare();
+    if (!wordIntroSeen()) setTimeout(() => setWordIntro(true), 1100);
+  };
+  useEffect(() => {
+    if (!flightDue || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || wordCal || flight || bibleMoment || newYear || countdownSec || searchOpen || aboutOpen || expanded) return;
+    const t = setTimeout(() => {
+      const to = reducedMotion ? null : scene.current?.screenPos(todayIndex);
+      if (to) setFlight(to); else landFlight();
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flightDue, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, !!bibleMoment, newYear, countdownSec, searchOpen, aboutOpen, expanded]);
 
   // --- New Year ------------------------------------------------------------
   const startNewYear = (year: number, mark = true) => {
@@ -830,6 +856,7 @@ export default function App() {
         personalIndices={personalIndices}
         memoryIndices={memoryIndices}
         todaySpecial={!!todayDay}
+        todayWord={readToday && landed}
         wordIndices={wordIndices}
         revealDurationMs={justOnboarded ? REVEAL_MS : rippleToday ? 3200 : 0}
         breathing={speaking !== "playing"}
@@ -1011,7 +1038,7 @@ export default function App() {
                     </button>
                   </div>
                   {/* Bible journey line */}
-                  <button onClick={() => goTab("bible")} aria-label={`Bible journey ${formatPercent(journey.percent)}. Continue reading`}
+                  <button onClick={() => setWordCal(true)} aria-label={`Bible journey ${formatPercent(journey.percent)}. See your days in the Word`}
                     className="mx-auto mt-2 flex w-[calc(100%-3rem)] items-center gap-3 text-[10.5px] text-slate-400">
                     <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10">
                       <span className="block h-full rounded-full bg-gold/80" style={{ width: `${Math.max(journey.percent > 0 ? 1.5 : 0, Math.min(100, journey.percent))}%` }} />
@@ -1156,6 +1183,22 @@ export default function App() {
             onClose={() => { setWordDay(null); scene.current?.focus(todayIndex, view === "today"); }}
             onContinue={() => { setWordDay(null); goTab("bible"); }} />
         )}
+        {wordCal && (
+          <WordCalendar key="wcal" days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
+            streak={journey.streak} next={nextBibleMilestone(journey.percent, journeyState.done)}
+            onClose={() => setWordCal(false)}
+            onContinue={() => { setWordCal(false); goTab("bible"); }}
+            onPick={(iso) => {
+              setWordCal(false); setWordDay(iso);
+              const d = birth && parseISODate(iso);
+              if (d) scene.current?.focus(diffDays(birth, d), true);
+            }} />
+        )}
+        {wordIntro && (
+          <WordIntro key="wintro" onClose={() => { markWordIntroSeen(); setWordIntro(false); }}
+            onSee={() => { markWordIntroSeen(); setWordIntro(false); setWordCal(true); }} />
+        )}
+        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} />}
         {bibleMoment && (
           <BibleMomentView key={`bm-${bibleMoment.key}`} moment={bibleMoment} percent={journey.percent} chapters={journey.chapters} reducedMotion={reducedMotion}
             onClose={() => setBibleMoment(null)}

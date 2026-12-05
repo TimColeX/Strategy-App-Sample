@@ -20,7 +20,7 @@ import { IconList } from "./icons";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
-export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
+export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onWordDays, onTour, morningLines, flash, myDays, newYear }: {
   /** The app shows an email but isn't signed in to it: confirm with a code. */
   onConfirmAccount: () => void;
   /** The "Days that matter" card. */
@@ -37,6 +37,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   onMilestones: () => void;
   dayNumber: number;
   onOpenBible: () => void;
+  /** Your days in the Word: the calendar of gold stars. */
+  onWordDays: () => void;
   onSupport: () => void;
   /** Five quick taps on the Day badge (an admin-only test, checked by the caller). */
   onSecretTaps?: () => void;
@@ -112,7 +114,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
           </button>
         )}
         {myDays}
-        <BibleJourney onOpen={onOpenBible} />
+        <BibleJourney onOpen={onOpenBible} onDays={onWordDays} />
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
             <IconList width={20} height={20} className="text-gold" />
@@ -294,7 +296,7 @@ function MorningVerse({ lines, flash }: { lines: () => MorningLine[]; flash: (m:
 }
 
 /** "Your Bible journey": how much of the Bible has been read or heard, verse-weighted. */
-function BibleJourney({ onOpen }: { onOpen: () => void }) {
+function BibleJourney({ onOpen, onDays }: { onOpen: () => void; onDays: () => void }) {
   const state = useJourney();
   const j = summary(state.done);
   const st = streak(state.days);
@@ -316,7 +318,7 @@ function BibleJourney({ onOpen }: { onOpen: () => void }) {
       <span aria-hidden className="text-gold">›</span>
     </button>
     <AnimatePresence>
-      {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} />}
+      {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} onDays={() => { setOpen(false); onDays(); }} />}
     </AnimatePresence>
     </>
   );

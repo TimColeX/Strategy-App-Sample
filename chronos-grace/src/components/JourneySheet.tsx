@@ -7,7 +7,7 @@ import { Panel } from "./Panel";
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** Your Bible journey: progress, days in the Word, continue reading, start again. */
-export function JourneySheet({ onClose, onContinue }: { onClose: () => void; onContinue: () => void }) {
+export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => void; onContinue: () => void; /** Your days in the Word (the calendar). */ onDays: () => void }) {
   const j = useJourney();
   const s = summary(j.done);
   const st = streak(j.days);
@@ -37,7 +37,8 @@ export function JourneySheet({ onClose, onContinue }: { onClose: () => void; onC
         <Stat label="Heard" value={`${s.listened}`} sub="chapters" />
       </dl>
 
-      <div className="mt-3 rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3">
+      <button onClick={onDays} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3 text-left">
+        <span className="min-w-0 flex-1">
         <p className="text-slate-100">
           {st.current > 0 ? <>✦ {st.current} {st.current === 1 ? "day" : "days"} in the Word</> : "Days in the Word"}
         </p>
@@ -46,7 +47,9 @@ export function JourneySheet({ onClose, onContinue }: { onClose: () => void; onC
             ? st.today ? `Today is counted. Your best run is ${st.best} ${st.best === 1 ? "day" : "days"}.` : "Read or listen to a chapter today to keep it going."
             : st.best > 0 ? `Your best run is ${st.best} ${st.best === 1 ? "day" : "days"}. Any chapter today begins a new one.` : "Each day you finish a chapter, read or heard, counts."}
         </p>
-      </div>
+        </span>
+        <span className="shrink-0 text-[13px] font-medium text-gold">See my days ›</span>
+      </button>
 
       <button onClick={onContinue} className="btn-primary mt-4 w-full">Continue reading · {bookName(pos.b)} {pos.c}</button>
 

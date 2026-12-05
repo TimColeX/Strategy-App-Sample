@@ -1088,9 +1088,8 @@ export default function App() {
                     </button>
                   )}
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button onClick={toggleBlessing} className="btn-primary flex items-center justify-center gap-2">
-                      {speaking === "idle" ? <IconPlay width={18} height={18} /> : speaking === "loading" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-obsidian/30 border-t-obsidian" /> : <IconStop width={18} height={18} />}
-                      {speaking === "idle" ? "Play blessing" : speaking === "loading" ? "Preparing…" : "Stop"}
+                    <button onClick={() => setWordCal(true)} className="btn-primary flex items-center justify-center gap-1.5 whitespace-nowrap !px-3 text-[clamp(13.5px,4vw,16px)]">
+                      <span aria-hidden className="text-[13px]">✦</span> Days in the Word
                     </button>
                     <button onClick={() => share(todayAsMilestone(), { name: profile.name, self: true })} className="btn-ghost flex items-center justify-center gap-2">
                       <IconShare width={18} height={18} /> Share card
@@ -1115,6 +1114,7 @@ export default function App() {
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
+          onWordDays={() => setWordCal(true)}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
           morningLines={morningLines} flash={flash}
           newYear={inNewYearWeek(today) ? () => startNewYear(today.y) : undefined}

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RADARLADE Solutions · mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#F6F2E6; --quiet:rgba(246,242,230,.62); --faint:rgba(246,242,230,.38); --line:rgba(246,242,230,.16); --ink:#0B0F0D; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { background:var(--ink); color:var(--cream); font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  canvas#leaves { position:fixed; inset:0; width:100%; height:100%; z-index:0; }
+
+  .stage { position:relative; z-index:1; min-height:100vh; display:grid; grid-template-columns:1fr 1fr; }
+  /* Left: the clear picture, with only the mark and a quiet line */
+  .clear { position:relative; padding:40px; display:flex; flex-direction:column; justify-content:space-between; }
+  .mark { display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--cream); }
+  .mark svg { width:34px; height:34px; }
+  .mark span { font-size:13px; font-weight:500; letter-spacing:.28em; }
+  .foot { font-size:12px; color:var(--faint); letter-spacing:.06em; }
+
+  /* Right: frosted glass */
+  .glass { position:relative; padding:40px clamp(28px,6vw,96px); display:flex; flex-direction:column;
+    background:rgba(20,28,24,.38); backdrop-filter:blur(26px) saturate(115%); -webkit-backdrop-filter:blur(26px) saturate(115%);
+    border-left:1px solid var(--line); }
+  nav { display:flex; justify-content:flex-end; gap:28px; font-size:13px; }
+  nav a { color:var(--quiet); text-decoration:none; }
+  nav a:hover { color:var(--cream); }
+  .hero { margin:auto 0; max-width:440px; padding:64px 0; }
+  .hero svg { width:64px; height:64px; margin-bottom:28px; }
+  h1 { font-size:clamp(34px,4vw,46px); font-weight:500; letter-spacing:-.02em; line-height:1.08; }
+  .lead { margin-top:16px; font-size:15px; line-height:1.65; color:var(--quiet); font-weight:300; }
+
+  .work { margin-top:44px; border-top:1px solid var(--line); }
+  .row { display:flex; align-items:center; gap:16px; padding:18px 0; border-bottom:1px solid var(--line); text-decoration:none; color:inherit; }
+  .row .ic { width:40px; height:40px; border-radius:11px; flex:none;
+    background:radial-gradient(circle at 50% 45%, #ffe7b0 0 7%, rgba(255,180,120,.55) 16%, rgba(150,100,230,.45) 38%, #0b0f22 72%); }
+  .row b { display:block; font-weight:500; font-size:15px; }
+  .row small { display:block; font-size:12.5px; color:var(--faint); margin-top:2px; }
+  .row .go { margin-left:auto; color:var(--faint); font-size:18px; transition:transform .2s; }
+  .row:hover .go { transform:translateX(4px); color:var(--cream); }
+  .wm i { font-style:normal; font-weight:300; color:#E8C98A; }
+
+  .btn { margin-top:36px; display:block; width:100%; text-align:center; padding:15px; border-radius:6px; background:#050706; color:var(--cream);
+    font-size:14px; font-weight:500; text-decoration:none; letter-spacing:.02em; }
+  .btn:hover { background:#000; }
+  .small { margin-top:14px; text-align:center; font-size:12.5px; color:var(--faint); }
+  .small a { color:var(--cream); text-decoration:none; font-weight:500; }
+
+  @media (max-width:820px) {
+    .stage { grid-template-columns:1fr; }
+    .clear { min-height:30vh; padding:24px 20px; }
+    .clear .foot { display:none; }
+    .glass { border-left:0; border-top:1px solid var(--line); padding:28px 20px 36px; }
+    nav { justify-content:flex-start; gap:22px; }
+    .hero { padding:36px 0 8px; }
+    .hero svg { display:none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="leaves" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- RADARLADE mark, traced for this mockup: the R whose stem is a lightning bolt -->
+    <symbol id="r" viewBox="270 190 260 220">
+      <path fill="currentColor" d="M340 200 H448 C490 200 517 230 517 268 C517 302 496 324 467 332 L510 398 H458 L414 354 L447 321 C467 315 480 297 480 270 C480 250 466 236 448 236 H371 L357 278 H430 L307 400 L345 310 H285 Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <section class="clear">
+    <a class="mark" href="#"><svg><use href="#r"/></svg><span>RADARLADE</span></a>
+    <p class="foot">Saskatchewan, Canada</p>
+  </section>
+
+  <section class="glass">
+    <nav><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+
+    <div class="hero">
+      <svg><use href="#r"/></svg>
+      <h1>Quiet software,<br>made with care.</h1>
+      <p class="lead">RADARLADE Solutions builds simple, beautiful apps that bring a little light to everyday life.</p>
+
+      <div class="work" id="work">
+        <a class="row" href="https://astarinus.com">
+          <span class="ic"></span>
+          <span><b class="wm"><i>a</i>STAR<i>in</i>US</b><small>Your days, lit by the Word</small></span>
+          <span class="go">→</span>
+        </a>
+      </div>
+
+      <a class="btn" href="mailto:hello@astarinus.com" id="contact">Get in touch</a>
+      <p class="small">Looking for help with the app? <a href="https://astarinus.com/privacy/">Privacy &amp; support</a></p>
+    </div>
+
+    <p class="foot">© 2026 RADARLADE Solutions</p>
+  </section>
+</div>
+
+<script>
+// An original dark leaf backdrop, drawn once, in the mood of the reference.
+(function () {
+  const c = document.getElementById('leaves'), x = c.getContext('2d');
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function draw() {
+    const d = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); seed = 7;
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0E1612'); g.addColorStop(1, '#070A08');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const branches = Math.max(40, Math.round((W * H) / 7000));
+    for (let b = 0; b < branches; b++) {
+      let px = r() * W, py = r() * H, a = r() * Math.PI * 2;
+      const n = 6 + (r() * 6 | 0), size = 34 + r() * 40, depth = r();
+      x.strokeStyle = `rgba(70,95,80,${.25 + depth * .3})`; x.lineWidth = 1.2;
+      for (let i = 0; i < n; i++) {
+        const nx = px + Math.cos(a) * size * .7, ny = py + Math.sin(a) * size * .7;
+        x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
+        for (const side of [-1, 1]) leaf(nx, ny, a + side * (0.9 + r() * .3), size * (0.8 + r() * .4), depth);
+        px = nx; py = ny; a += (r() - .5) * .25;
+      }
+    }
+    function leaf(lx, ly, ang, len, depth) {
+      x.save(); x.translate(lx, ly); x.rotate(ang);
+      const l = 34 + 18 * depth, s = 14 + 10 * depth;
+      const lg = x.createLinearGradient(0, -len * .2, len, len * .2);
+      lg.addColorStop(0, `hsla(${150 + r() * 14},${14 + depth * 10}%,${l}%,${.55 + depth * .35})`);
+      lg.addColorStop(1, `hsla(150,12%,${s}%,${.5 + depth * .3})`);
+      x.fillStyle = lg; x.beginPath(); x.moveTo(0, 0);
+      x.quadraticCurveTo(len * .5, -len * .26, len, 0); x.quadraticCurveTo(len * .5, len * .26, 0, 0); x.fill();
+      x.strokeStyle = 'rgba(10,16,12,.45)'; x.lineWidth = .8; x.beginPath(); x.moveTo(0, 0); x.lineTo(len * .92, 0); x.stroke();
+      x.restore();
+    }
+    const v = x.createRadialGradient(W * .3, H * .4, 0, W * .3, H * .4, Math.max(W, H) * .9);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  }
+  draw(); addEventListener('resize', draw);
+})();
+</script>
+</body>
+</html>

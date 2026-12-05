@@ -32,12 +32,17 @@
   nav { display:flex; justify-content:flex-end; gap:28px; font-size:13px; }
   nav a { color:var(--quiet); text-decoration:none; }
   nav a:hover { color:var(--cream); }
-  .hero { margin:auto 0; max-width:440px; padding:64px 0; }
-  .hero svg { width:64px; height:64px; margin-bottom:28px; }
+  .hero { margin:auto 0; max-width:440px; padding:40px 0; }
+  .hero > svg { width:56px; height:56px; margin-bottom:24px; }
   h1 { font-size:clamp(34px,4vw,46px); font-weight:500; letter-spacing:-.02em; line-height:1.08; }
   .lead { margin-top:16px; font-size:15px; line-height:1.65; color:var(--quiet); font-weight:300; }
 
-  .work { margin-top:44px; border-top:1px solid var(--line); }
+  .label { margin-top:36px; margin-bottom:6px; font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--faint); }
+  .work { border-top:1px solid var(--line); }
+  .row .ic.ic-r { background:rgba(246,242,230,.08); display:grid; place-items:center; color:var(--cream); }
+  .row .ic.ic-r svg { width:22px; height:22px; margin:0; }
+  .row .ic.ic-ev { background:#211A15; display:grid; place-items:center; }
+  .row .ic.ic-ev svg { width:40px; height:40px; margin:0; }
   .row { display:flex; align-items:center; gap:16px; padding:18px 0; border-bottom:1px solid var(--line); text-decoration:none; color:inherit; }
   .row .ic { width:40px; height:40px; border-radius:11px; flex:none;
     background:radial-gradient(circle at 50% 45%, #ffe7b0 0 7%, rgba(255,180,120,.55) 16%, rgba(150,100,230,.45) 38%, #0b0f22 72%); }
@@ -47,7 +52,7 @@
   .row:hover .go { transform:translateX(4px); color:var(--cream); }
   .wm i { font-style:normal; font-weight:300; color:#E8C98A; }
 
-  .btn { margin-top:36px; display:block; width:100%; text-align:center; padding:15px; border-radius:6px; background:#050706; color:var(--cream);
+  .btn { margin-top:32px; display:block; width:100%; text-align:center; padding:15px; border-radius:6px; background:#050706; color:var(--cream);
     font-size:14px; font-weight:500; text-decoration:none; letter-spacing:.02em; }
   .btn:hover { background:#000; }
   .small { margin-top:14px; text-align:center; font-size:12.5px; color:var(--faint); }
@@ -62,7 +67,7 @@
     .glass { border-left:0; border-top:1px solid var(--line); padding:28px 20px 36px; }
     nav { justify-content:flex-start; gap:22px; }
     .hero { padding:36px 0 8px; }
-    .hero svg { display:none; }
+    .hero > svg { display:none; }
   }
 </style>
 </head>
@@ -85,23 +90,38 @@
   </section>
 
   <section class="glass">
-    <nav><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+    <nav><a href="#consulting">Consulting</a><a href="#work">Apps</a><a href="#contact">Contact</a></nav>
 
     <div class="hero">
       <svg><use href="#r"/></svg>
-      <h1>Quiet software,<br>made with care.</h1>
-      <p class="lead">RADARLADE Solutions builds simple, beautiful apps that bring a little light to everyday life.</p>
+      <h1>Clear strategy.<br>Quiet software.</h1>
+      <p class="lead">RADARLADE Solutions is a management consulting firm, and the studio behind aSTARinUS and Eventually.</p>
 
-      <div class="work" id="work">
+      <p class="label" id="consulting">Consulting</p>
+      <div class="work">
+        <a class="row" href="#contact">
+          <span class="ic ic-r"><svg><use href="#r"/></svg></span>
+          <span><b>Management consulting</b><small>Strategy, operations and growth, from plan to results</small></span>
+          <span class="go">→</span>
+        </a>
+      </div>
+
+      <p class="label" id="work">Our apps</p>
+      <div class="work">
         <a class="row" href="https://astarinus.com">
           <span class="ic"></span>
           <span><b class="wm"><i>a</i>STAR<i>in</i>US</b><small>Your days, lit by the Word</small></span>
           <span class="go">→</span>
         </a>
+        <a class="row" href="https://www.eventually-app.com">
+          <span class="ic ic-ev"><svg viewBox="0 0 512 512"><circle cx="148" cy="256" r="32" fill="#F4ECE2" opacity=".4"/><circle cx="256" cy="256" r="32" fill="#F4ECE2" opacity=".7"/><circle cx="364" cy="256" r="34" fill="#CB5A3C"/></svg></span>
+          <span><b>Eventually</b><small>Every event near you, on one live globe</small></span>
+          <span class="go">→</span>
+        </a>
       </div>
 
-      <a class="btn" href="mailto:hello@astarinus.com" id="contact">Get in touch</a>
-      <p class="small">Looking for help with the app? <a href="https://astarinus.com/privacy/">Privacy &amp; support</a></p>
+      <a class="btn" href="mailto:hello@astarinus.com" id="contact">Book a conversation</a>
+      <p class="small">Saskatchewan, Canada · working with clients everywhere</p>
     </div>
 
     <p class="foot">© 2026 RADARLADE Solutions</p>

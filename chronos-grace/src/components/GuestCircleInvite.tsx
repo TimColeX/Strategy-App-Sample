@@ -149,7 +149,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const agreeBox = (
     <label className="flex items-start gap-3 text-sm text-slate-300">
       <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setErr(""); }} className="mt-1 h-4 w-4 accent-[#F5B041]" />
-      I agree to share this with {info.inviter_name} as described.
+      <span>I agree to share this with {info.inviter_name} as described (<a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>).</span>
     </label>
   );
 
@@ -216,7 +216,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
           <DateField blank value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birth date" />
           <label className="flex items-start gap-3 text-sm text-slate-300">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#F5B041]" />
-            I agree to share this with {info.inviter_name} as described.
+            <span>I agree to share this with {info.inviter_name} as described (<a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>).</span>
           </label>
           {err && <p className="text-sm text-amber">{err}</p>}
           <button className="btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Share my birthday"}</button>

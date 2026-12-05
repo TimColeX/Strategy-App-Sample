@@ -12,6 +12,7 @@ import { COMPANY } from "../lib/monetization";
 import type { UserProfile } from "../lib/storage";
 import { disableMorning, enableMorning, morningStatus, type MorningLine, type PushStatus } from "../lib/push";
 import { finish as finishPrompt } from "../lib/prompts";
+import { deleteAccount } from "../lib/erase";
 import { Page } from "./Page";
 import { GiftCard, GiverHeart, giverLine } from "./GiverHeart";
 import { useGift } from "../lib/gifts";
@@ -44,6 +45,14 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   const gift = useGift();
   const [giftOpen, setGiftOpen] = useState(false);
   const [eraseText, setEraseText] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const removeAccount = async () => {
+    setDeleting(true);
+    try { await deleteAccount(); }
+    catch { setDeleting(false); flash("Your account couldn't be deleted just now. Check your connection and try again."); }
+  };
   // Without an email nothing can be brought back: typing ERASE makes sure it's meant.
   const canErase = !!profile.email || eraseText.trim().toUpperCase() === "ERASE";
   const [nameError, setNameError] = useState("");
@@ -148,12 +157,42 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
               <button onClick={onReset} disabled={!canErase} className="w-full rounded-full border border-red-300/40 px-4 py-3 text-sm font-medium text-red-200 transition disabled:opacity-35">Erase all</button>
             </div>
           </div>
+        ) : confirmDelete ? (
+          <div ref={(el) => el?.scrollIntoView({ behavior: "smooth", block: "center" })} role="alertdialog" aria-labelledby="delete-title" className="rounded-3xl border border-red-300/25 bg-red-500/[0.06] p-4">
+            <p id="delete-title" className="font-serif text-[22px] text-star">Delete your account?</p>
+            {profile.email && signedIn === false ? (
+              <>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-300">This app isn't signed in to {profile.email} right now. Confirm it's you first, then come back here to delete the account.</p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button onClick={() => setConfirmDelete(false)} className="w-full rounded-full border border-white/15 px-4 py-3 text-sm font-medium text-slate-200">Cancel</button>
+                  <button onClick={() => { setConfirmDelete(false); onConfirmAccount(); }} className="btn-primary w-full">Confirm it's me</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-300">This permanently deletes your account{profile.email ? ` (${profile.email})` : ""} and everything kept with it: your profile, Circle, invites, the birthdays you shared, reminders, cards, Bible journey and gifts. Friends will no longer see your birthday. This can't be undone.</p>
+                <label className="mt-3 block">
+                  <span className="text-[12.5px] text-slate-400">To confirm, type <b className="font-semibold tracking-wider text-red-200">DELETE</b></span>
+                  <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+                    aria-label="Type DELETE to confirm" placeholder="DELETE" className="field mt-1.5 text-center tracking-[0.3em]" />
+                </label>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button onClick={() => { setConfirmDelete(false); setDeleteText(""); }} className="btn-primary w-full">Keep it</button>
+                  <button onClick={removeAccount} disabled={deleting || deleteText.trim().toUpperCase() !== "DELETE"} className="w-full rounded-full border border-red-300/40 px-4 py-3 text-sm font-medium text-red-200 transition disabled:opacity-35">{deleting ? "Deleting…" : "Delete for good"}</button>
+                </div>
+              </>
+            )}
+          </div>
         ) : (
-          <div className="pt-3 text-center">
+          <div className="flex flex-col items-center gap-3 pt-3 text-center">
             <button onClick={() => setConfirmReset(true)} className="text-[12.5px] text-slate-500 underline underline-offset-4">Erase this phone and start over</button>
+            {cloudEnabled && <button onClick={() => setConfirmDelete(true)} className="text-[12.5px] text-slate-500 underline underline-offset-4">Delete my account</button>}
           </div>
         )}
-        <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
+        <p className="pt-2 text-center text-[11px] text-slate-500">
+          <a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener" className="underline underline-offset-2">Terms</a>
+        </p>
+        <p className="text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>
       <AnimatePresence>
         {giftOpen && gift && <GiftCard key="gift" gift={gift} onClose={() => setGiftOpen(false)} />}

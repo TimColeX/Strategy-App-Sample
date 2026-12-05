@@ -37,3 +37,20 @@ export async function eraseThisDevice() {
   try { sessionStorage.clear(); } catch { /* ignore */ }
   location.replace(location.pathname); // a fresh start, without any #link
 }
+
+/**
+ * "Delete my account": the server deletes the account and everything it holds
+ * (profile, backup, Circle invites and shares, reminders, cards, gifts), then
+ * the phone is erased as in Start over. Throws if the server can't be reached,
+ * so nothing on the phone is erased until the account is really gone.
+ */
+export async function deleteAccount() {
+  if (!supabase) throw new Error("offline");
+  const { data: s } = await supabase.auth.getSession();
+  if (s.session) {
+    await stopSharingReading().catch(() => {});
+    const { data, error } = await supabase.rpc("account_delete");
+    if (error || data !== true) throw error ?? new Error("not deleted");
+  }
+  await eraseThisDevice();
+}

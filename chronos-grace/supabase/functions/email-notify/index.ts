@@ -66,7 +66,7 @@ function layout(o: { pre: string; title: string; body: string; cta: string; href
 </div>
 <p style="text-align:center;font-size:11px;line-height:1.6;color:#646C84;margin:16px auto 0;max-width:460px">
 ASTARiNUS by RADARLADE Solutions.<br>
-<a href="${o.unsub}" style="color:#9AA2B8">Stop ${o.kindName}</a> · <a href="${o.unsub.replace(/\/[a-z]+$/, "/all")}" style="color:#9AA2B8">Stop all emails</a></p>
+<a href="${o.unsub}" style="color:#9AA2B8">Stop ${o.kindName}</a> · <a href="${o.unsub.replace(/\/[a-z]+$/, "/all")}" style="color:#9AA2B8">Stop all emails</a> · <a href="${SITE}/privacy/" style="color:#9AA2B8">Privacy</a></p>
 </div></body></html>`;
 }
 const verseBlock = (ref: string, text: string) =>

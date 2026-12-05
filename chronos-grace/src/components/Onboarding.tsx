@@ -74,6 +74,9 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
             {error && <p className="text-sm text-amber">{error}</p>}
             <button type="submit" className="btn-primary w-full">{cloud && email.trim() ? "Continue" : "Reveal my days"}</button>
             {cloud && <button type="button" onClick={() => { setError(""); setStep("signin"); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Already use {APP_NAME}? Sign in</button>}
+            <p className="text-center text-[11.5px] leading-snug text-slate-500">
+              By continuing you agree to our <a href="/terms/" target="_blank" rel="noopener" className="underline underline-offset-2">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>. For ages 13 and over.
+            </p>
           </form>
         )}
         {step === "code" && <EmailCode email={email.trim()} onVerified={finish} onChangeEmail={() => setStep("details")} />}

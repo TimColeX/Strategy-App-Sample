@@ -148,3 +148,16 @@ export async function unsubscribe(token: string, kind: string) {
   if (error) throw error;
   return data as string | null;
 }
+
+/** Whether this account is an active admin (staff can read the staff list; everyone else sees nothing). */
+export async function isAdminAccount(): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    const email = s.session?.user.email?.toLowerCase();
+    if (!email) return false;
+    const { data } = await supabase.from("staff").select("role, active").eq("email", email).maybeSingle();
+    const row = data as { role?: string; active?: boolean } | null;
+    return row?.role === "admin" && row.active === true;
+  } catch { return false; }
+}

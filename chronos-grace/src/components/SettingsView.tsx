@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { accountsAvailable, loadCloudProfile, saveEmailPrefs, signedOutOfEmail, type EmailPrefs } from "../lib/account";
 import { AccountGate } from "./AccountGate";
 import { DateField } from "./DateField";
@@ -20,7 +20,7 @@ import { IconList } from "./icons";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
-export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
+export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onTour, morningLines, flash, myDays, newYear }: {
   /** The app shows an email but isn't signed in to it: confirm with a code. */
   onConfirmAccount: () => void;
   /** The "Days that matter" card. */
@@ -38,6 +38,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   dayNumber: number;
   onOpenBible: () => void;
   onSupport: () => void;
+  /** Five quick taps on the Day badge (an admin-only test, checked by the caller). */
+  onSecretTaps?: () => void;
 }) {
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
@@ -58,6 +60,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   const [nameError, setNameError] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
   // Is this app really signed in to the email shown? (null: still checking, or no cloud)
+  const taps = useRef<number[]>([]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     if (!profile.email || !accountsAvailable()) return;
@@ -70,7 +73,10 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   }, [profile.email]);
 
   return (
-    <Page eyebrow="My Profile" badge={<DayBadge day={dayNumber} />}
+    <Page eyebrow="My Profile" badge={<span onClick={() => {
+        const now = Date.now(); taps.current = taps.current.filter((t) => now - t < 2500).concat(now);
+        if (taps.current.length >= 5) { taps.current = []; onSecretTaps?.(); }
+      }}><DayBadge day={dayNumber} /></span>}
       title={<>{profile.name ? profile.name : "You"}<GiverHeart gift={gift} onOpen={() => setGiftOpen(true)} /></>}
       subtitle={gift && <GiverLine gift={gift} onOpen={() => setGiftOpen(true)} />}>
       <div className="space-y-5">

@@ -33,7 +33,7 @@ import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
 import { GIFT_LINES, lastGiftAt, markThanked, refreshGift, thanksDue, waitForGift } from "./lib/gifts";
-import { accountsAvailable, finishMove, loadCloudProfile, markSeen, saveCloudProfile, signedOutOfEmail } from "./lib/account";
+import { accountsAvailable, finishMove, isAdminAccount, loadCloudProfile, markSeen, saveCloudProfile, signedOutOfEmail } from "./lib/account";
 import { ConfirmAccount } from "./components/ConfirmAccount";
 import { supabase } from "./lib/supabase";
 import { AccountGate } from "./components/AccountGate";
@@ -61,7 +61,7 @@ import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearR
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 
 
-type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "ask"; source: string; line: string | null } | { kind: "thanks" } | null;
+type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "ask"; source: string; line: string | null; test?: boolean } | { kind: "thanks" } | null;
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
 /** Opened at astarinus.com/#newyear: preview the New Year moment. */
@@ -158,6 +158,19 @@ export default function App() {
     setOverlay({ kind: "ask", source, line: personalLine() });
   };
   useEffect(() => { noteFirstOpen(); noteDayUsed(); }, []);
+  /** Admin test: shows the support card now, whatever the timing rules, without counting it. */
+  const testSupportAsk = async () => {
+    if (!(await isAdminAccount())) return; // silent for everyone else
+    setOverlay({ kind: "ask", source: "admin_test", test: true, line: personalLine() ?? "You've opened this app 12 days this month." });
+  };
+  // Also at astarinus.com/#test-support (useful in a browser where the admin is signed in).
+  useEffect(() => {
+    if (location.hash !== "#test-support") return;
+    history.replaceState(null, "", location.pathname + location.search);
+    const t = setTimeout(() => void testSupportAsk(), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Time in the app, only while it's on screen; and each day it's used.
   useEffect(() => {
     const id = setInterval(() => { if (!document.hidden) addActiveTime(15_000); }, 15_000);
@@ -1068,6 +1081,7 @@ export default function App() {
         <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile} onConfirmAccount={() => setConfirmAcct(true)}
           onReset={() => { clearProfile(); updateCircle([]); void eraseThisDevice(); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
+          onSecretTaps={() => void testSupportAsk()}
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
@@ -1182,8 +1196,8 @@ export default function App() {
         {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}
         {overlay?.kind === "ask" && (
           <SupportAsk key="ask" line={overlay.line} hasAccount={!accountsAvailable() || !!profile?.email}
-            onLater={() => { track("tip_prompt_dismissed", { source: overlay.source }); markNotNow(); setOverlay(null); }}
-            onGive={() => { track("tip_prompt_accepted", { source: overlay.source }); markAccepted(); }} />
+            onLater={() => { if (!overlay.test) { track("tip_prompt_dismissed", { source: overlay.source }); markNotNow(); } setOverlay(null); }}
+            onGive={() => { if (!overlay.test) { track("tip_prompt_accepted", { source: overlay.source }); markAccepted(); } }} />
         )}
       </AnimatePresence>
 

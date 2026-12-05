@@ -23,9 +23,9 @@ export const MONETIZATION = {
     // The live RADARLADE Solutions Payment Links (public addresses, safe to ship).
     // A Cloudflare Pages variable of the same name overrides each one.
     links: {
-      5: (env.VITE_STRIPE_TIP_5 as string | undefined) || "https://buy.stripe.com/8x214ffIj5ix8UT5VL2sM00",
-      10: (env.VITE_STRIPE_TIP_10 as string | undefined) || "https://buy.stripe.com/14A6oz7bNdP3b312Jz2sM05",
-      25: (env.VITE_STRIPE_TIP_25 as string | undefined) || "https://buy.stripe.com/6oU28jcw7dP3fjh83T2sM06",
+      5: (env.VITE_STRIPE_TIP_5 as string | undefined) || "https://buy.stripe.com/28E00bcw75ix3Az4RH2sM04",
+      10: (env.VITE_STRIPE_TIP_10 as string | undefined) || "https://buy.stripe.com/14A6oz7bNcKZdb9dod2sM08",
+      25: (env.VITE_STRIPE_TIP_25 as string | undefined) || "https://buy.stripe.com/3cIfZ9anZ7qFb31gAp2sM09",
       custom: (env.VITE_STRIPE_TIP_CUSTOM as string | undefined) || "https://buy.stripe.com/dRm7sD53F12h1sr1Fv2sM07",
     },
   },

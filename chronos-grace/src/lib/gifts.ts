@@ -77,6 +77,12 @@ export function useGift(): GiftState | null {
 }
 
 /** Someone who gave in the last 30 days is never asked to give again. */
+/** When this account last gave (ms), if ever. */
+export function lastGiftAt(): number | undefined {
+  const g = read();
+  return g ? Date.parse(g.lastAt) : undefined;
+}
+
 export function gaveRecently(days = 30, now = Date.now()): boolean {
   const g = read();
   return !!g && now - Date.parse(g.lastAt) < days * 86_400_000;

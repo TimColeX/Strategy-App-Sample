@@ -31,6 +31,9 @@ export function canPrompt(kind: PromptKind, now = new Date()): boolean {
   return !until || now.getTime() >= new Date(until).getTime();
 }
 
+/** Another prompt was already shown today (the app shows at most one a day). */
+export function promptedToday(now = new Date()): boolean { return load().last === now.toDateString(); }
+
 export function markShown(now = new Date()) { const s = load(); s.last = now.toDateString(); save(s); }
 
 /** "Not now": wait two weeks. */

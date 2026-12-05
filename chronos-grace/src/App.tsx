@@ -17,21 +17,22 @@ import { eraseThisDevice } from "./lib/erase";
 import { CircleMember, UserProfile, clearProfile, loadCircle, loadProfile, saveCircle, saveProfile } from "./lib/storage";
 import { dailyBlessing, shareMessage } from "./lib/blessing";
 import { speak, speechSupported } from "./lib/speech";
-import { mayPromptForTip, noteFirstOpen, notePromptShown } from "./lib/monetization";
+import { firstOpenAt, noteFirstOpen, tipsReady, MONETIZATION } from "./lib/monetization";
+import { addActiveTime, askDue, markAccepted, markAsked, markNotNow, noteBlessingSent, noteDayUsed, personalLine } from "./lib/supportAsk";
 import { track, trackDailyOpen } from "./lib/events";
-import { SupportView, ThankYouView } from "./components/SupportView";
+import { SupportAsk, SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
-import { afterInstall, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
+import { afterInstall, promptedToday, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
 import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
-import { GIFT_LINES, gaveRecently, markThanked, refreshGift, thanksDue, waitForGift } from "./lib/gifts";
+import { GIFT_LINES, lastGiftAt, markThanked, refreshGift, thanksDue, waitForGift } from "./lib/gifts";
 import { accountsAvailable, finishMove, loadCloudProfile, markSeen, saveCloudProfile, signedOutOfEmail } from "./lib/account";
 import { ConfirmAccount } from "./components/ConfirmAccount";
 import { supabase } from "./lib/supabase";
@@ -60,7 +61,7 @@ import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearR
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 
 
-type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "thanks" } | null;
+type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "ask"; source: string; line: string | null } | { kind: "thanks" } | null;
 
 /** Re-render when the local calendar date changes (e.g. app left open past midnight). */
 /** Opened at astarinus.com/#newyear: preview the New Year moment. */
@@ -144,16 +145,26 @@ export default function App() {
   const readingAt = useReaderSettings();
   // Test hook, only with the hidden debug flag.
   useEffect(() => { try { if (localStorage.getItem("chronos-grace:debug")) (window as unknown as { __ambient: unknown }).__ambient = ambient; } catch { /* ignore */ } }, []);
-  // Monetization (gentle, rare): the support card after a blessing or on a milestone day.
-  const [tipPrompt, setTipPrompt] = useState(false);
+  // Monetization (gentle, rare): the small support card, only at a quiet moment (rules in supportAsk.ts).
   const userStoppedBlessing = useRef(false);
+  /** Something on screen that the card must never interrupt; kept fresh every render for delayed checks. */
+  const busyRef = useRef(true);
   const offerSupport = (source: string) => {
-    if (!mayPromptForTip() || gaveRecently()) return;
-    notePromptShown();
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+    if (busyRef.current || typing || document.hidden || !MONETIZATION.tipPrompt.enabled) return;
+    if (!askDue({ ready: tipsReady(), online: navigator.onLine, firstOpenAt: firstOpenAt(), lastGiftAt: lastGiftAt(), promptedToday: promptedToday() })) return;
+    markAsked(); markShown(); // counts as today's one prompt
     track("tip_prompt_shown", { source });
-    setTipPrompt(true);
+    setOverlay({ kind: "ask", source, line: personalLine(APP_NAME) });
   };
-  useEffect(() => { noteFirstOpen(); }, []);
+  useEffect(() => { noteFirstOpen(); noteDayUsed(); }, []);
+  // Time in the app, only while it's on screen; and each day it's used.
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) addActiveTime(15_000); }, 15_000);
+    const vis = () => { if (!document.hidden) noteDayUsed(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", vis); };
+  }, []);
   // A gift (from Stripe, or recorded by the admin) lights the heart and queues the spoken thank-you.
   useEffect(() => { if (profile) void refreshGift().catch(() => {}); }, [!!profile]);
   // Stripe sends people back to #thank-you after a tip.
@@ -480,6 +491,26 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
+  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || keepSafe
+    || !!daySheet || !!dayEdit || !!wordDay || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
+  // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
+  const prevTab = useRef(tab);
+  useEffect(() => {
+    const from = prevTab.current; prevTab.current = tab;
+    if (tab !== "home" || from === "home") return;
+    const t = setTimeout(() => offerSupport(from === "bible" ? "after_bible" : "home_return"), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+  useEffect(() => {
+    let t: number | undefined;
+    // Late enough that any other prompt for today goes first (only one prompt a day).
+    const onShow = () => { clearTimeout(t); if (!document.hidden && tab === "home") t = window.setTimeout(() => offerSupport("reopen"), 6000); };
+    onShow();
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", onShow); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
@@ -908,20 +939,6 @@ export default function App() {
             <AnimatePresence mode="wait" initial={false}>
               {!expanded ? (
                 <motion.div key="compact" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.25 }}>
-                  <AnimatePresence>
-                    {tipPrompt && (
-                      <motion.div key="tip" className="glass-soft mb-2 rounded-2xl px-4 py-3"
-                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
-                        <p className="text-[13px] leading-snug text-slate-300">If {APP_NAME} has blessed you, you can help keep the lights on.</p>
-                        <div className="mt-2 flex gap-2">
-                          <button onClick={() => { track("tip_prompt_accepted"); setTipPrompt(false); setOverlay({ kind: "support", source: "prompt" }); }}
-                            className="rounded-full bg-gold/15 px-4 py-1.5 text-[13px] font-medium text-gold">Support {APP_NAME}</button>
-                          <button onClick={() => { track("tip_prompt_dismissed"); setTipPrompt(false); }}
-                            className="rounded-full px-3 py-1.5 text-[13px] text-slate-400">Not now</button>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                   {onOldAddress() && (
                     <div className="glass-soft mb-2 rounded-2xl border border-gold/25 px-4 py-3">
                       <span className="block text-[13px] font-semibold leading-snug text-star">{APP_NAME} has a new home: astarinus.com</span>
@@ -930,7 +947,7 @@ export default function App() {
                     </div>
                   )}
                   <AnimatePresence>
-                    {announcement && !tipPrompt && (
+                    {announcement && (
                       <motion.div key={announcement.id} className="glass-soft mb-2 flex items-start gap-3 rounded-2xl py-3 pl-4 pr-2"
                         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
                         <button className="min-w-0 flex-1 text-left" onClick={() => { if (announcement.ref) openInBible(announcement.ref); }}>
@@ -948,7 +965,7 @@ export default function App() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                  {(todayDay ?? nextDay) && !tipPrompt && (() => {
+                  {(todayDay ?? nextDay) && (() => {
                     const d = (todayDay ?? nextDay)!;
                     const n = diffDays(today, parseISODate(d.date)!);
                     return (
@@ -1150,7 +1167,7 @@ export default function App() {
       <AnimatePresence>
         {composer && (
           <BlessingComposer key="compose" title={composer.title} initialLine={composer.line} initialMessage={composer.message} verses={composer.verses} signer={profile?.name ?? ""} snapshot={composer.snapshot}
-            onClose={() => setComposer(null)} onSent={() => { track("share", { kind: "sent_to_someone" }); setComposer(null); }} />
+            onClose={() => setComposer(null)} onSent={() => { track("share", { kind: "sent_to_someone" }); noteBlessingSent(); setComposer(null); }} />
         )}
       </AnimatePresence>
 
@@ -1163,6 +1180,11 @@ export default function App() {
         {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={(m) => { setTab("home"); openMilestone(m); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}
+        {overlay?.kind === "ask" && (
+          <SupportAsk key="ask" line={overlay.line} hasAccount={!accountsAvailable() || !!profile?.email}
+            onLater={() => { track("tip_prompt_dismissed", { source: overlay.source }); markNotNow(); setOverlay(null); }}
+            onGive={() => { track("tip_prompt_accepted", { source: overlay.source }); markAccepted(); }} />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>

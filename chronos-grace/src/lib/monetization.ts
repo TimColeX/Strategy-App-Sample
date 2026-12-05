@@ -29,12 +29,8 @@ export const MONETIZATION = {
       custom: (env.VITE_STRIPE_TIP_CUSTOM as string | undefined) || "https://buy.stripe.com/dRm7sD53F12h1sr1Fv2sM07",
     },
   },
-  /** The gentle "Support aSTARinUS" card shown after a blessing or on a milestone day. */
-  tipPrompt: {
-    enabled: true,
-    minDaysSinceFirstOpen: 7,
-    minDaysBetweenPrompts: 30,
-  },
+  /** The gentle "Support aSTARinUS" card; its timing rules are in supportAsk.ts. */
+  tipPrompt: { enabled: true },
 };
 
 export const tipsReady = () =>
@@ -48,8 +44,6 @@ export const tipLink = (amount: TipAmount | "custom") => {
 // --- Gentle prompt pacing (per device) ---------------------------------------
 
 const FIRST_OPEN_KEY = "chronos-grace:first-open";
-const LAST_PROMPT_KEY = "chronos-grace:last-tip-prompt";
-const DAY = 86_400_000;
 
 const read = (k: string) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
 const write = (k: string, v: number) => { try { localStorage.setItem(k, String(v)); } catch { /* ignore */ } };
@@ -58,15 +52,5 @@ export function noteFirstOpen() {
   if (!read(FIRST_OPEN_KEY)) write(FIRST_OPEN_KEY, Date.now());
 }
 
-/** Whether the gentle support card may appear now: never in the first week, at most once a month. */
-export function mayPromptForTip(now = Date.now()): boolean {
-  const p = MONETIZATION.tipPrompt;
-  if (!p.enabled || !tipsReady()) return false;
-  const first = read(FIRST_OPEN_KEY);
-  if (!first || now - first < p.minDaysSinceFirstOpen * DAY) return false;
-  return now - read(LAST_PROMPT_KEY) >= p.minDaysBetweenPrompts * DAY;
-}
-
-export function notePromptShown(now = Date.now()) {
-  write(LAST_PROMPT_KEY, now);
-}
+/** When this device first opened the app (ms), 0 if unknown. */
+export const firstOpenAt = () => read(FIRST_OPEN_KEY);

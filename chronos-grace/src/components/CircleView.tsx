@@ -309,7 +309,8 @@ export function CircleView({
 
   const coming = rows.filter((r) => { const n = nextFor(r); return n.days !== null && n.days <= 30; }).slice(0, 5);
   const thisWeek = rows.filter((r) => { const n = nextFor(r); return n.days !== null && n.days <= 6; }).length;
-  const counts = GROUPS.map((g) => ({ ...g, n: members.filter((m) => groupOf(m) === g.key).length })).filter((g) => g.n > 0);
+  // Every group always shows, the same five as the invite form; empty ones sit dimmed at the end of the row.
+  const counts = GROUPS.map((g) => ({ ...g, n: members.filter((m) => groupOf(m) === g.key).length }));
   const q = norm(query);
   const listed = rows
     .filter((r) => (!filter || groupOf(r.member) === filter) && (!q || norm(r.member.name).includes(q) || norm(r.member.relation).includes(q)))
@@ -400,7 +401,8 @@ export function CircleView({
 
           <section>
             <SectionHead title={filter ? `${GROUPS.find((g) => g.key === filter)!.label} · ${listed.length}` : "Everyone"} />
-            <div className="-mx-5 mb-2 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Sort and filter">
+            {/* Swipe sideways for more groups; the right edge fades to show the row carries on. */}
+            <div className="-mx-5 mb-2 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Sort and filter">
               <div role="group" aria-label="Sort" className="inline-flex h-8 shrink-0 snap-start items-center rounded-full border border-white/[0.10] bg-white/[0.03] p-0.5">
                 {(["soonest", "az"] as const).map((k) => (
                   <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k}
@@ -409,10 +411,10 @@ export function CircleView({
                   </button>
                 ))}
               </div>
-              {counts.length > 1 && <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 self-center bg-white/[0.12]" />}
-              {counts.length > 1 && counts.map((g) => (
+              <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 self-center bg-white/[0.12]" />
+              {counts.map((g) => (
                 <button key={g.key} onClick={() => setFilter(filter === g.key ? null : g.key)} aria-pressed={filter === g.key}
-                  className={`${pill} snap-start ${filter === g.key ? pillOn : pillOff}`}>{g.label}<span className="ml-1.5 tabular-nums opacity-70">{g.n}</span></button>
+                  className={`${pill} snap-start ${filter === g.key ? pillOn : g.n ? pillOff : `${pillOff} !text-slate-500`}`}>{g.label}{g.n > 0 && <span className="ml-1.5 tabular-nums opacity-70">{g.n}</span>}</button>
               ))}
             </div>
 
@@ -450,7 +452,12 @@ export function CircleView({
                 </li>
               ))}
             </ul>
-            {listed.length + listedSharers.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{q ? `No one called “${query}”.` : "No one in this group yet."}</p>}
+            {listed.length + listedSharers.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-sm text-slate-500">{q ? `No one called “${query}”.` : `No one in ${filter ? GROUPS.find((g) => g.key === filter)!.label : "this group"} yet.`}</p>
+                {!q && <button onClick={() => setSheet({ kind: "menu" })} className="mt-3 text-sm font-medium text-gold">+ Add someone</button>}
+              </div>
+            )}
             {/* room for the + button, so the last rows can scroll clear of it */}
             <div aria-hidden className="h-20" />
           </section>

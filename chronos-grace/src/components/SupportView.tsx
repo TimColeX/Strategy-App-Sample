@@ -92,7 +92,7 @@ export function SupportAsk({ line, hasAccount, onLater, onGive }: {
         <Mark width={40} height={40} />
         {line && <p className="mt-4 text-[13px] font-medium tracking-wide text-gold">{line}</p>}
         <p className={`${line ? "mt-2" : "mt-4"} max-w-[22rem] font-serif text-[21px] leading-snug text-star`}>
-          {APP_NAME} is free, made by a small team in Saskatchewan.
+          {APP_NAME} is free, and its heart always will be.
         </p>
         <p className="mt-2 max-w-[22rem] text-sm leading-relaxed text-slate-400">If it has blessed you, a gift keeps it shining.</p>
       </div>

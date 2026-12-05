@@ -1,10 +1,11 @@
 import { useEffect } from "react";
-import { COMPANY, TIP_AMOUNTS, tipLink, tipsReady, TipAmount } from "../lib/monetization";
+import { TIP_AMOUNTS, tipLink, tipsReady, TipAmount } from "../lib/monetization";
 import { APP_NAME } from "../lib/brand";
 import { track } from "../lib/events";
 import { linkWithGiver } from "../lib/gifts";
 import { Panel } from "./Panel";
 import { Mark } from "./icons";
+import { CompanyLink } from "./CompanyLink";
 
 /** Opens Stripe for a gift. Stripe returns to /#thank-you; the account id lets the gift light the heart. */
 function startTip(amount: TipAmount | "custom", source: string) {
@@ -51,7 +52,7 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
       )}
 
       <p className="mt-6 text-center text-xs leading-relaxed text-slate-500">
-        Amounts are in Canadian dollars. Each gift is a single payment, never a subscription. Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Tips support {COMPANY}, the company behind {APP_NAME}, and aren't tax-deductible.
+        Amounts are in Canadian dollars. Each gift is a single payment, never a subscription. Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Tips support <CompanyLink />, the company behind {APP_NAME}, and aren't tax-deductible.
       </p>
     </Panel>
   );

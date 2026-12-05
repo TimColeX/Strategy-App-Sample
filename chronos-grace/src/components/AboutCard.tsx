@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { fmt } from "../lib/dates";
 import { ANCHOR_VERSE, APP_NAME } from "../lib/brand";
-import { COMPANY } from "../lib/monetization";
+import { CompanyLink } from "./CompanyLink";
 import { IconClose, Mark } from "./icons";
 
 /** The About words: shared by the About card and the pages friends open from links. */
@@ -52,7 +52,7 @@ export function AboutCard({ dayNumber, onClose }: { dayNumber: number; onClose: 
           {ANCHOR_VERSE.text}
           <span className="mt-1 block font-sans text-[11px] not-italic tracking-[0.12em] text-gold">{ANCHOR_VERSE.ref.toUpperCase()}</span>
         </p>
-        <p className="mt-3 text-[11px] text-slate-500">{APP_NAME} by {COMPANY}</p>
+        <p className="mt-3 text-[11px] text-slate-500">{APP_NAME} by <CompanyLink /></p>
       </motion.div>
     </>
   );

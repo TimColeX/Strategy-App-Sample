@@ -12,6 +12,7 @@
 const env = import.meta.env;
 
 export const COMPANY = "RADARLADE Solutions";
+export const COMPANY_URL = "https://radarlade.com";
 
 export const TIP_AMOUNTS = [5, 10, 25] as const;
 export type TipAmount = (typeof TIP_AMOUNTS)[number];

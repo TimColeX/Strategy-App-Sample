@@ -8,7 +8,7 @@ import { formatPercent, streak, summary, useJourney } from "../lib/bibleProgress
 import { JourneySheet } from "./JourneySheet";
 import { AnimatePresence } from "framer-motion";
 import { APP_NAME } from "../lib/brand";
-import { COMPANY } from "../lib/monetization";
+import { CompanyLink } from "./CompanyLink";
 import type { UserProfile } from "../lib/storage";
 import { disableMorning, enableMorning, morningStatus, type MorningLine, type PushStatus } from "../lib/push";
 import { finish as finishPrompt } from "../lib/prompts";
@@ -198,7 +198,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
         <p className="pt-2 text-center text-[11px] text-slate-500">
           <a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener" className="underline underline-offset-2">Terms</a>
         </p>
-        <p className="text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
+        <p className="text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} <CompanyLink /></p>
       </div>
       <AnimatePresence>
         {giftOpen && gift && <GiftCard key="gift" gift={gift} onClose={() => setGiftOpen(false)} />}

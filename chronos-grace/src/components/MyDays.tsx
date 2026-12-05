@@ -112,7 +112,7 @@ export function MyDayEditor({ day, initialDate, birth, today, inclusive, onClose
     onSave({ id: day?.id ?? newId(), name: name.trim().slice(0, 60), date, ...(why.trim() ? { why: why.trim().slice(0, 140) } : {}) }, !day);
   };
   return (
-    <Panel title="A day that matters" onClose={onClose} rose>
+    <Panel title="A day I’m looking forward to" onClose={onClose} rose>
       <div className="space-y-5 pt-1">
         <label className="block">
           <span className="label">Name</span>

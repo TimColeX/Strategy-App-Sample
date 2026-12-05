@@ -13,6 +13,8 @@ import type { UserProfile } from "../lib/storage";
 import { disableMorning, enableMorning, morningStatus, type MorningLine, type PushStatus } from "../lib/push";
 import { finish as finishPrompt } from "../lib/prompts";
 import { Page } from "./Page";
+import { GiftCard, GiverHeart, giverLine } from "./GiverHeart";
+import { useGift } from "../lib/gifts";
 import { IconList } from "./icons";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
@@ -39,6 +41,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
   const [confirmReset, setConfirmReset] = useState(false);
+  const gift = useGift();
+  const [giftOpen, setGiftOpen] = useState(false);
   const [eraseText, setEraseText] = useState("");
   // Without an email nothing can be brought back: typing ERASE makes sure it's meant.
   const canErase = !!profile.email || eraseText.trim().toUpperCase() === "ERASE";
@@ -57,7 +61,9 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   }, [profile.email]);
 
   return (
-    <Page eyebrow="My Profile" title={profile.name ? profile.name : "You"} badge={<DayBadge day={dayNumber} />}>
+    <Page eyebrow="My Profile" badge={<DayBadge day={dayNumber} />}
+      title={<>{profile.name ? profile.name : "You"}<GiverHeart gift={gift} onOpen={() => setGiftOpen(true)} /></>}
+      subtitle={giverLine(gift) && <p className="mt-1.5 text-[13px] text-[#D9C2FF]">{giverLine(gift)}</p>}>
       <div className="space-y-5">
         <label className="block">
           <span className="label">First name</span>
@@ -150,6 +156,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
         <p className="pt-2 text-center text-[11px] text-slate-500">{APP_NAME} · © {new Date().getFullYear()} {COMPANY}</p>
       </div>
       <AnimatePresence>
+        {giftOpen && gift && <GiftCard key="gift" gift={gift} onClose={() => setGiftOpen(false)} />}
         {changingEmail && (
           <AccountGate key="change" profile={profile} title={profile.email ? "Change your email" : "Add your email"} onClose={() => setChangingEmail(false)}
             onDone={(p) => { onSave(p); setName(p.name); setChangingEmail(false); }} />

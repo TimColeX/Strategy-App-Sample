@@ -85,3 +85,12 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
   70%, 100% { transform: scale(1.45); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .star-pulse, .star-pulse::after { animation: none; } }
+
+/* Blessed Giver: the heart breathes with the sky (6 s) for the first week, then rests. */
+.giver-pulse { animation: giver-breathe 6s ease-in-out infinite; transform-origin: center; }
+.giver-still { filter: drop-shadow(0 0 4px rgba(185, 139, 255, 0.35)); opacity: 0.9; }
+@keyframes giver-breathe {
+  0%, 100% { transform: scale(0.92); filter: drop-shadow(0 0 3px rgba(185, 139, 255, 0.55)); }
+  50% { transform: scale(1.08); filter: drop-shadow(0 0 12px rgba(185, 139, 255, 0.95)); }
+}
+@media (prefers-reduced-motion: reduce) { .giver-pulse { animation: none; filter: drop-shadow(0 0 8px rgba(185, 139, 255, 0.8)); } }

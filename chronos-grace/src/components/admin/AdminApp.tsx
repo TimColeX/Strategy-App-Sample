@@ -1,7 +1,7 @@
 import { Dashboard } from "./Dashboard";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  adminDb, currentStaff, deleteContent, listContent, listLog, listStaff, requestRecording, saveContent, sendSignInLink, signOut, signedInEmail, upsertStaff,
+  adminDb, currentStaff, recordGift, deleteContent, listContent, listLog, listStaff, requestRecording, saveContent, sendSignInLink, signOut, signedInEmail, upsertStaff,
   type BlessingSlot, type ContentItem, type Kind, type LogEntry, type Staff, type Status,
 } from "../../lib/admin";
 import { loadChapter, parseRef, plain, refLabel, type Translation } from "../../lib/bible";
@@ -11,7 +11,7 @@ import { APP_NAME } from "../../lib/brand";
 import { DateField } from "../DateField";
 import { Mark } from "../icons";
 
-type Section = "dashboard" | "review" | "verse_pick" | "announcement" | "blessing_line" | "team" | "log";
+type Section = "dashboard" | "review" | "verse_pick" | "announcement" | "blessing_line" | "team" | "gifts" | "log";
 
 const SLOT_LABEL: Record<BlessingSlot, string> = {
   greeting: "Greeting", day: "Day line", prayer: "Prayer", milestone_prayer: "Milestone prayer", closing: "Closing",
@@ -142,6 +142,7 @@ function Console({ me }: { me: Staff }) {
     { key: "announcement", label: "Announcements" },
     { key: "blessing_line", label: "Blessings", adminOnly: true },
     { key: "team", label: "Team", adminOnly: true },
+    { key: "gifts", label: "Gifts", adminOnly: true },
     { key: "log", label: "Activity" },
   ];
 
@@ -172,6 +173,7 @@ function Console({ me }: { me: Staff }) {
       <div className={section === "dashboard" ? "" : "mx-auto max-w-3xl"}>
       {section === "dashboard" && isAdmin && <Dashboard />}
       {section === "team" && <Team staff={staff} me={me} onChange={reload} flash={flash} />}
+      {section === "gifts" && isAdmin && <Gifts flash={flash} />}
       {section === "log" && <Activity nameOf={nameOf} />}
 
       {(section === "verse_pick" || section === "announcement" || section === "blessing_line") && !editing && (
@@ -184,7 +186,7 @@ function Console({ me }: { me: Staff }) {
           onSaved={async () => { setEditing(null); await reload(); }} />
       )}
 
-      {section !== "team" && section !== "log" && section !== "dashboard" && !editing && (
+      {section !== "team" && section !== "gifts" && section !== "log" && section !== "dashboard" && !editing && (
         <ul className="space-y-3">
           {list.length === 0 && (
             <li className="rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-8 text-center text-sm text-slate-500">
@@ -482,5 +484,31 @@ function Activity({ nameOf }: { nameOf: (email: string) => string }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Record a gift made outside Stripe (a transfer, cash): the giver's app shows the violet heart and says thank you. */
+function Gifts({ flash }: { flash: (m: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!email.includes("@")) return flash("Enter the giver's email address.");
+    setBusy(true);
+    try {
+      const r = await recordGift(email, note);
+      if (r === "ok") { flash(`Recorded. ${email} will see the violet heart and hear a thank-you on their next blessing.`); setEmail(""); setNote(""); }
+      else flash("No ASTARiNUS account has that email. They need to add their email in the app first.");
+    } catch { flash("Couldn't record that gift."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={save} className="space-y-3 rounded-2xl border border-[#B98BFF]/25 bg-[#B98BFF]/[0.04] p-4">
+      <p className="text-sm text-slate-300">Record a gift made another way (a bank transfer, cash). The giver sees a violet heart beside their name, pulsing for a week, and hears a thank-you on their next blessing. Gifts through Stripe are recorded on their own.</p>
+      <input className="field" type="email" placeholder="The giver's email, as used in the app" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className="field" placeholder="Note for your records (optional), e.g. Transfer, 5 Dec" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} />
+      <button disabled={busy} className="btn-primary w-full sm:w-auto">Record gift</button>
+    </form>
   );
 }

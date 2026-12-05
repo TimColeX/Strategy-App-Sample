@@ -31,6 +31,7 @@ import { KeepSafePrompt } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
+import { GIFT_LINES, gaveRecently, markThanked, refreshGift, thanksDue, waitForGift } from "./lib/gifts";
 import { accountsAvailable, finishMove, loadCloudProfile, markSeen, saveCloudProfile, signedOutOfEmail } from "./lib/account";
 import { ConfirmAccount } from "./components/ConfirmAccount";
 import { supabase } from "./lib/supabase";
@@ -147,17 +148,20 @@ export default function App() {
   const [tipPrompt, setTipPrompt] = useState(false);
   const userStoppedBlessing = useRef(false);
   const offerSupport = (source: string) => {
-    if (!mayPromptForTip()) return;
+    if (!mayPromptForTip() || gaveRecently()) return;
     notePromptShown();
     track("tip_prompt_shown", { source });
     setTipPrompt(true);
   };
   useEffect(() => { noteFirstOpen(); }, []);
+  // A gift (from Stripe, or recorded by the admin) lights the heart and queues the spoken thank-you.
+  useEffect(() => { if (profile) void refreshGift().catch(() => {}); }, [!!profile]);
   // Stripe sends people back to #thank-you after a tip.
   useEffect(() => {
     if (location.hash === "#thank-you") {
       setOverlay({ kind: "thanks" });
       history.replaceState(null, "", location.pathname + location.search);
+      void waitForGift().catch(() => {}); // lights the heart once Stripe has told us
     }
   }, []);
   const reducedMotion = useReducedMotion();
@@ -242,6 +246,7 @@ export default function App() {
         }
         // Anything a guest account on this phone made, now carried to the email account.
         await finishMove();
+        await refreshGift().catch(() => null);
         // Then the Circle and the Bible.
         await syncBackup({ circle: circleRef.current, setCircle: replaceCircle });
       } catch { /* offline: try next time */ }
@@ -631,16 +636,26 @@ export default function App() {
     if (!speechSupported()) return flash("Spoken blessings aren't supported in this browser.");
     const { text, pieces } = dailyBlessing({ dayNumber, verse, milestoneToday, extra: published.blessingLines });
     setSpeaking("loading");
-    stopSpeech.current = speak(text, pulse, {
-      onStart: (recorded) => { setSpeaking("playing"); track("blessing_played", { recorded }); },
-      onEnd: () => {
-        setSpeaking("idle");
-        stopSpeech.current = null;
-        // Only after a blessing has been heard to the end, and a moment later, never mid-blessing.
-        if (!userStoppedBlessing.current) setTimeout(() => offerSupport("blessing"), 2500);
-      },
-      onUnavailable: () => { userStoppedBlessing.current = true; flash("The blessing couldn't play just now. Check your connection and try again."); },
-    }, pieces.map((p) => p.text));
+    // After a gift, the next blessing opens with a spoken thank-you, once.
+    const play = (thank: boolean) => {
+      let retried = false;
+      stopSpeech.current = speak(text, pulse, {
+        onStart: (recorded) => { setSpeaking("playing"); track("blessing_played", { recorded }); if (thank) markThanked(); },
+        onEnd: () => {
+          if (retried) return;
+          setSpeaking("idle");
+          stopSpeech.current = null;
+          // Only after a blessing has been heard to the end, and a moment later, never mid-blessing.
+          if (!userStoppedBlessing.current) setTimeout(() => offerSupport("blessing"), 2500);
+        },
+        onUnavailable: () => {
+          // The thank-you couldn't load: play the blessing without it, and thank them next time.
+          if (thank) { retried = true; queueMicrotask(() => play(false)); return; }
+          userStoppedBlessing.current = true; flash("The blessing couldn't play just now. Check your connection and try again.");
+        },
+      }, (thank ? [...GIFT_LINES, ...pieces] : pieces).map((p) => p.text));
+    };
+    play(thanksDue());
   };
 
   const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {

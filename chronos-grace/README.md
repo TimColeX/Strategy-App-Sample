@@ -139,6 +139,13 @@ Until those are set, Settings → Support ASTARiNUS says payments aren't connect
 
 **Events** (`src/lib/events.ts`): `tip_modal_opened`, `tip_checkout_started`, `tip_completed`, `tip_prompt_shown`, `tip_prompt_accepted`, `tip_prompt_dismissed`. They carry no names, dates or messages. They are logged on the device and, when Supabase is connected, written to the insert-only `app_events` table (migration `20261130000000_app_events.sql`).
 
+### Blessed Giver (thanking people who give)
+
+A gift puts a violet heart beside the giver's name on Profile: it pulses for 7 days with "Thank you for your gift ♥", then stays still for good with "Blessed Giver". Tapping it opens a card (date, 2 Corinthians 9:7). The next blessing opens once with a spoken thank-you and Hebrews 6:10 (recorded in both voices). Only the giver sees it; amounts are never shown. Givers aren't asked to give again for 30 days. (`src/lib/gifts.ts`, `src/components/GiverHeart.tsx`, migration `20261222000000_gifts.sql`.)
+
+- **Admin:** Gifts → record a gift by the giver's email (for transfers or cash).
+- **Stripe (off until set up):** the app adds `client_reference_id=<account>` to each Payment Link. In Stripe → Developers → Webhooks, add `https://<project-ref>.supabase.co/functions/v1/stripe-webhook` for `checkout.session.completed`, then `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...`. Until then the function answers 503 and records nothing.
+
 ### Cloud features (Supabase)
 
 These switch on automatically when the Supabase settings below are present. Without them, the app runs fully on-device.

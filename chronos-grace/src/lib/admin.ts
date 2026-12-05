@@ -145,3 +145,10 @@ export async function loadDashboard(): Promise<Dashboard> {
   if (error) throw error;
   return data as Dashboard;
 }
+
+/** Admin only: mark the account with this email as a Blessed Giver (a gift made outside Stripe). */
+export async function recordGift(email: string, note: string): Promise<"ok" | "not_found"> {
+  const { data, error } = await db().rpc("gift_record", { p_email: email.trim(), p_note: note.trim() || null });
+  if (error) throw error;
+  return data === "ok" ? "ok" : "not_found";
+}

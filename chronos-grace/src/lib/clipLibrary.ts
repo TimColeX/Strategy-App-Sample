@@ -3,6 +3,7 @@ import { SCRIPTURES } from "../data/scriptures";
 import { allMilestones } from "./milestones";
 import { milestonePiece, versePiece } from "./blessing";
 import { NEW_YEAR_LINES } from "./newYear";
+import { GIFT_LINES } from "./giftLines";
 
 /** Milestones are recorded up to this day (about 109 years). */
 export const MILESTONE_HORIZON = 40_000;
@@ -19,6 +20,7 @@ export function libraryPieces(extra: Line[] = []): Line[] {
     ...SCRIPTURES.map((s) => versePiece(s.ref, s.text)),
     ...allMilestones(MILESTONE_HORIZON).map(milestonePiece),
     ...NEW_YEAR_LINES,
+    ...GIFT_LINES,
     ...extra,
   ];
   const seen = new Set<string>();

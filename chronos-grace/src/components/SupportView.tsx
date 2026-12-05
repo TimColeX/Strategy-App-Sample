@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { COMPANY, TIP_AMOUNTS, tipLink, tipsReady, TipAmount } from "../lib/monetization";
 import { APP_NAME } from "../lib/brand";
 import { track } from "../lib/events";
+import { linkWithGiver } from "../lib/gifts";
 import { Panel } from "./Panel";
 import { Mark } from "./icons";
 
@@ -14,7 +15,8 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
     const url = tipLink(amount);
     if (!url) return;
     track("tip_checkout_started", { amount: String(amount), source });
-    window.location.href = url; // Stripe returns to /#thank-you after payment
+    // Stripe returns to /#thank-you after payment; the account id lets the gift light the heart.
+    void linkWithGiver(url).then((u) => { window.location.href = u; });
   };
 
   return (

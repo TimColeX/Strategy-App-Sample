@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blessed Giver mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,500&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#F5B041; --star:#FFF8E7; --violet:#B98BFF; --violet-soft:#D9C2FF; --bg:#05070F; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#0b0d16; color:#e2e8f0; font-family:'DM Sans',system-ui,sans-serif; padding:32px 16px 48px; }
+  h1 { font-family:Fraunces,Georgia,serif; font-weight:400; color:var(--star); text-align:center; font-size:28px; }
+  .sub { text-align:center; color:#94a3b8; font-size:14px; margin-top:6px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; justify-content:center; margin-top:28px; }
+  .col { width:300px; }
+  .cap { text-align:center; margin-bottom:12px; }
+  .cap b { display:block; color:var(--star); font-weight:600; font-size:15px; }
+  .cap span { color:#94a3b8; font-size:12.5px; }
+  .phone { width:300px; height:620px; border-radius:42px; border:1px solid rgba(255,255,255,.12); overflow:hidden; position:relative;
+    background: radial-gradient(120% 70% at 50% 10%, rgba(120,80,200,.28), transparent 60%), radial-gradient(80% 50% at 80% 90%, rgba(200,110,60,.18), transparent 60%), var(--bg); }
+  .phone::before { content:""; position:absolute; inset:0; backdrop-filter:blur(2px);
+    background-image: radial-gradient(1.2px 1.2px at 20% 30%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 70% 20%, #fff6 50%, transparent 51%), radial-gradient(1.4px 1.4px at 40% 70%, #ffd9a066 50%, transparent 51%), radial-gradient(1px 1px at 85% 60%, #fff5 50%, transparent 51%), radial-gradient(1px 1px at 10% 85%, #fff5 50%, transparent 51%); }
+  .inner { position:relative; padding:54px 20px 20px; }
+  .eyebrow { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--gold); }
+  .titleRow { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+  .name { display:flex; align-items:center; gap:10px; font-family:Fraunces,Georgia,serif; font-size:34px; color:var(--star); line-height:1; }
+  .badge { font-size:11.5px; color:#FFE7B0; border:1px solid rgba(245,176,65,.35); background:rgba(245,176,65,.08); border-radius:999px; padding:4px 10px; white-space:nowrap; }
+  .heart { width:22px; height:22px; flex-shrink:0; }
+  .heart path { fill:var(--violet); }
+  .pulse { animation:breathe 6s ease-in-out infinite; }
+  @keyframes breathe {
+    0%,100% { transform:scale(.92); filter:drop-shadow(0 0 3px rgba(185,139,255,.55)); }
+    50% { transform:scale(1.08); filter:drop-shadow(0 0 12px rgba(185,139,255,.95)); }
+  }
+  .still path { fill:var(--violet); opacity:.85; }
+  .still { filter:drop-shadow(0 0 4px rgba(185,139,255,.35)); }
+  .giver { margin-top:8px; font-size:12.5px; color:var(--violet-soft); display:flex; align-items:center; gap:6px; }
+  .label { font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:#94a3b8; margin-bottom:6px; }
+  .field { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.03); border-radius:16px; padding:12px 14px; color:#f1f5f9; font-size:15px; }
+  .stack > * + * { margin-top:16px; }
+  .card { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.03); border-radius:16px; padding:12px 14px; }
+  .card small { display:block; color:#64748b; font-size:12px; }
+  .ok { margin-top:4px; font-size:12px; color:#9FD9B4; display:flex; gap:6px; align-items:center; }
+  .ok i { width:6px; height:6px; border-radius:50%; background:#6FCF97; display:inline-block; }
+  .tab { position:absolute; left:14px; right:14px; bottom:14px; height:58px; border-radius:22px; background:rgba(20,24,40,.8); border:1px solid rgba(255,255,255,.08); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:#64748b; }
+  .tab .on { color:var(--gold); }
+  /* gift sheet */
+  .dim { position:absolute; inset:0; background:rgba(4,6,12,.55); }
+  .sheet { position:absolute; left:10px; right:10px; bottom:10px; border-radius:28px; border:1px solid rgba(185,139,255,.3); background:rgba(16,14,32,.97); padding:22px 20px 18px; text-align:center; }
+  .bigHeart { width:56px; height:56px; margin:0 auto; }
+  .sheet h3 { font-family:Fraunces,Georgia,serif; font-weight:400; color:var(--star); font-size:24px; margin-top:12px; }
+  .sheet .when { color:var(--violet-soft); font-size:13px; margin-top:4px; }
+  .verse { font-family:Fraunces,Georgia,serif; font-style:italic; color:#EDE3FF; font-size:16px; line-height:1.45; margin-top:16px; }
+  .ref { color:#94a3b8; font-size:12px; margin-top:6px; }
+  .note { color:#94a3b8; font-size:12.5px; margin-top:14px; line-height:1.45; }
+  .btn { margin-top:16px; height:44px; border-radius:999px; background:linear-gradient(#f7c766,#e9a23b); color:#2a1a05; font-weight:600; font-size:14px; display:flex; align-items:center; justify-content:center; }
+  /* home spoken */
+  .homeCard { position:absolute; left:16px; right:16px; bottom:90px; border-radius:24px; border:1px solid rgba(185,139,255,.35); background:rgba(14,12,30,.82); padding:16px 16px 14px; }
+  .speaking { display:flex; align-items:center; gap:8px; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--violet-soft); }
+  .bars { display:flex; gap:3px; align-items:flex-end; height:14px; }
+  .bars i { width:3px; background:var(--violet); border-radius:2px; animation:bar 1s ease-in-out infinite; }
+  .bars i:nth-child(2){animation-delay:.2s} .bars i:nth-child(3){animation-delay:.4s} .bars i:nth-child(4){animation-delay:.1s}
+  @keyframes bar { 0%,100%{height:4px} 50%{height:14px} }
+  .spoken { font-family:Fraunces,Georgia,serif; color:var(--star); font-size:17px; line-height:1.4; margin-top:10px; }
+  .spoken em { color:#EDE3FF; }
+  .cluster { position:absolute; left:50%; top:200px; width:200px; height:200px; transform:translate(-50%,-50%); border-radius:50%;
+    background: radial-gradient(circle, rgba(255,220,160,.9) 0 3%, rgba(255,170,120,.45) 10%, rgba(185,139,255,.35) 30%, rgba(90,120,255,.15) 50%, transparent 68%);
+    animation:glow 6s ease-in-out infinite; }
+  @keyframes glow { 0%,100%{opacity:.85} 50%{opacity:1} }
+  .ring { position:absolute; left:50%; top:200px; width:240px; height:240px; transform:translate(-50%,-50%); border-radius:50%; border:1.5px solid rgba(185,139,255,.6); animation:ripple 4s ease-out infinite; }
+  @keyframes ripple { 0%{width:60px;height:60px;opacity:.9} 100%{width:320px;height:320px;opacity:0} }
+  .day { position:absolute; top:52px; left:0; right:0; text-align:center; }
+  .day b { display:block; font-family:Fraunces,Georgia,serif; font-weight:400; font-size:30px; color:var(--star); }
+  .day span { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--gold); }
+  .legend { max-width:960px; margin:36px auto 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .legend div { border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px 14px; font-size:13px; color:#cbd5e1; }
+  .legend b { color:var(--star); display:block; margin-bottom:3px; }
+  @media (prefers-reduced-motion: reduce) { .pulse,.bars i,.ring,.cluster { animation:none; } }
+</style>
+</head>
+<body>
+<h1>Blessed Giver</h1>
+<p class="sub">Mockup · not built · the heart is violet from the sky's nebula and breathes with the stars</p>
+
+<div class="row">
+  <!-- 1. Next play: spoken thank-you -->
+  <div class="col">
+    <div class="cap"><b>1 · The next blessing</b><span>Spoken once, then the daily blessing carries on</span></div>
+    <div class="phone">
+      <div class="day"><span>Today</span><b>Day 13,415</b></div>
+      <div class="cluster"></div><div class="ring"></div>
+      <div class="homeCard">
+        <div class="speaking"><span class="bars"><i></i><i></i><i></i><i></i></span>Speaking</div>
+        <p class="spoken">“Beloved, thank you for your gift. It helps carry the Word to many. May the Lord bless you and keep you, and remember your kindness.”</p>
+        <p class="spoken" style="font-size:14.5px;margin-top:10px"><em>“For God is not unrighteous to forget your work and labour of love.”</em></p>
+        <p class="ref">Hebrews 6:10</p>
+      </div>
+      <div class="tab"><span class="on">Home</span><span>Bible</span><span>Circle</span><span>Profile</span></div>
+    </div>
+  </div>
+
+  <!-- 2. First week -->
+  <div class="col">
+    <div class="cap"><b>2 · The first 7 days</b><span>Heart pulses · “Thank you for your gift”</span></div>
+    <div class="phone"><div class="inner">
+      <div class="eyebrow">My Profile</div>
+      <div class="titleRow">
+        <div class="name">Grace
+          <svg class="heart pulse" viewBox="0 0 24 24" aria-label="Blessed Giver"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>
+        </div>
+        <span class="badge">✦ Day 13,415</span>
+      </div>
+      <div class="giver">Thank you for your gift ♥</div>
+      <div class="stack" style="margin-top:20px">
+        <div><div class="label">First name</div><div class="field">Grace</div></div>
+        <div class="card"><div class="label" style="margin-bottom:2px">Email</div><div>grace@example.com</div><div class="ok"><i></i>Signed in · Circle and Bible backed up</div></div>
+        <div class="card">My milestones<small>Every milestone in your life, past and upcoming</small></div>
+      </div>
+    </div>
+    <div class="tab"><span>Home</span><span>Bible</span><span>Circle</span><span class="on">Profile</span></div></div>
+  </div>
+
+  <!-- 3. After the week -->
+  <div class="col">
+    <div class="cap"><b>3 · After the week, for good</b><span>Still heart · “Blessed Giver”</span></div>
+    <div class="phone"><div class="inner">
+      <div class="eyebrow">My Profile</div>
+      <div class="titleRow">
+        <div class="name">Grace
+          <svg class="heart still" viewBox="0 0 24 24" aria-label="Blessed Giver"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>
+        </div>
+        <span class="badge">✦ Day 13,422</span>
+      </div>
+      <div class="giver">Blessed Giver</div>
+      <div class="stack" style="margin-top:20px">
+        <div><div class="label">First name</div><div class="field">Grace</div></div>
+        <div class="card"><div class="label" style="margin-bottom:2px">Email</div><div>grace@example.com</div><div class="ok"><i></i>Signed in · Circle and Bible backed up</div></div>
+        <div class="card">My milestones<small>Every milestone in your life, past and upcoming</small></div>
+      </div>
+    </div>
+    <div class="tab"><span>Home</span><span>Bible</span><span>Circle</span><span class="on">Profile</span></div></div>
+  </div>
+
+  <!-- 4. Tapping the heart -->
+  <div class="col">
+    <div class="cap"><b>4 · Tapping the heart</b><span>A small private card, any time</span></div>
+    <div class="phone"><div class="inner">
+      <div class="eyebrow">My Profile</div>
+      <div class="titleRow"><div class="name">Grace</div><span class="badge">✦ Day 13,422</span></div>
+    </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <svg class="bigHeart pulse" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z" fill="#B98BFF"/></svg>
+        <h3>Blessed Giver</h3>
+        <p class="when">Given with love on 5 December 2026</p>
+        <p class="verse">“Every man according as he purposeth in his heart, so let him give… for God loveth a cheerful giver.”</p>
+        <p class="ref">2 Corinthians 9:7</p>
+        <p class="note">Only you can see this. Thank you for helping ASTARiNUS carry the Word to many.</p>
+        <div class="btn">Thank you</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <div><b>Spoken thank-you</b>Once, on the next play after a gift. Recorded once in both voices.</div>
+  <div><b>Pulsing heart</b>7 days, breathing with the sky (6 seconds), then still for good.</div>
+  <div><b>Small print</b>“Thank you for your gift ♥” for 7 days, then “Blessed Giver” for good.</div>
+  <div><b>Private</b>Only the giver sees it. Never in the Circle, never an amount. A new gift restarts the week.</div>
+</div>
+</body>
+</html>

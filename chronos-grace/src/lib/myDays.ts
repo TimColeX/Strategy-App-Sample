@@ -56,9 +56,10 @@ export function useMyDays(): MyDay[] {
 export const newId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Days still to come, today included (soonest first). */
-export const upcoming = (days: MyDay[], today: YMD) => days.filter((d) => d.date >= toISO(today));
+/** Days ahead (today included), soonest first, whatever order they were saved or synced in. */
+export const upcoming = (days: MyDay[], today: YMD) => days.filter((d) => d.date >= toISO(today)).sort((a, b) => a.date.localeCompare(b.date));
 /** Days that have passed (most recent first). */
-export const memories = (days: MyDay[], today: YMD) => days.filter((d) => d.date < toISO(today)).reverse();
+export const memories = (days: MyDay[], today: YMD) => days.filter((d) => d.date < toISO(today)).sort((a, b) => b.date.localeCompare(a.date));
 
 export const daysUntil = (d: MyDay, today: YMD) => diffDays(today, parseISODate(d.date)!);
 

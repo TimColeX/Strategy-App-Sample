@@ -12,6 +12,7 @@ describe("days that matter", () => {
     expect(upcoming([grad, soon, wedding], today).map((d) => d.id)).toEqual(["c", "a"]);
     expect(memories([grad, soon, wedding], today).map((d) => d.id)).toEqual(["b"]);
     expect(upcoming([{ ...soon, date: "2026-12-02" }], today)).toHaveLength(1); // today still counts
+    expect(upcoming([wedding, grad, soon], today).map((d) => d.id)).toEqual(upcoming([grad, soon, wedding], today).map((d) => d.id)); // soonest first, whatever the order
   });
   it("picks a verse from the name", () => {
     expect(verseForDay("Our wedding").ref).toMatch(/Ecclesiastes/);

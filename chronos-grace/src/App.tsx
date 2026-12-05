@@ -54,7 +54,7 @@ import { bookName } from "./lib/bible";
 import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
-import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
+import { MyDayEditor, MyDaySheet, MyDaysCard, MyDaysList, RoseDot } from "./components/MyDays";
 import { chaptersOnDay, lastBibleMilestone, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
@@ -135,6 +135,7 @@ export default function App() {
   const [landedOn, setLandedOn] = useState<string | null>(null);
   const [wordIntro, setWordIntro] = useState(false);
   const [wordCal, setWordCal] = useState(false);
+  const [daysList, setDaysList] = useState(false);
   // New Year: the moment (which year it welcomes), and the last-seconds countdown on 31 December.
   const [newYear, setNewYear] = useState<number | null>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
@@ -343,6 +344,8 @@ export default function App() {
   const dayIdx = (d: MyDay) => (birth ? diffDays(birth, parseISODate(d.date)!) : -1);
   const todayDay = todaysDay(myDays, today);
   const nextDay = upcoming(myDays, today)[0];
+  /** Every day ahead for the Home pill's list: today's first, then soonest first. */
+  const aheadDays = todayDay ? [todayDay, ...upcoming(myDays, today).filter((d) => d.id !== todayDay.id)] : upcoming(myDays, today);
   const personalIndices = useMemo(() => upcoming(myDays, today).map(dayIdx).filter((i) => i > todayIndex && i < total),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [myDays, todayISO, profile?.birthDate, total]);
@@ -516,7 +519,7 @@ export default function App() {
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
   busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || keepSafe
-    || !!daySheet || !!dayEdit || !!wordDay || wordCal || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
+    || !!daySheet || !!dayEdit || !!wordDay || wordCal || daysList || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
   // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
   const prevTab = useRef(tab);
   useEffect(() => {
@@ -535,7 +538,7 @@ export default function App() {
     return () => { clearTimeout(t); document.removeEventListener("visibilitychange", onShow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
-  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !wordCal && !flight && !wordIntro && !flightDue && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
+  const canVisit = !!profile && tab === "home" && !daySheet && !dayEdit && !wordDay && !wordCal && !daysList && !flight && !wordIntro && !flightDue && !bibleMoment && !newYear && countdownSec === null && !found && view === "lifetime" && !searchOpen && !aboutOpen && !overlay && !expanded
     && speaking === "idle" && !reducedMotion && !touring && !justOnboarded && !needsAccount && todayIndex >= 0;
   useEffect(() => {
     if (!canVisit) return;
@@ -1040,12 +1043,15 @@ export default function App() {
                   {(todayDay ?? nextDay) && (() => {
                     const d = (todayDay ?? nextDay)!;
                     const n = diffDays(today, parseISODate(d.date)!);
+                    const more = aheadDays.length - 1;
                     return (
                       <div className="mb-2 flex justify-center">
-                        <button onClick={() => openMyDay(d)} aria-label={`${d.name}, ${countdown(n)}`}
+                        <button onClick={() => (more > 0 ? setDaysList(true) : openMyDay(d))}
+                          aria-label={`${d.name}, ${n === 0 ? "today" : countdown(n)}${more > 0 ? `, and ${more} more. See all your days` : ""}`}
                           className="inline-flex h-[34px] max-w-full items-center gap-2 rounded-full border border-[#FFBEAA]/40 bg-[rgba(40,22,28,0.7)] px-3.5 text-[13px] font-medium text-[#FFD3C4] backdrop-blur">
                           <RoseDot size={8} />
                           <span className="truncate">{n === 0 ? `Today · ${d.name}` : `${d.name} · ${countdown(n)}`}</span>
+                          {more > 0 && <span className="-mr-1.5 shrink-0 rounded-full bg-[#FFBEAA]/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#FFE4DA]">+{more}</span>}
                         </button>
                       </div>
                     );
@@ -1224,6 +1230,10 @@ export default function App() {
               const d = birth && parseISODate(iso);
               if (d) scene.current?.focus(diffDays(birth, d), true);
             }} />
+        )}
+        {daysList && birth && (
+          <MyDaysList key="dlist" days={aheadDays} birth={birth} today={today} inclusive={inclusive}
+            onClose={() => setDaysList(false)} onOpen={(d) => { setDaysList(false); openMyDay(d); }} />
         )}
         {wordIntro && (
           <WordIntro key="wintro" onClose={() => { markWordIntroSeen(); setWordIntro(false); }}

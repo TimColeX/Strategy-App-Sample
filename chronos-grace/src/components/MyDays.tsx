@@ -213,3 +213,32 @@ export function MyDaySheet({ day, birth, today, inclusive, onClose, onEdit, onDe
     </Panel>
   );
 }
+
+/** From the Home pill: all the days ahead (today's first, if one is today), soonest first. */
+export function MyDaysList({ days, birth, today, inclusive, onOpen, onClose }: {
+  days: MyDay[]; birth: YMD; today: YMD; inclusive: boolean; onOpen: (d: MyDay) => void; onClose: () => void;
+}) {
+  return (
+    <Panel title="Days I'm looking forward to" rose onClose={onClose}>
+      <ul className="pt-1">
+        {days.map((d, i) => {
+          const ymd = parseISODate(d.date)!, n = daysUntil(d, today);
+          return (
+            <li key={d.id} className={i ? "border-t border-white/[0.06]" : ""}>
+              <button onClick={() => onOpen(d)} className="flex min-h-[64px] w-full items-center gap-3 text-left">
+                <span className="mx-2"><RoseDot /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15.5px] text-slate-100">{d.name}</span>
+                  <span className="mt-0.5 block text-[12.5px] text-slate-400">{short(ymd)} · Day {fmt(daysLived(birth, ymd, inclusive))}</span>
+                </span>
+                <span className="shrink-0 text-[12.5px] text-[#FFD3C4]">{n === 0 ? "Today" : countShort(n)}</span>
+                <span aria-hidden className="shrink-0 text-slate-500">›</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-center text-xs text-slate-500">Tap a day to fly to its star.</p>
+    </Panel>
+  );
+}

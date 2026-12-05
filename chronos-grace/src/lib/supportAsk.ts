@@ -104,12 +104,11 @@ export function markNotNow() { const s = loadAsk(); s.notNows += 1; save(s); }
 export function markAccepted() { const s = loadAsk(); s.notNows = 0; save(s); }
 
 /** The personal line on the card, or null when there's nothing warm to say yet. */
-export function personalLine(appName: string, s = loadAsk(), now = new Date()): string | null {
+export function personalLine(s = loadAsk(), now = new Date()): string | null {
   const monthAgo = now.getTime() - 30 * DAY;
-  const sent = s.blessings.filter((t) => t > monthAgo).length;
-  if (sent >= 3) return `You've sent ${sent} blessings to your Circle this month.`;
   const days = s.days.filter((d) => new Date(d).getTime() > monthAgo).length;
-  if (days >= 5) return `You've opened ${appName} on ${days} days this month.`;
+  if (days >= 5) return `You've opened this app ${days} days this month.`;
+  const sent = s.blessings.filter((t) => t > monthAgo).length;
   if (sent >= 1) return `You've sent ${sent === 1 ? "a blessing" : `${sent} blessings`} to your Circle this month.`;
   return null;
 }

@@ -155,7 +155,7 @@ export default function App() {
     if (!askDue({ ready: tipsReady(), online: navigator.onLine, firstOpenAt: firstOpenAt(), lastGiftAt: lastGiftAt(), promptedToday: promptedToday() })) return;
     markAsked(); markShown(); // counts as today's one prompt
     track("tip_prompt_shown", { source });
-    setOverlay({ kind: "ask", source, line: personalLine(APP_NAME) });
+    setOverlay({ kind: "ask", source, line: personalLine() });
   };
   useEffect(() => { noteFirstOpen(); noteDayUsed(); }, []);
   // Time in the app, only while it's on screen; and each day it's used.

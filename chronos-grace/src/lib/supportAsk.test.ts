@@ -54,10 +54,10 @@ describe("support ask", () => {
 
   it("says something personal when there's something to say", () => {
     const now = new Date(T0 + 6 * DAY);
-    expect(personalLine("aSTARinUS", loadAsk(), now)).toBeNull();
-    useFor(6);
-    expect(personalLine("aSTARinUS", loadAsk(), now)).toBe("You've opened aSTARinUS on 6 days this month.");
+    expect(personalLine(loadAsk(), now)).toBeNull();
     for (let i = 0; i < 3; i++) noteBlessingSent(now.getTime() - DAY);
-    expect(personalLine("aSTARinUS", loadAsk(), now)).toBe("You've sent 3 blessings to your Circle this month.");
+    expect(personalLine(loadAsk(), now)).toBe("You've sent 3 blessings to your Circle this month."); // few days yet
+    useFor(6);
+    expect(personalLine(loadAsk(), now)).toBe("You've opened this app 6 days this month.");
   });
 });

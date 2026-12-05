@@ -74,7 +74,7 @@ export function ThankYouView({ onClose }: { onClose: () => void }) {
 
 /**
  * The gentle ask, shown now and then at a quiet moment (timing in supportAsk.ts).
- * Smaller than the Support page: one warm line, three amounts, and "Maybe later".
+ * Smaller than the Support page: two short lines, three amounts, and "Maybe later".
  */
 export function SupportAsk({ line, hasAccount, onLater, onGive }: {
   /** Something personal ("You've opened … on 12 days this month"), if there is one. */
@@ -88,13 +88,9 @@ export function SupportAsk({ line, hasAccount, onLater, onGive }: {
   const go = (amount: TipAmount | "custom") => { onGive(); startTip(amount, "ask"); };
   return (
     <Panel title={`Support ${APP_NAME}`} onClose={onLater}>
-      <div className="flex flex-col items-center pt-1 text-center">
-        <Mark width={40} height={40} />
-        {line && <p className="mt-4 text-[13px] font-medium tracking-wide text-gold">{line}</p>}
-        <p className={`${line ? "mt-2" : "mt-4"} max-w-[22rem] font-serif text-[21px] leading-snug text-star`}>
-          {APP_NAME} is free, and its heart always will be.
-        </p>
-        <p className="mt-2 max-w-[22rem] text-sm leading-relaxed text-slate-400">If it has blessed you, a gift keeps it shining.</p>
+      <div className="pt-1 text-center">
+        {line && <p className="text-[13px] font-medium tracking-wide text-gold">{line}</p>}
+        <p className={`${line ? "mt-2" : ""} font-serif text-[19px] leading-snug text-star [text-wrap:balance]`}>If it has blessed you, a gift keeps it shining.</p>
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-2">

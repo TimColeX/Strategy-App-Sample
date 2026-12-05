@@ -81,7 +81,7 @@ export async function loadCircleJourneys(force = false) {
 
 /** Turn Read Together on or off (both directions: off also hides theirs). */
 export async function setReadTogether(on: boolean) {
-  if (!supabase) throw new Error("Needs the ASTARiNUS cloud");
+  if (!supabase) throw new Error("Needs the aSTARinUS cloud");
   await ensureSession();
   set(ASKED_KEY, "1");
   if (on) {

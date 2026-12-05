@@ -16,7 +16,7 @@ export interface Card {
 export interface Signature { id: string; name: string; created_at: string }
 
 const need = () => {
-  if (!supabase) throw new Error("Signed cards need the ASTARiNUS cloud.");
+  if (!supabase) throw new Error("Signed cards need the aSTARinUS cloud.");
   return supabase;
 };
 export const cardsAvailable = () => !!supabase;

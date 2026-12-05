@@ -266,8 +266,8 @@ function MorningVerse({ lines, flash }: { lines: () => MorningLine[]; flash: (m:
     <div>
       <span className="block text-slate-100">Morning verse</span>
       <span className="block text-xs text-slate-500">{state.status === "denied"
-        ? "Notifications are blocked for ASTARiNUS. Allow them in your phone's settings."
-        : "On iPhone, add ASTARiNUS to your Home Screen first (Share, then Add to Home Screen), then open it from there."}</span>
+        ? "Notifications are blocked for aSTARinUS. Allow them in your phone's settings."
+        : "On iPhone, add aSTARinUS to your Home Screen first (Share, then Add to Home Screen), then open it from there."}</span>
     </div>
   );
   return (

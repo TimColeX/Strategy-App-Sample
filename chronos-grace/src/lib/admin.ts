@@ -36,7 +36,7 @@ export interface ContentItem {
 export interface LogEntry { id: number; content_id: string | null; actor: string; action: string; detail: { kind?: string; payload?: ContentItem["payload"] }; at: string }
 
 const db = () => {
-  if (!adminDb) throw new Error("The admin needs the ASTARiNUS cloud (Supabase) to be connected.");
+  if (!adminDb) throw new Error("The admin needs the aSTARinUS cloud (Supabase) to be connected.");
   return adminDb;
 };
 

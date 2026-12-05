@@ -1,4 +1,4 @@
--- Blessed Giver: a gift to ASTARiNUS puts a violet heart beside the giver's name
+-- Blessed Giver: a gift to aSTARinUS puts a violet heart beside the giver's name
 -- (pulsing for a week, then still for good) and a spoken thank-you on their next
 -- blessing. Only the giver ever sees it; amounts are never shown in the app.
 --

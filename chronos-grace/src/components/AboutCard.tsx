@@ -25,7 +25,7 @@ export function AboutText({ dayNumber = 0, livedLabel = "you have lived" }: { da
   );
 }
 
-/** What ASTARiNUS is, unfolding from the gold mark at the top left. */
+/** What aSTARinUS is, unfolding from the gold mark at the top left. */
 export function AboutCard({ dayNumber, onClose }: { dayNumber: number; onClose: () => void }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();

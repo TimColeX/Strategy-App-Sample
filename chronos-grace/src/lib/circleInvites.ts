@@ -6,7 +6,7 @@ import { ensureSession, supabase } from "./supabase";
  * month, day, and whether today is one of their milestone days.
  */
 const need = () => {
-  if (!supabase) throw new Error("Invites need the ASTARiNUS cloud to be connected.");
+  if (!supabase) throw new Error("Invites need the aSTARinUS cloud to be connected.");
   return supabase;
 };
 

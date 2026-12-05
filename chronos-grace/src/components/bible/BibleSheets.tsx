@@ -265,11 +265,11 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           ) : (
-            <p className="text-[14px] text-slate-200">{s.t === "web" ? "Winfred W. Henson" : "The ASTARiNUS voice"}</p>
+            <p className="text-[14px] text-slate-200">{s.t === "web" ? "Winfred W. Henson" : "The aSTARinUS voice"}</p>
           )}
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
             {s.t === "kjv"
-              ? "The whole King James Bible, read in the ASTARiNUS voice, with each verse lit as it's read. Choose a female or male voice below."
+              ? "The whole King James Bible, read in the aSTARinUS voice, with each verse lit as it's read. Choose a female or male voice below."
               : s.t === "web"
                 ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
                 : "Human narrators read the Berean Standard Bible, streamed free from openbible.com."}

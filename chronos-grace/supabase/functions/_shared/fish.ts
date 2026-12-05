@@ -1,7 +1,7 @@
 // Shared Fish Audio call. Fish bills per UTF-8 byte of input text ($15 per
 // million bytes for s2.1-pro / s2-pro / s1 at the time of writing; s1 retires
 // 31 Dec 2026). The default is the free model, s2.1-pro-free ($0), whose terms
-// limit it to non-commercial use: fine while ASTARiNUS is being built and
+// limit it to non-commercial use: fine while aSTARinUS is being built and
 // tested. Before charging or launching publicly, set the FISH_MODEL secret to
 // a paid model (e.g. s2.1-pro) and re-record anything made with the free one.
 export const FISH_MODEL = Deno.env.get("FISH_MODEL") ?? "s2.1-pro-free";

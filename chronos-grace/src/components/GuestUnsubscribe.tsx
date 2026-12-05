@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { unsubscribe } from "../lib/account";
 import { APP_NAME } from "../lib/brand";
+import { Wordmark } from "./Wordmark";
 import { Mark } from "./icons";
 
 const NAMES: Record<string, string> = {
@@ -17,7 +18,7 @@ export function GuestUnsubscribe({ token, kind }: { token: string; kind: string 
   return (
     <main className="grid min-h-[100dvh] place-items-center bg-obsidian px-6 text-center text-slate-100">
       <div className="max-w-sm">
-        <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] tracking-[0.3em] text-gold/80">{APP_NAME}</span></div>
+        <div className="flex items-center justify-center gap-2"><Mark /><Wordmark className="text-[12px] tracking-[0.3em]" /></div>
         {state === "working" && <p className="mt-10 text-slate-400">One moment…</p>}
         {state === "done" && (
           <>

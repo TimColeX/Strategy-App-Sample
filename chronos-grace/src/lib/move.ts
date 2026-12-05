@@ -2,7 +2,7 @@
  * Moving from the old address (daystarius.pages.dev) to astarinus.com.
  *
  * Phones keep each website's data separately, so "Move" carries this
- * device's ASTARiNUS data across in the link itself: the part after "#",
+ * device's aSTARinUS data across in the link itself: the part after "#",
  * which browsers never send to any server. The new address saves it and
  * removes it from the address bar straight away.
  */
@@ -69,7 +69,7 @@ export function importFromLink(): boolean {
   try {
     const parsed = JSON.parse(fromB64(m[1])) as { v: number; data: Record<string, string> };
     const here = localStorage.getItem("chronos-grace:profile");
-    const ok = !here || window.confirm("This phone already has ASTARiNUS days at astarinus.com. Replace them with the ones you're moving?");
+    const ok = !here || window.confirm("This phone already has aSTARinUS days at astarinus.com. Replace them with the ones you're moving?");
     if (ok) {
       for (const [k, v] of Object.entries(parsed.data ?? {})) if (OURS.test(k) && !SKIP.has(k)) localStorage.setItem(k, v);
       localStorage.setItem(JUST_MOVED, "1");

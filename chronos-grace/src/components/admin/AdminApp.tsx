@@ -8,6 +8,7 @@ import { loadChapter, parseRef, plain, refLabel, type Translation } from "../../
 import { formatDate, localToday, parseISODate, toISO } from "../../lib/dates";
 import { pickVoice } from "../../lib/speech";
 import { APP_NAME } from "../../lib/brand";
+import { Wordmark } from "../Wordmark";
 import { DateField } from "../DateField";
 import { Mark } from "../icons";
 
@@ -62,7 +63,7 @@ export function AdminApp() {
         <header className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Mark />
-            <span className="text-[11px] font-medium tracking-[0.3em] text-gold/80">{APP_NAME} · Admin</span>
+            <span className="text-[12px] font-medium tracking-[0.3em]"><Wordmark /><span className="text-gold/80"> · Admin</span></span>
           </div>
           {state === "ready" && me && (
             <div className="flex items-center gap-3 text-xs text-slate-400">
@@ -499,7 +500,7 @@ function Gifts({ flash }: { flash: (m: string) => void }) {
     try {
       const r = await recordGift(email, note);
       if (r === "ok") { flash(`Recorded. ${email} will see the violet heart and hear a thank-you on their next blessing.`); setEmail(""); setNote(""); }
-      else flash("No ASTARiNUS account has that email. They need to add their email in the app first.");
+      else flash("No aSTARinUS account has that email. They need to add their email in the app first.");
     } catch { flash("Couldn't record that gift."); }
     finally { setBusy(false); }
   };

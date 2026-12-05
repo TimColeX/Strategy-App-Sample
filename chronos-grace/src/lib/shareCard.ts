@@ -9,6 +9,18 @@ import { ANCHOR_VERSE, APP_NAME } from "./brand";
 const W = 1080;
 const H = 1920;
 
+/** The two-tone wordmark, centred on x: "a" and "in" in soft gold (light), STAR and US in star-white. */
+function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, spacing: number) {
+  const parts: [string, boolean][] = [["a", true], ["STAR", false], ["in", true], ["US", false]];
+  ctx.letterSpacing = `${spacing}px`;
+  const font = (soft: boolean) => `${soft ? 300 : 500} ${size}px 'DM Sans', sans-serif`;
+  const widths = parts.map(([t, soft]) => { ctx.font = font(soft); return ctx.measureText(t).width; });
+  let cx = x - (widths.reduce((a, b) => a + b, 0) - spacing) / 2;
+  const align = ctx.textAlign; ctx.textAlign = "left";
+  parts.forEach(([t, soft], i) => { ctx.font = font(soft); ctx.fillStyle = soft ? "#E8C98A" : "#FFF8E7"; ctx.fillText(t, cx, y); cx += widths[i]; });
+  ctx.textAlign = align;
+}
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/);
   const lines: string[] = [];
@@ -99,10 +111,7 @@ export async function renderShareCard(opts: {
   ctx.fillRect(0, H * 0.5, W, H * 0.5);
 
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(245,176,65,0.85)";
-  ctx.font = "500 30px 'DM Sans', sans-serif";
-  ctx.letterSpacing = "10px";
-  ctx.fillText(APP_NAME, W / 2, 120);
+  drawWordmark(ctx, W / 2, 120, 30, 10);
 
   const m = opts.milestone;
   const showCount = opts.showCount !== false;
@@ -373,10 +382,7 @@ export async function renderVerseCard(opts: { text: string; reference: string; t
   }
 
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(245,176,65,0.85)";
-  ctx.font = "500 30px 'DM Sans', sans-serif";
-  ctx.letterSpacing = "10px";
-  ctx.fillText(APP_NAME, W / 2, 150);
+  drawWordmark(ctx, W / 2, 150, 30, 10);
   if (opts.dedication) {
     ctx.letterSpacing = "0px";
     ctx.fillStyle = "rgba(232,213,168,0.9)";

@@ -1,4 +1,4 @@
--- ASTARiNUS admin: staff (admin + invited pastors) write content; only the
+-- aSTARinUS admin: staff (admin + invited pastors) write content; only the
 -- admin approves. The app reads approved content through one function.
 --
 -- Bootstrap the first admin once, in the SQL editor:

@@ -3,13 +3,14 @@ import { FormEvent, useState } from "react";
 import { localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { DateField } from "./DateField";
 import { APP_NAME } from "../lib/brand";
+import { Wordmark } from "./Wordmark";
 import { accountsAvailable, EMAIL_RE, loadCloudProfile, type CodeMode } from "../lib/account";
 import type { UserProfile } from "../lib/storage";
 import { EmailCode } from "./EmailCode";
 
 /**
  * First run: birth date and first name, and an optional email (confirmed with
- * a 6-digit code). Without an email, "Keep your stars safe" offers it later. "Already use ASTARiNUS?" signs in with an email
+ * a 6-digit code). Without an email, "Keep your stars safe" offers it later. "Already use aSTARinUS?" signs in with an email
  * code and brings the profile back from the cloud.
  * Without the cloud (a local preview), only the birth date and name are asked.
  */
@@ -52,7 +53,7 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
       animate={{ opacity: 1, y: 0, transition: { delay: 1.2, duration: 1.2 } }}
       exit={{ opacity: 0, y: 40, transition: { duration: 0.6 } }}
     >
-      <p className="mb-3 text-center text-[11px] font-medium tracking-[0.35em] text-gold/80">{APP_NAME}</p>
+      <p className="mb-3 text-center text-[12px] font-medium tracking-[0.35em]"><Wordmark /></p>
       <h1 className="mb-8 text-center font-serif text-[40px] leading-tight text-star">
         {step === "details" ? "When did your story begin?" : step === "signin" || step === "signin-code" ? "Welcome back" : "Check your email"}
       </h1>
@@ -94,7 +95,7 @@ export function Onboarding({ onDone }: { onDone: (p: UserProfile) => void }) {
         {step === "signin-code" && <EmailCode email={email.trim()} prefer="signin" onVerified={finish} onChangeEmail={() => setStep("signin")} />}
       </div>
       <p className="mt-4 text-center text-xs text-slate-500">
-        {cloud ? "Your email is only used for ASTARiNUS. You choose which emails you get, and can stop any of them in one tap." : "Everything stays on this device."}
+        {cloud ? "Your email is only used for aSTARinUS. You choose which emails you get, and can stop any of them in one tap." : "Everything stays on this device."}
       </p>
     </motion.div>
   );

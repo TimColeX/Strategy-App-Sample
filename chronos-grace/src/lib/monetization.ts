@@ -27,7 +27,7 @@ export const MONETIZATION = {
       custom: env.VITE_STRIPE_TIP_CUSTOM as string | undefined,
     },
   },
-  /** The gentle "Support ASTARiNUS" card shown after a blessing or on a milestone day. */
+  /** The gentle "Support aSTARinUS" card shown after a blessing or on a milestone day. */
   tipPrompt: {
     enabled: true,
     minDaysSinceFirstOpen: 7,

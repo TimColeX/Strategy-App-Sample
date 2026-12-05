@@ -1,5 +1,5 @@
 -- Sharing your birthday with someone who invited you, when you already use
--- ASTARiNUS. The share is linked to your account (sharer), so your own app can
+-- aSTARinUS. The share is linked to your account (sharer), so your own app can
 -- list who you share with, let you stop sharing, and keep the date in step
 -- when you correct your birth date. Guests without an account are unchanged.
 

@@ -5,6 +5,8 @@ body { margin:0; background:radial-gradient(120% 50% at 50% 0%, rgba(120,80,200,
   font:16px/1.65 'DM Sans', system-ui, -apple-system, sans-serif; }
 main { max-width:720px; margin:0 auto; padding:40px 20px 72px; }
 .brand { display:inline-flex; align-items:center; gap:10px; color:var(--gold); text-decoration:none; font-size:12px; letter-spacing:.2em; }
+.brand i { font-style:normal; font-weight:300; color:#E8C98A; }
+.brand b { font-weight:500; color:#FFF8E7; }
 h1 { font-family:Fraunces, Georgia, serif; font-weight:400; color:var(--star); font-size:38px; line-height:1.15; margin:18px 0 6px; }
 h2 { font-family:Fraunces, Georgia, serif; font-weight:400; color:var(--star); font-size:23px; margin:36px 0 8px; }
 h3 { color:var(--star); font-size:16px; margin:22px 0 4px; }

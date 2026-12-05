@@ -1,4 +1,4 @@
--- Keeping ASTARiNUS cheap to run as it grows.
+-- Keeping aSTARinUS cheap to run as it grows.
 --
 -- 1. The usage log (app_events) no longer grows for ever. Each device's first
 --    day is kept in app_devices (for "total people" and "new this week"), and

@@ -1,4 +1,4 @@
-# ASTARiNUS
+# aSTARinUS
 
 (Code folder and storage keys keep the earlier working name, `chronos-grace`, so saved data carries over.)
 
@@ -29,7 +29,7 @@ npm run build:single  # one self-contained HTML file for quick phone previews
 
 Cloudflare Pages builds and serves the app straight from GitHub; every push redeploys it.
 
-**Live now:** https://astarinus.com (also still at https://daystarius.pages.dev), deployed from the `claude/chronos-grace-spec-review-u7y8ft` branch, with the Supabase project `ASTARiNUS-app` (us-east-1). Database migrations, anonymous sign-in, the `circle-reminders` and `mosaic-gift` functions, their secrets and the 15-minute reminder schedule are all in place. Sign-in links for the admin point at this address.
+**Live now:** https://astarinus.com (also still at https://daystarius.pages.dev), deployed from the `claude/chronos-grace-spec-review-u7y8ft` branch, with the Supabase project `aSTARinUS-app` (us-east-1). Database migrations, anonymous sign-in, the `circle-reminders` and `mosaic-gift` functions, their secrets and the 15-minute reminder schedule are all in place. Sign-in links for the admin point at this address.
 
 1. Cloudflare dashboard → **Workers & Pages** → **Create**. On the new "Create an app" screen, click **Continue to Pages** (the Pages workflow), then **Import an existing Git repository** → pick this repository.
 2. Build settings:
@@ -91,9 +91,9 @@ The full date stays on the server. The inviter's device receives only month, day
 More Circle features (migration `20261204000000_circle_more.sql`):
 
 - **Today and tomorrow**: the top of the Circle tab lists birthdays and milestone days happening today or tomorrow. This works on every phone, with no setup.
-- **Day-before reminders** (web push, free to send): "Remind me the day before" sends a notification around 7 pm local time the evening before. The device uploads only a date and a line of text for each upcoming day, never a birth date. For friends who shared through an invite, the server works the days out itself. On iPhone, push works only once ASTARiNUS is added to the Home Screen (iOS 16.4+), and the app says so.
+- **Day-before reminders** (web push, free to send): "Remind me the day before" sends a notification around 7 pm local time the evening before. The device uploads only a date and a line of text for each upcoming day, never a birth date. For friends who shared through an invite, the server works the days out itself. On iPhone, push works only once aSTARinUS is added to the Home Screen (iOS 16.4+), and the app says so.
 - **Joined notices**: when an invited friend adds their birthday, the Circle tab shows "Ayo joined your Circle" with a one-tap thank-you, and a push notification is sent if reminders are on.
-- **Invite back**: after a friend shares their birthday, their thank-you page offers "Start and invite Rotimi back". Once they open ASTARiNUS, their Circle offers a ready-made invite.
+- **Invite back**: after a friend shares their birthday, their thank-you page offers "Start and invite Rotimi back". Once they open aSTARinUS, their Circle offers a ready-made invite.
 - **Several invites at once**: add as many people as you like (up to 12) and share one message, for example to a family WhatsApp group. Each person has their own link, so each one agrees for themselves.
 - **Group blessing for someone in your Circle**: within 30 days of their birthday or milestone day, "Gather a group blessing" creates a Group Audio Mosaic. The organiser shares one link with family and friends. On the morning of the day, the person being celebrated opens a private gift link (`#/gift/<token>`) to hear every blessing. Before then the gift page only says when it opens.
 
@@ -122,15 +122,15 @@ A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`*
 - On by default; a speaker icon in the header and a switch in Settings turn it off (remembered per device).
 - Cached with the app for offline use.
 
-### Support ASTARiNUS (tips via Stripe)
+### Support aSTARinUS (tips via Stripe)
 
-One-time tips through **Stripe Payment Links**, with no backend. ASTARiNUS is owned by RADARLADE Solutions; tips are business income, not donations.
+One-time tips through **Stripe Payment Links**, with no backend. aSTARinUS is owned by RADARLADE Solutions; tips are business income, not donations.
 
 1. In the Stripe dashboard, create four Payment Links: **$5**, **$10**, **$25**, and one with **"Let customers choose what to pay"**.
 2. For each link, under **After payment**, choose **Don't show confirmation page** and redirect to `https://<your-domain>/#thank-you`.
 3. Add the URLs as Cloudflare Pages variables `VITE_STRIPE_TIP_5`, `VITE_STRIPE_TIP_10`, `VITE_STRIPE_TIP_25` and `VITE_STRIPE_TIP_CUSTOM`, then redeploy.
 
-Until those are set, Settings → Support ASTARiNUS says payments aren't connected yet, and the gentle prompt never appears.
+Until those are set, Settings → Support aSTARinUS says payments aren't connected yet, and the gentle prompt never appears.
 
 **When people are asked** (`src/lib/monetization.ts`):
 - Always available from Settings.

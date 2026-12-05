@@ -112,7 +112,7 @@ export function BlessingComposer({ title, initialLine, initialMessage, verses, s
       <label className="mt-3 block">
         <span className="label">Your message</span>
         <textarea className="field min-h-[110px] resize-none text-[15px] leading-relaxed" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1200} />
-        <span className="mt-1.5 block text-xs text-slate-500">Sent as text under the picture. Changing it doesn't change the picture. The ASTARiNUS link is added at the end.</span>
+        <span className="mt-1.5 block text-xs text-slate-500">Sent as text under the picture. Changing it doesn't change the picture. The aSTARinUS link is added at the end.</span>
       </label>
       <button onClick={() => void send()} disabled={busy || !message.trim()} className="btn-primary mt-5 flex w-full items-center justify-center gap-2">
         <IconShare width={17} height={17} /> {busy ? "Preparing…" : "Send"}

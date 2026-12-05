@@ -1,4 +1,4 @@
-// Records KJV chapters with the ASTARiNUS Fish Audio voices, verse by verse, and
+// Records KJV chapters with the aSTARinUS Fish Audio voices, verse by verse, and
 // joins them into one MP3 per chapter with exact verse start times, so the app
 // can highlight each verse as it is read. Uploads to the R2 audio bucket:
 //   bible/kjv/<voice>/<book>/<chapter>.mp3   and   …/<chapter>.json  ({ starts: [seconds per verse] })

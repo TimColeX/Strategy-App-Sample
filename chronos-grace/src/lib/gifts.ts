@@ -3,7 +3,7 @@ import { ensureSession, supabase } from "./supabase";
 export { GIFT_LINES } from "./giftLines";
 
 /**
- * Blessed Giver. A gift to ASTARiNUS (through Stripe, or recorded by the admin)
+ * Blessed Giver. A gift to aSTARinUS (through Stripe, or recorded by the admin)
  * puts a violet heart beside the giver's name: it pulses for a week, then stays,
  * still, for good. The next blessing opens with a spoken thank-you, once per gift.
  * Only the giver sees any of this, and no amount is ever shown.

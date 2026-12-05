@@ -80,7 +80,7 @@ export function Dashboard() {
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Active people per day" what="People who opened ASTARiNUS each day, last 30 days" wide>
+        <Card title="Active people per day" what="People who opened aSTARinUS each day, last 30 days" wide>
           <LineChart points={d.active_by_day} unit="active" />
         </Card>
         <Card title="New people per week" what="First opens each week, last 12 weeks · this week in gold">
@@ -95,7 +95,7 @@ export function Dashboard() {
         <Card title={`Shares · last ${period} days`} what="What people shared to WhatsApp and other apps">
           <HBars rows={[["Day cards", sharesNow.day_card ?? 0], ["Verse cards", sharesNow.verse_card ?? 0], ["Sent to someone", sharesNow.sent_to_someone ?? 0]]} />
         </Card>
-        <Card title={`People by country · last ${period} days`} what="Where people opened ASTARiNUS, by their connection's country. Someone who travelled counts in each country.">
+        <Card title={`People by country · last ${period} days`} what="Where people opened aSTARinUS, by their connection's country. Someone who travelled counts in each country.">
           <Countries rows={countries[period]} />
         </Card>
         <Card title="Circle invites" what="Invites sent and accepted per week, last 8 weeks">

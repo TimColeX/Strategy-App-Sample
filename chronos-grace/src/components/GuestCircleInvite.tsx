@@ -7,6 +7,7 @@ import { CIRCLE_AT_KEY } from "../lib/backup";
 import { EmailCode } from "./EmailCode";
 import { daysLived, fmt, localToday, parseISODate, toUTCDay } from "../lib/dates";
 import { APP_NAME } from "../lib/brand";
+import { Wordmark } from "./Wordmark";
 import { DateField } from "./DateField";
 import { Mark } from "./icons";
 import { AboutText } from "./AboutCard";
@@ -17,7 +18,7 @@ function Shell({ children, compact }: { children: React.ReactNode; compact?: boo
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[60vh] bg-[radial-gradient(60%_55%_at_50%_30%,rgba(60,32,96,0.55),transparent_75%)]" />
       <div className={`pointer-events-none absolute left-1/2 top-24 h-36 w-36 ${compact ? "hidden" : ""} -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,243,214,0.9)_0%,rgba(245,176,65,0.35)_30%,transparent_70%)] blur-sm`} />
       <div className="relative mx-auto max-w-md">
-        <div className="flex items-center justify-center gap-2"><Mark /><span className="text-[11px] font-medium tracking-[0.3em] text-gold/80">{APP_NAME}</span></div>
+        <div className="flex items-center justify-center gap-2"><Mark /><Wordmark className="text-[12px] font-medium tracking-[0.3em]" /></div>
         <div className={compact ? "mt-10" : "mt-40"}>{children}</div>
       </div>
     </main>
@@ -38,7 +39,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [token, setToken] = useState<string | null>(null);
-  // Someone who already uses ASTARiNUS: recognised on this phone, or after signing in with their email.
+  // Someone who already uses aSTARinUS: recognised on this phone, or after signing in with their email.
   const [me, setMe] = useState<UserProfile | null>(() => { try { return loadProfile(); } catch { return null; } });
   const [mode, setMode] = useState<"me" | "form" | "email" | "code">(() => (me ? "me" : "form"));
   const [email, setEmail] = useState("");
@@ -162,7 +163,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
         <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">{info.inviter_name} would love to celebrate you</h1>
         <div className="glass mt-8 space-y-4 rounded-3xl p-5">
           <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-center">
-            <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR ASTARiNUS</p>
+            <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR aSTARinUS</p>
             <p className="mt-1 font-serif text-[26px] text-star">Birthday · {pretty}</p>
           </div>
           {promise}
@@ -178,7 +179,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
   if (mode === "email" || mode === "code") return (
     <Shell>
       <h1 className="text-center font-serif text-[34px] leading-tight text-star">{mode === "code" ? "Check your email" : "Welcome back"}</h1>
-      <p className="mt-2 text-center text-sm text-slate-400">Sign in with the email on your ASTARiNUS account. Your birthday comes from there, so there's nothing to type.</p>
+      <p className="mt-2 text-center text-sm text-slate-400">Sign in with the email on your aSTARinUS account. Your birthday comes from there, so there's nothing to type.</p>
       <div className="glass mt-8 space-y-4 rounded-3xl p-5">
         {mode === "email" ? (
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!EMAIL_RE.test(email.trim())) return setErr("Please add a valid email address."); setErr(""); setMode("code"); }}>
@@ -264,7 +265,7 @@ function AppPreview() {
 
 /**
  * The friend's private link to take their birthday back. It also shows what
- * ASTARiNUS is, so someone new can see the app before deciding; removing is a
+ * aSTARinUS is, so someone new can see the app before deciding; removing is a
  * quiet step at the bottom, with a confirmation.
  */
 export function GuestCircleRemove({ token }: { token: string }) {
@@ -302,7 +303,7 @@ export function GuestCircleRemove({ token }: { token: string }) {
             <div className="mt-7 rounded-3xl border border-gold/20 bg-gold/[0.05] px-5 py-5">
               <p className="text-[11px] tracking-[0.24em] text-gold">YOU HAVE LIVED</p>
               <p className="mt-1 font-serif text-[46px] leading-none text-star">{fmt(days)} days</p>
-              <p className="mt-2 text-sm text-slate-300">In ASTARiNUS, every one of them is a star.</p>
+              <p className="mt-2 text-sm text-slate-300">In aSTARinUS, every one of them is a star.</p>
             </div>
           )}
         </div>
@@ -389,7 +390,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
     } finally { setBusy(false); }
   };
 
-  // Already uses ASTARiNUS (e.g. in the Home Screen app): sign in so the connection is on their account.
+  // Already uses aSTARinUS (e.g. in the Home Screen app): sign in so the connection is on their account.
   if (signIn !== "no") return (
     <Shell>
       <h1 className="text-center font-serif text-[32px] leading-tight text-star">{signIn === "code" ? "Check your email" : "Welcome back"}</h1>

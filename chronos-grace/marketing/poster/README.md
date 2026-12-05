@@ -1,4 +1,4 @@
-# ASTARiNUS poster videos
+# aSTARinUS poster videos
 
 | File | Size | For |
 |---|---|---|

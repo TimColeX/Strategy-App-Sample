@@ -1,6 +1,6 @@
 import { setVoiceGender, useVoiceGender } from "../lib/voice";
 
-/** Female / male narration voice: the ASTARiNUS voice for blessings and the KJV. */
+/** Female / male narration voice: the aSTARinUS voice for blessings and the KJV. */
 export function VoicePicker() {
   const g = useVoiceGender();
   return (

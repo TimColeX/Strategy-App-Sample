@@ -10,7 +10,7 @@ import { getVoiceGender } from "./voice";
 const AUDIO_BASE = "https://audio.bible.helloao.org/api/BSB";
 const API_BASE = "https://bible.helloao.org/api/BSB";
 
-export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson", astarinus: "ASTARiNUS voice" };
+export const NARRATOR_NAMES: Record<string, string> = { souer: "Bob Souer", hays: "Barry Hays", david: "David", gilbert: "Gilbert", henson: "Winfred Henson", astarinus: "aSTARinUS voice" };
 
 let setLiveRate: ((r: number) => void) | null = null;
 /** Change the speed of the chapter that's playing now (the speed chips). */

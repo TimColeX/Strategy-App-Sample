@@ -6,7 +6,7 @@ import { linkWithGiver } from "../lib/gifts";
 import { Panel } from "./Panel";
 import { Mark } from "./icons";
 
-/** "Support ASTARiNUS": one-time tips through Stripe Payment Links. */
+/** "Support aSTARinUS": one-time tips through Stripe Payment Links. */
 export function SupportView({ onClose, source }: { onClose: () => void; source: string }) {
   const ready = tipsReady();
   useEffect(() => { track("tip_modal_opened", { source, ready }); }, [source, ready]);

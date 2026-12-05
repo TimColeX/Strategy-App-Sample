@@ -1,8 +1,8 @@
 {
   "id": "/admin/",
-  "name": "ASTARiNUS Admin",
+  "name": "aSTARinUS Admin",
   "short_name": "Admin",
-  "description": "The ASTARiNUS admin portal.",
+  "description": "The aSTARinUS admin portal.",
   "start_url": "/admin/",
   "scope": "/admin/",
   "display": "standalone",

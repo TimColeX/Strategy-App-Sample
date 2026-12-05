@@ -920,8 +920,8 @@ function Reminders({ members, inclusive, flash }: { members: CircleMember[]; inc
         <div className="min-w-0">
           <p className="text-sm text-slate-200">Remind me the day before</p>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-            {status === "install-first" ? "On iPhone, add ASTARiNUS to your Home Screen first (Share, then Add to Home Screen), then open it from there."
-              : status === "denied" ? "Notifications are blocked for ASTARiNUS. Allow them in your phone's settings."
+            {status === "install-first" ? "On iPhone, add aSTARinUS to your Home Screen first (Share, then Add to Home Screen), then open it from there."
+              : status === "denied" ? "Notifications are blocked for aSTARinUS. Allow them in your phone's settings."
               : "A notification around 7 pm the evening before a birthday or milestone day."}
           </p>
         </div>

@@ -1,5 +1,5 @@
 /**
- * ASTARiNUS spoken blessing: the recording library.
+ * aSTARinUS spoken blessing: the recording library.
  *
  * Every blessing is assembled from these pre-recorded pieces, so each piece is
  * voiced once (female and male) and shared by every user: no per-user cost.

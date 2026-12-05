@@ -6,7 +6,7 @@ import type { CircleMember } from "./storage";
 /**
  * Notifications by web push (free to send): the evening-before Circle
  * reminders and the morning verse. One subscription per device carries both;
- * each can be turned on or off. On iPhone, web push works only once ASTARiNUS
+ * each can be turned on or off. On iPhone, web push works only once aSTARinUS
  * is added to the Home Screen (iOS 16.4 or later).
  */
 const VAPID = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;

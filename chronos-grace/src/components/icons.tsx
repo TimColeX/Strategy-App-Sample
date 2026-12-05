@@ -80,7 +80,7 @@ export const IconChevronUp = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M6 14.5 12 9l6 5.5" /></svg>
 );
 export const Mark = (p: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="ASTARiNUS" {...p}>
+  <svg viewBox="0 0 32 32" width={28} height={28} role="img" aria-label="aSTARinUS" {...p}>
     <defs>
       <radialGradient id="ds-glow" cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="#FFF3D6" stopOpacity=".9" />
@@ -100,7 +100,7 @@ export const IconHeart = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 19.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.1a4.2 4.2 0 0 1 7.5 2.4c0 5.4-7.5 10-7.5 10z" />
   </svg>
 );
-/** A coin stamped with the ASTARiNUS star (no longer used on Home). */
+/** A coin stamped with the aSTARinUS star (no longer used on Home). */
 export const IconCoin = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <circle cx="12" cy="12" r="8.5" />

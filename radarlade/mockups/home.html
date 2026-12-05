@@ -7,23 +7,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --cream:#F6F2E6; --quiet:rgba(246,242,230,.62); --faint:rgba(246,242,230,.38); --line:rgba(246,242,230,.16); --ink:#0B0F0D; }
+  :root { --cream:#F6F2E6; --quiet:rgba(246,242,230,.62); --faint:rgba(246,242,230,.38); --line:rgba(246,242,230,.16); --ink:#0B1418; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body { height:100%; }
   body { background:var(--ink); color:var(--cream); font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-  canvas#leaves { position:fixed; inset:0; width:100%; height:100%; z-index:0; }
+  /* Banff photo: sharp on the left, blurred through the glass on the right */
+  .photo { position:fixed; inset:0 50% 0 0; z-index:0; background:#0B1418 url(banff.jpg) center 38% / cover no-repeat; }
+  .photo::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(5,12,16,.30), rgba(5,12,16,0) 30%, rgba(5,12,16,0) 70%, rgba(5,12,16,.45)); }
 
   .stage { position:relative; z-index:1; min-height:100vh; display:grid; grid-template-columns:1fr 1fr; }
   /* Left: the clear picture, with only the mark and a quiet line */
-  .clear { position:relative; padding:40px; display:flex; flex-direction:column; justify-content:space-between; }
+  .clear { position:relative; padding:40px; text-shadow:0 1px 12px rgba(0,0,0,.45); display:flex; flex-direction:column; justify-content:space-between; }
   .mark { display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--cream); }
   .mark svg { width:34px; height:34px; }
   .mark span { font-size:13px; font-weight:500; letter-spacing:.28em; }
-  .foot { font-size:12px; color:var(--faint); letter-spacing:.06em; }
+  .foot { font-size:12px; color:rgba(246,242,230,.7); letter-spacing:.06em; }
 
   /* Right: frosted glass */
-  .glass { position:relative; padding:40px clamp(28px,6vw,96px); display:flex; flex-direction:column;
-    background:rgba(20,28,24,.38); backdrop-filter:blur(26px) saturate(115%); -webkit-backdrop-filter:blur(26px) saturate(115%);
+  .glass::before { content:""; position:absolute; inset:0; z-index:-1; overflow:hidden;
+    background:linear-gradient(rgba(8,20,28,.46), rgba(8,20,28,.46)), url(banff.jpg) center 40% / cover; filter:blur(28px) saturate(120%); transform:scale(1.12); }
+  .glass { isolation:isolate; overflow:hidden; position:relative; padding:40px clamp(28px,6vw,96px); display:flex; flex-direction:column;
+    background:rgba(8,20,28,.46); backdrop-filter:blur(30px) saturate(120%); -webkit-backdrop-filter:blur(30px) saturate(120%);
     border-left:1px solid var(--line); }
   nav { display:flex; justify-content:flex-end; gap:28px; font-size:13px; }
   nav a { color:var(--quiet); text-decoration:none; }
@@ -51,7 +55,9 @@
 
   @media (max-width:820px) {
     .stage { grid-template-columns:1fr; }
-    .clear { min-height:30vh; padding:24px 20px; }
+    .photo { inset:0; }
+    .glass::before { display:none; }
+    .clear { min-height:42vh; padding:24px 20px; }
     .clear .foot { display:none; }
     .glass { border-left:0; border-top:1px solid var(--line); padding:28px 20px 36px; }
     nav { justify-content:flex-start; gap:22px; }
@@ -61,7 +67,7 @@
 </style>
 </head>
 <body>
-<canvas id="leaves" aria-hidden="true"></canvas>
+<div class="photo" role="img" aria-label="Moraine Lake and the Valley of the Ten Peaks, Banff National Park"></div>
 
 <svg width="0" height="0" style="position:absolute">
   <defs>
@@ -102,44 +108,5 @@
   </section>
 </div>
 
-<script>
-// An original dark leaf backdrop, drawn once, in the mood of the reference.
-(function () {
-  const c = document.getElementById('leaves'), x = c.getContext('2d');
-  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  function draw() {
-    const d = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
-    c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); seed = 7;
-    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0E1612'); g.addColorStop(1, '#070A08');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const branches = Math.max(40, Math.round((W * H) / 7000));
-    for (let b = 0; b < branches; b++) {
-      let px = r() * W, py = r() * H, a = r() * Math.PI * 2;
-      const n = 6 + (r() * 6 | 0), size = 34 + r() * 40, depth = r();
-      x.strokeStyle = `rgba(70,95,80,${.25 + depth * .3})`; x.lineWidth = 1.2;
-      for (let i = 0; i < n; i++) {
-        const nx = px + Math.cos(a) * size * .7, ny = py + Math.sin(a) * size * .7;
-        x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
-        for (const side of [-1, 1]) leaf(nx, ny, a + side * (0.9 + r() * .3), size * (0.8 + r() * .4), depth);
-        px = nx; py = ny; a += (r() - .5) * .25;
-      }
-    }
-    function leaf(lx, ly, ang, len, depth) {
-      x.save(); x.translate(lx, ly); x.rotate(ang);
-      const l = 34 + 18 * depth, s = 14 + 10 * depth;
-      const lg = x.createLinearGradient(0, -len * .2, len, len * .2);
-      lg.addColorStop(0, `hsla(${150 + r() * 14},${14 + depth * 10}%,${l}%,${.55 + depth * .35})`);
-      lg.addColorStop(1, `hsla(150,12%,${s}%,${.5 + depth * .3})`);
-      x.fillStyle = lg; x.beginPath(); x.moveTo(0, 0);
-      x.quadraticCurveTo(len * .5, -len * .26, len, 0); x.quadraticCurveTo(len * .5, len * .26, 0, 0); x.fill();
-      x.strokeStyle = 'rgba(10,16,12,.45)'; x.lineWidth = .8; x.beginPath(); x.moveTo(0, 0); x.lineTo(len * .92, 0); x.stroke();
-      x.restore();
-    }
-    const v = x.createRadialGradient(W * .3, H * .4, 0, W * .3, H * .4, Math.max(W, H) * .9);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
-  }
-  draw(); addEventListener('resize', draw);
-})();
-</script>
 </body>
 </html>

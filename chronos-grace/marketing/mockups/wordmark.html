@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordmark mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#F5B041; --soft:#E8C98A; --star:#FFF8E7; --bg:#05070F; --quiet:#94a3b8; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#0b0d16; color:#e2e8f0; font-family:'DM Sans',system-ui,sans-serif; padding:32px 16px 48px; }
+  h1 { font-family:Fraunces,Georgia,serif; font-weight:400; color:var(--star); text-align:center; font-size:28px; }
+  .sub { text-align:center; color:var(--quiet); font-size:14px; margin-top:6px; }
+  .grid { max-width:780px; margin:28px auto 0; display:grid; grid-template-columns:repeat(2,1fr); gap:20px; }
+  @media (max-width:700px) { .grid { grid-template-columns:1fr; } }
+  .opt { border:1px solid rgba(255,255,255,.08); border-radius:24px; overflow:hidden; background:rgba(255,255,255,.02); }
+  .opt.pick { border-color:rgba(245,176,65,.55); box-shadow:0 0 0 1px rgba(245,176,65,.25), 0 10px 40px rgba(245,176,65,.08); }
+  .tag { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; font-size:12.5px; color:var(--quiet); border-bottom:1px solid rgba(255,255,255,.06); }
+  .tag b { color:var(--star); font-weight:600; font-size:14px; }
+  .tag .rec { color:var(--gold); font-size:11px; letter-spacing:.18em; text-transform:uppercase; }
+  .sky { height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; position:relative;
+    background: radial-gradient(80% 90% at 50% 40%, rgba(120,80,200,.30), transparent 65%), radial-gradient(60% 60% at 50% 55%, rgba(255,190,120,.12), transparent 60%), var(--bg); }
+  .sky::before { content:""; position:absolute; inset:0;
+    background-image: radial-gradient(1.2px 1.2px at 18% 30%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 72% 22%, #fff7 50%, transparent 51%), radial-gradient(1.4px 1.4px at 40% 78%, #ffd9a077 50%, transparent 51%), radial-gradient(1px 1px at 86% 64%, #fff6 50%, transparent 51%), radial-gradient(1px 1px at 9% 82%, #fff6 50%, transparent 51%), radial-gradient(1.3px 1.3px at 60% 12%, #fff8 50%, transparent 51%); }
+  .word { position:relative; font-family:Fraunces,Georgia,serif; font-weight:400; font-size:44px; letter-spacing:.04em; color:var(--star); }
+  .word .lo { color:var(--soft); font-weight:300; }
+  .word .lo2 { color:var(--star); }
+  .tagline { position:relative; font-size:11px; letter-spacing:.42em; text-transform:lowercase; color:var(--gold); opacity:.85; }
+  .ctx { padding:14px 16px 16px; display:grid; grid-template-columns:auto 1fr; gap:14px 16px; align-items:center; }
+  .icon { width:62px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .icon i { width:60px; height:60px; border-radius:14px; display:block;
+    background: radial-gradient(circle at 50% 45%, #ffe7b0 0 6%, rgba(255,180,120,.55) 14%, rgba(150,100,230,.45) 36%, #0b0f22 70%); }
+  .icon span { font-size:11px; color:#e5e7eb; white-space:nowrap; }
+  .store b { display:block; color:var(--star); font-size:15px; font-weight:600; }
+  .store span { font-size:12.5px; color:var(--quiet); }
+  .eyebrow { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,.06); padding-top:12px; }
+  .eyebrow .e { font-size:11px; letter-spacing:.3em; color:rgba(245,176,65,.85); }
+  .eyebrow .f { font-size:11px; color:#64748b; }
+  .note { grid-column:1 / -1; font-size:12.5px; color:#cbd5e1; line-height:1.5; }
+</style>
+</head>
+<body>
+<h1>The name: a star in us</h1>
+<p class="sub">Mockup · not built · each option shown as the logo, on the Home Screen, in the store, and in small print</p>
+
+<div class="grid">
+
+  <div class="opt">
+    <div class="tag"><b>ASTARiNUS</b><span>Current</span></div>
+    <div class="sky"><div class="word">ASTARiNUS</div></div>
+    <div class="ctx">
+      <div class="icon"><i></i><span>ASTARiNUS</span></div>
+      <div class="store"><b>ASTARiNUS</b><span>Your days, lit by the Word</span></div>
+      <div class="eyebrow"><span class="e">ASTARiNUS</span><span class="f">ASTARiNUS · © 2026 RADARLADE Solutions</span></div>
+      <div class="note">Only the “i” steps down, so it reads A‑STAR‑i‑NUS. The “in us” is hidden.</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="tag"><b>aSTARinUS</b><span>One colour</span></div>
+    <div class="sky"><div class="word">aSTARinUS</div></div>
+    <div class="ctx">
+      <div class="icon"><i></i><span>aSTARinUS</span></div>
+      <div class="store"><b>aSTARinUS</b><span>Your days, lit by the Word</span></div>
+      <div class="eyebrow"><span class="e">aSTARinUS</span><span class="f">aSTARinUS · © 2026 RADARLADE Solutions</span></div>
+      <div class="note">The small “a” and “in” step back, so “a STAR in US” reads at a glance.</div>
+    </div>
+  </div>
+
+  <div class="opt pick">
+    <div class="tag"><b>aSTARinUS</b><span class="rec">Recommended</span></div>
+    <div class="sky"><div class="word"><span class="lo">a</span>STAR<span class="lo">in</span>US</div></div>
+    <div class="ctx">
+      <div class="icon"><i></i><span>aSTARinUS</span></div>
+      <div class="store"><b>aSTARinUS</b><span>Your days, lit by the Word</span></div>
+      <div class="eyebrow"><span class="e">aSTARinUS</span><span class="f">aSTARinUS · © 2026 RADARLADE Solutions</span></div>
+      <div class="note">Two tones in the logo only: “a” and “in” in soft gold, STAR and US in star‑white. Plain text everywhere else.</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="tag"><b>aSTARinUS</b><span>Two tones + tagline</span></div>
+    <div class="sky"><div class="word"><span class="lo">a</span>STAR<span class="lo">in</span>US</div><div class="tagline">a star in us</div></div>
+    <div class="ctx">
+      <div class="icon"><i></i><span>aSTARinUS</span></div>
+      <div class="store"><b>aSTARinUS: a star in us</b><span>Your days, lit by the Word</span></div>
+      <div class="eyebrow"><span class="e">aSTARinUS</span><span class="f">aSTARinUS · © 2026 RADARLADE Solutions</span></div>
+      <div class="note">The tagline spells the meaning out under the logo, for the splash screen, poster and website.</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

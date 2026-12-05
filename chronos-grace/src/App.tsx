@@ -487,6 +487,8 @@ export default function App() {
     scene.current?.focus(hit.index, true);
     setTimeout(() => { setFlyer(null); setFound(hit); setLandedPulse(Date.now()); }, 1150);
   };
+  // The sky was dragged or pinched by hand: offer "Show all stars" to put it back.
+  const [skyMoved, setSkyMoved] = useState(false);
   const backToToday = () => { setSearchOpen(false); setFound(null); setView("today"); scene.current?.focus(todayIndex, true); };
   const showWholeLife = () => { setSearchOpen(false); setFound(null); setView("lifetime"); scene.current?.focus(todayIndex, false); };
   /** From a found day back out to the whole sky: a gold ring spreads from the star as the camera pulls away. */
@@ -838,6 +840,7 @@ export default function App() {
         frameTop={profile ? frameTop : 40}
         handle={scene}
         onSelect={onSelectNode}
+        onUserMove={setSkyMoved}
       />
       </div>
 
@@ -883,8 +886,8 @@ export default function App() {
                 <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : eveMs > 0
                   ? <>{formatAge(age)} · <span className="text-gold">{eveMs >= 3600_000 ? `${Math.floor(eveMs / 3600_000)}h ${Math.floor((eveMs % 3600_000) / 60_000)}m` : `${Math.ceil(eveMs / 60_000)} min`} until {today.y + 1}</span></>
                   : formatAge(age)}</p>
-                {/* Parked on one star (a found day, or today's star): offer the way back out. */}
-                {(found || view === "today") && (
+                {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}
+                {(found || view === "today" || skyMoved) && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
                     {found && foundMilestone && (
                       <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>

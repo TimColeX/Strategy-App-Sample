@@ -56,6 +56,8 @@ export interface SceneProps {
   /** Top of the free band in the resting home layout (below the day count). */
   frameTop: number;
   handle: MutableRefObject<SceneHandle | null>;
+  /** true: the person dragged, pinched or scrolled the sky (once per gesture); false: the app moved it back. */
+  onUserMove?: (moved: boolean) => void;
   onSelect: (index: number) => void;
 }
 
@@ -182,10 +184,11 @@ function scatterLayout(n: number): Float32Array {
 
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
-  pulse, viewport, frameBottom, frameTop, handle, onSelect, breathing, reducedMotion, paused,
+  pulse, viewport, frameBottom, frameTop, handle, onSelect, onUserMove, breathing, reducedMotion, paused,
   personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, wordIndices = NONE,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
+  const userMoved = useRef(onUserMove); userMoved.current = onUserMove;
   const clusterRadius = starRadius(Math.max(todayIndex, 400));
   const lifetimeDist = fitDistance(clusterRadius * 1.08, frameBottom - frameTop, size.width, size.height) * 0.9;
   const lifetimeRef = useRef(lifetimeDist);
@@ -375,6 +378,7 @@ function LifeCloud({
   handle.current = {
     focus(index, macro) {
       if (index < 0 || index >= total) return;
+      userMoved.current?.(false);
       hotUntil.current = performance.now() + 4000;
       autoRotate.current = !macro;
       if (!macro) {
@@ -420,6 +424,7 @@ function LifeCloud({
   useEffect(() => {
     const el = gl.domElement;
     let down: { x: number; y: number } | null = null;
+    let moved = false;
     let lastNear = -1;
     const wordSet = new Set(wordIndices);
     const nearest = (cx: number, cy: number, radius: number) => {
@@ -440,6 +445,7 @@ function LifeCloud({
     };
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY };
+      moved = false;
       flight.current.active = false;
       interaction.current.down = true;
       hotUntil.current = performance.now() + 2500;
@@ -447,6 +453,8 @@ function LifeCloud({
     const onMove = (e: PointerEvent) => {
       if (!down) return;
       hotUntil.current = performance.now() + 2500;
+      // A real drag (not a tap on a star): the view is no longer where the app put it.
+      if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { moved = true; userMoved.current?.(true); }
       const near = nearest(e.clientX, e.clientY, 22);
       if (near !== -1 && near !== lastNear && "vibrate" in navigator) navigator.vibrate?.(5);
       lastNear = near;
@@ -463,7 +471,7 @@ function LifeCloud({
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
-    const onWheel = () => { hotUntil.current = performance.now() + 2000; interaction.current.last = performance.now(); };
+    const onWheel = () => { hotUntil.current = performance.now() + 2000; interaction.current.last = performance.now(); userMoved.current?.(true); };
     el.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       el.removeEventListener("pointerdown", onDown);

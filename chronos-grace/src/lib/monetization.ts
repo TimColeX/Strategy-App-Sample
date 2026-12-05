@@ -19,12 +19,14 @@ export type TipAmount = (typeof TIP_AMOUNTS)[number];
 export const MONETIZATION = {
   tips: {
     enabled: true,
-    currency: "USD",
+    currency: "CAD",
+    // The live RADARLADE Solutions Payment Links (public addresses, safe to ship).
+    // A Cloudflare Pages variable of the same name overrides each one.
     links: {
-      5: env.VITE_STRIPE_TIP_5 as string | undefined,
-      10: env.VITE_STRIPE_TIP_10 as string | undefined,
-      25: env.VITE_STRIPE_TIP_25 as string | undefined,
-      custom: env.VITE_STRIPE_TIP_CUSTOM as string | undefined,
+      5: (env.VITE_STRIPE_TIP_5 as string | undefined) || "https://buy.stripe.com/8x214ffIj5ix8UT5VL2sM00",
+      10: (env.VITE_STRIPE_TIP_10 as string | undefined) || "https://buy.stripe.com/14A6oz7bNdP3b312Jz2sM05",
+      25: (env.VITE_STRIPE_TIP_25 as string | undefined) || "https://buy.stripe.com/6oU28jcw7dP3fjh83T2sM06",
+      custom: (env.VITE_STRIPE_TIP_CUSTOM as string | undefined) || "https://buy.stripe.com/dRm7sD53F12h1sr1Fv2sM07",
     },
   },
   /** The gentle "Support aSTARinUS" card shown after a blessing or on a milestone day. */

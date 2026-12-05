@@ -55,7 +55,7 @@ import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
 import { MyDayEditor, MyDaySheet, MyDaysCard, RoseDot } from "./components/MyDays";
-import { chaptersOnDay, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
+import { chaptersOnDay, lastBibleMilestone, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
@@ -612,8 +612,37 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, wordIntro, !!bibleMoment, journey.percent, newYear, countdownSec]);
 
+  /** "See shooting star": play the star flying home again (a preview when nothing is read yet today). */
+  const replay = useRef(false);
+  const seeShootingStar = () => {
+    setWordCal(false); setWordDay(null); setExpanded(false); setSearchOpen(false); setFound(null);
+    if (tab !== "home") goTab("home");
+    const fly = (retry: boolean) => {
+      const to = scene.current?.screenPos(todayIndex);
+      if (to && !reducedMotion) { replay.current = true; setFlight(to); return; }
+      if (retry) { scene.current?.focus(todayIndex, false); setTimeout(() => fly(false), 1600); return; }
+      replay.current = true; landFlight();
+    };
+    setTimeout(() => fly(true), 700);
+  };
+  const replayMilestone = () => {
+    const m = lastBibleMilestone(journey.percent, journeyState.done);
+    if (!m) return;
+    setWordCal(false); setExpanded(false);
+    if (tab !== "home") goTab("home");
+    setTimeout(() => setBibleMoment(m), 500);
+  };
+
   // The star that flies home: on the first quiet moment on Home after today's first chapter.
   const landFlight = () => {
+    if (replay.current) {
+      replay.current = false;
+      setFlight(null);
+      scene.current?.flare();
+      if (!readToday) flash("Read a chapter today and this star turns gold.");
+      else if (!landed) { markFlown(todayISO); setLandedOn(todayISO); }
+      return;
+    }
     setFlight(null);
     markFlown(todayISO); setLandedOn(todayISO);
     scene.current?.flare();
@@ -1186,6 +1215,8 @@ export default function App() {
         {wordCal && (
           <WordCalendar key="wcal" days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
             streak={journey.streak} next={nextBibleMilestone(journey.percent, journeyState.done)}
+            reached={(() => { const m = lastBibleMilestone(journey.percent, journeyState.done); return m ? ({ p10: "10%", p25: "25%", p50: "50%", nt: "New Testament", all: "whole Bible" } as Record<string, string>)[m.key] : null; })()}
+            onSeeStar={seeShootingStar} onReplay={replayMilestone}
             onClose={() => setWordCal(false)}
             onContinue={() => { setWordCal(false); goTab("bible"); }}
             onPick={(iso) => {

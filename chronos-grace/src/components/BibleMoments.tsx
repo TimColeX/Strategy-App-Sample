@@ -88,10 +88,12 @@ const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
  * "Your days in the Word": the last ten weeks as a calendar of stars, gold on
  * each day with a chapter read or heard. Tapping a gold star opens that day.
  */
-export function WordCalendar({ days, todayIso, chapters, percent, streak, next, onPick, onContinue, onClose }: {
+export function WordCalendar({ days, todayIso, chapters, percent, streak, next, reached, onPick, onContinue, onSeeStar, onReplay, onClose }: {
   days: string[]; todayIso: string; chapters: number; percent: number; streak: number;
   next: { title: string; progress: number; later: string[] } | null;
-  onPick: (iso: string) => void; onContinue: () => void; onClose: () => void;
+  /** The last milestone reached, if any: its shooting star can be watched again. */
+  reached: string | null;
+  onPick: (iso: string) => void; onContinue: () => void; onSeeStar: () => void; onReplay: () => void; onClose: () => void;
 }) {
   const set = new Set(days);
   const t = new Date(`${todayIso}T12:00:00`);
@@ -101,10 +103,10 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
   return (
     <Panel title="Your days in the Word" onClose={onClose}>
       <div className="space-y-4 pt-1">
-        <h3 className="font-serif text-[26px] leading-[1.1] text-star">
+        <h3 className="font-serif text-[24px] leading-[1.1] text-star">
           {inWindow ? `${inWindow} day${inWindow === 1 ? "" : "s"} in the last ${WEEKS} weeks` : "Your first gold star is one chapter away"}
         </h3>
-        <div role="grid" aria-label={`The last ${WEEKS} weeks`} className="grid grid-cols-7 gap-y-1">
+        <div role="grid" aria-label={`The last ${WEEKS} weeks`} className="grid grid-cols-7">
           {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} aria-hidden className="text-center text-[10.5px] text-slate-500">{d}</span>)}
           {cells.map((d) => {
             const iso = isoOf(d);
@@ -113,7 +115,7 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
             const label = `${formatDate(parseISODate(iso)!, false)}${on ? ", in the Word" : ""}`;
             return (
               <button key={iso} disabled={!on} onClick={() => onPick(iso)} aria-label={label}
-                className={`mx-auto grid h-8 w-8 place-items-center rounded-full ${isToday ? "ring-1 ring-gold/60" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
+                className={`mx-auto grid h-7 w-7 place-items-center rounded-full ${isToday ? "ring-1 ring-gold/60" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
                 <span className={on ? "h-[9px] w-[9px] rounded-full bg-[#FFE2A6] shadow-[0_0_8px_3px_rgba(245,176,65,0.55)]" : "h-[5px] w-[5px] rounded-full bg-white/15"} />
               </button>
             );
@@ -134,10 +136,14 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
               <div className="h-full rounded-full bg-gradient-to-r from-[#F0A93A] to-[#F7C46C]" style={{ width: `${Math.max(2, next.progress * 100)}%` }} />
             </div>
             {next.later.length > 0 && <p className="mt-1.5 text-[11.5px] text-[#a99c80]">Then {next.later.length > 1 ? `${next.later.slice(0, -1).join(", ")} and ${next.later[next.later.length - 1]}` : next.later[0]}</p>}
+            {reached && <button onClick={onReplay} className="mt-2 text-[12.5px] font-medium text-gold">Watch your {reached} shooting star again ›</button>}
           </div>
         )}
+        {!next && reached && (
+          <button onClick={onReplay} className="w-full rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-3 text-left text-[13px] font-medium text-gold">Watch your {reached} shooting star again ›</button>
+        )}
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={onClose} className={ghost}>Close</button>
+          <button onClick={onSeeStar} className={`${ghost} !text-gold`}><span aria-hidden className="text-[13px]">✦</span> See shooting star</button>
           <button onClick={onContinue} className={goldPrimary}>Continue reading</button>
         </div>
       </div>

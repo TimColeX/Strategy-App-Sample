@@ -88,12 +88,15 @@ export function streakGlow(s: { current: number; today: boolean }) {
   return s.today ? g : g * 0.6;
 }
 
+/** Short names for the milestones, as used in running text. */
+export const MILESTONE_SHORT: Record<string, string> = { p10: "10%", p25: "25%", p50: "50%", nt: "the New Testament", all: "the whole Bible" };
+
 /** The next shooting star to reach, how close it is (0–1), and the ones after it. */
 export function nextBibleMilestone(percent: number, done: Record<string, ChapterProgress>): { title: string; progress: number; later: string[] } | null {
   let ntChapters = 0, ntTotal = 0;
   for (let b = 40; b <= 66; b++) for (let c = 1; c <= VERSES[b - 1].length; c++) { ntTotal++; if (done[`${b}:${c}`]) ntChapters++; }
   const nt = ntChapters === ntTotal;
-  const short: Record<string, string> = { p10: "10%", p25: "25%", p50: "50%", nt: "the New Testament", all: "the whole Bible" };
+  const short = MILESTONE_SHORT;
   const goal = (key: string) => key === "nt" ? ntChapters / ntTotal : Math.min(1, percent / ({ p10: 10, p25: 25, p50: 50, all: 100 } as Record<string, number>)[key]);
   const open = MILESTONES.filter((m) => !m.reached(percent, nt));
   if (!open.length) return null;
@@ -114,3 +117,12 @@ export const flownToday = (iso: string) => readFlight().last === iso;
 export const markFlown = (iso: string) => writeFlight({ ...readFlight(), last: iso });
 export const wordIntroSeen = () => !!readFlight().intro;
 export const markWordIntroSeen = () => writeFlight({ ...readFlight(), intro: true });
+
+/** The highest milestone already reached in this journey, to watch its shooting star again. */
+export function lastBibleMilestone(percent: number, done: Record<string, ChapterProgress>): BibleMilestone | null {
+  const nt = percent >= 20 && newTestamentDone(done);
+  const reached = MILESTONES.filter((m) => m.reached(percent, nt));
+  if (!reached.length) return null;
+  const { reached: _r, ...m } = reached[reached.length - 1];
+  return m;
+}

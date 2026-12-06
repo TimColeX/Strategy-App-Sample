@@ -28,6 +28,7 @@ import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pus
 import { afterInstall, emailReasonAsked, markEmailReason, promptedToday, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
 import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
+import { SharePreview } from "./components/SharePreview";
 import { KeepSafePrompt, type KeepReason } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
@@ -406,6 +407,7 @@ export default function App() {
   // --- Notification prompts: one at a time, at the right moment, never more than one a day.
   const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
   const [keepSafe, setKeepSafe] = useState<KeepReason | null>(null);
+  const [sharePrev, setSharePrev] = useState<{ m: MilestoneDetail; who: { name: string; self: boolean } } | null>(null);
   const showPrompt = (p: NotifyPromptKind) => { markShown(); setNotify(p); };
   /** Right after someone is added to the Circle: offer reminders (on iPhone, the Home Screen guide first). */
   const offerReminders = async (name: string) => {
@@ -519,7 +521,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || !!keepSafe
+  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || !!keepSafe || !!sharePrev
     || !!daySheet || !!dayEdit || !!wordDay || wordCal || daysList || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
   // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
   const prevTab = useRef(tab);
@@ -774,19 +776,30 @@ export default function App() {
     play(thanksDue());
   };
 
-  const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {
-    flash("Preparing your card…");
+  /** The card and message for a day, with or without the day number. */
+  const buildShare = async (m: MilestoneDetail, who: { name: string; self: boolean }, showNumber: boolean) => {
     // Today's card carries the verse shown for today; other milestones keep their own.
     const isToday = who.self && m.daysRemaining === 0;
     const v = isToday ? verse : scriptureForMilestone(m);
     const tr = isToday ? verseTranslation : "KJV";
     const occasion = isToday && todayDay ? todayDay.name : undefined;
-    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, showCount: profile?.showDayCount !== false, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null, occasion });
-    const text = occasion ? `✨ Today is a gift: ${occasion}. Grateful for every day He's given me.\n\n“${v.text}” — ${v.ref} (${tr})\n\n${SHARE_SIGNOFF}` : shareMessage(who.name, m, v, who.self, tr, profile?.showDayCount !== false);
-    const result = await shareOrDownload(blob, text, `day-${m.dayNumber}.png`);
+    const blob = await renderShareCard({ name: who.name, self: who.self, milestone: m, verse: v, translation: tr, birth: birth ?? undefined, showCount: showNumber, sceneSnapshot: who.self ? scene.current?.snapshot() ?? null : null, occasion });
+    const text = occasion ? `✨ Today is a gift: ${occasion}. Grateful for every day He's given me.\n\n“${v.text}” — ${v.ref} (${tr})\n\n${SHARE_SIGNOFF}` : shareMessage(who.name, m, v, who.self, tr, showNumber);
+    return { blob, text };
+  };
+  // Your own cards open a preview first (the day number is a choice); others' share straight away.
+  const share = async (m: MilestoneDetail, who: { name: string; self: boolean }) => {
+    if (who.self) { setSharePrev({ m, who }); return; }
+    flash("Preparing your card…");
+    const made = await buildShare(m, who, true);
+    await sendShare(m, made);
+  };
+  const sendShare = async (m: MilestoneDetail, made: { blob: Blob; text: string }) => {
+    const result = await shareOrDownload(made.blob, made.text, `day-card-${toISO(m.date)}.png`);
     if (result !== "cancelled") track("share", { kind: "day_card" });
     if (result === "downloaded") flash("Card saved. Share it to your Status or Story.");
     else setToast("");
+    if (result !== "cancelled") setSharePrev(null);
   };
 
   const saveMyDay = (d: MyDay, isNew: boolean) => {
@@ -1188,6 +1201,10 @@ export default function App() {
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {sharePrev && (
+          <SharePreview key="sharep" everyday={sharePrev.m.daysRemaining === 0 && !milestoneToday}
+            build={(on) => buildShare(sharePrev.m, sharePrev.who, on)} onShare={(made) => sendShare(sharePrev.m, made)} onClose={() => setSharePrev(null)} />
+        )}
         {keepSafe && profile && (
           <KeepSafePrompt key="keep" profile={profile} reason={keepSafe}
             onLater={() => { snooze("email"); setKeepSafe(null); }}

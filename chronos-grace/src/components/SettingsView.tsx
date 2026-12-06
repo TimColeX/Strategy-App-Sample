@@ -143,7 +143,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
         <VoicePicker />
         <MorningVerse lines={morningLines} flash={flash} />
         {cloudEnabled && <ReadTogetherSetting flash={flash} />}
-        <Toggle label="Show my day count when I share" hint="Off: your cards and messages leave out the day number, so they don't hint at your age." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
+        <Toggle label="Show my day count in morning reminders" hint="Off: reminders on your lock screen leave out the day number. When you share a card, you choose each time." on={profile.showDayCount !== false} onClick={() => onSave({ ...profile, showDayCount: profile.showDayCount === false })} />
         <div className="rounded-2xl bg-white/[0.03] p-4 text-sm text-slate-400">
           Scripture quotations are from the King James Version, World English Bible and Berean Standard Bible (all public domain). Without an email, everything stays on this device. With one, your name, birth date, Circle, days you're looking forward to and Bible journey are kept privately with your account, so they're the same on every device and we can send the emails you choose.
         </div>

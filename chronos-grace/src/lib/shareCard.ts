@@ -148,11 +148,12 @@ export async function renderShareCard(opts: {
   const who = opts.self ? "" : `${opts.name} · `;
   ctx.fillText(`${who}${formatDate(m.date)}`, W / 2, 1400);
   // Under the date, in gold: the birthday's month and day only (never the year or age).
-  const birthday = opts.self && opts.birth;
+  // Only on the birthday itself, and never the date: with the day number it would give away the birth date.
+  const birthday = opts.self && !!opts.birth && opts.birth.m === m.date.m && opts.birth.d === m.date.d;
   if (birthday) {
     ctx.fillStyle = "rgba(245,176,65,0.95)";
     ctx.font = "500 32px 'DM Sans', sans-serif";
-    ctx.fillText(`Birthday - ${MONTH_NAMES[opts.birth!.m - 1]} ${opts.birth!.d}`, W / 2, 1452);
+    ctx.fillText("It's my birthday", W / 2, 1452);
   }
 
   // The day's verse: shrink the type for long verses so it never runs into the closing line.

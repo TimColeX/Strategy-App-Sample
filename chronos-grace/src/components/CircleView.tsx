@@ -16,6 +16,7 @@ import { disableReminders, enableReminders, pushStatus, type PushStatus } from "
 import { CARD_WINDOW_DAYS, SignedCardPanel, type CardOccasion } from "./SignedCardPanel";
 import { INVITE_BACK_KEY } from "./GuestCircleInvite";
 import { dismissReadTogether, loadCircleJourneys, readThisWeek, setReadTogether, useReadTogether, type CircleJourney } from "../lib/readTogether";
+import { ChurchEmpty, ChurchInviteLine } from "./ChurchInvite";
 import { JourneyLine, JourneyRing, PersonJourney, ReadTogetherAsk, TogetherJoined, WeekInWord } from "./ReadTogether";
 
 /** What a blessing is for. Friends who shared through an invite never reveal their day number. */
@@ -458,6 +459,7 @@ export function CircleView({
                 {!q && <button onClick={() => setSheet({ kind: "menu" })} className="mt-3 text-sm font-medium text-gold">+ Add someone</button>}
               </div>
             )}
+            {filter === "church" && !q && (listed.length + listedSharers.length === 0 ? <ChurchEmpty /> : <ChurchInviteLine />)}
             {/* room for the + button, so the last rows can scroll clear of it */}
             <div aria-hidden className="h-20" />
           </section>

@@ -37,6 +37,11 @@ async function verified(header: string | null, body: string): Promise<boolean> {
   return sigs.some((s) => same(s, want));
 }
 
+function receiptEmail(s: { customer_details?: { email?: unknown }; customer_email?: unknown }): string | null {
+  const e = s.customer_details?.email ?? s.customer_email;
+  return typeof e === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200 ? e.trim().toLowerCase() : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method", { status: 405 });
   if (!SECRET) return new Response("stripe not connected", { status: 503 });
@@ -54,6 +59,8 @@ Deno.serve(async (req) => {
     user_id: who, source: "stripe", stripe_session: s.id,
     amount_cents: typeof s.amount_total === "number" ? s.amount_total : null,
     currency: typeof s.currency === "string" ? s.currency : null,
+    // Offered back on the thank-you screen to givers with no email in the app yet.
+    receipt_email: receiptEmail(s),
   }, { onConflict: "stripe_session", ignoreDuplicates: true });
   // An unknown account (erased since) fails the foreign key: nothing to light up, and no point retrying.
   if (error && !/foreign key/i.test(error.message)) return new Response("retry", { status: 500 });

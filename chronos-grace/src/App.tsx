@@ -25,10 +25,10 @@ import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import type { Occasion } from "./components/CircleView";
 import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
-import { afterInstall, promptedToday, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
+import { afterInstall, emailReasonAsked, markEmailReason, promptedToday, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
 import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
-import { KeepSafePrompt } from "./components/KeepSafePrompt";
+import { KeepSafePrompt, type KeepReason } from "./components/KeepSafePrompt";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
@@ -405,7 +405,7 @@ export default function App() {
 
   // --- Notification prompts: one at a time, at the right moment, never more than one a day.
   const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
-  const [keepSafe, setKeepSafe] = useState(false);
+  const [keepSafe, setKeepSafe] = useState<KeepReason | null>(null);
   const showPrompt = (p: NotifyPromptKind) => { markShown(); setNotify(p); };
   /** Right after someone is added to the Circle: offer reminders (on iPhone, the Home Screen guide first). */
   const offerReminders = async (name: string) => {
@@ -519,7 +519,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || keepSafe
+  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || !!keepSafe
     || !!daySheet || !!dayEdit || !!wordDay || wordCal || daysList || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
   // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
   const prevTab = useRef(tab);
@@ -593,8 +593,18 @@ export default function App() {
         if (want === "reminders" && circle.length && (await pushStatus()) === "off") return showPrompt({ kind: "reminders", name: circle[circle.length - 1].name });
         if (want === "morning" && (await morningStatus()).status === "off") return showPrompt({ kind: "morning", mornings: morningsThisWeek(), sample: morningLines()[0] ?? { title: "Today's verse ✦", body: "" } });
       }
-      // No email yet, and now there's something worth keeping (a Circle, or a milestone day).
-      if (accountsAvailable() && !profile.email && (circle.length > 0 || milestoneToday) && canPrompt("email")) { markShown(); setKeepSafe(true); return; }
+      // No email yet, and now there's something worth keeping: someone joined the Circle,
+      // a week or a first shooting star in the Word, or a milestone day. Each reason once.
+      if (accountsAvailable() && !profile.email && canPrompt("email")) {
+        const joined = [...circle].reverse().find((m) => m.invite?.state === "shared");
+        const reason: KeepReason | null =
+          circle.length > 0 && !emailReasonAsked("circle")
+            ? { kind: "circle", name: (joined ?? circle[circle.length - 1]).name, others: circle.length - 1, joined: !!joined }
+          : (journeyState.days.length >= 7 || journey.percent >= 10) && !emailReasonAsked("bible")
+            ? { kind: "bible", days: journeyState.days.length }
+          : milestoneToday && !emailReasonAsked("stars") ? { kind: "stars" } : null;
+        if (reason) { markShown(); markEmailReason(reason.kind); setKeepSafe(reason); return; }
+      }
       const mornings = morningsThisWeek();
       if (mornings < 3) return;
       const m = await morningStatus().catch(() => ({ status: "unavailable" as const }));
@@ -1179,9 +1189,9 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>
         {keepSafe && profile && (
-          <KeepSafePrompt key="keep" profile={profile}
-            onLater={() => { snooze("email"); setKeepSafe(false); }}
-            onDone={(p) => { finishPrompt("email"); setKeepSafe(false); updateProfile(p); flash("Your stars are safe. Use this email on a new phone."); }} />
+          <KeepSafePrompt key="keep" profile={profile} reason={keepSafe}
+            onLater={() => { snooze("email"); setKeepSafe(null); }}
+            onDone={(p) => { finishPrompt("email"); setKeepSafe(null); updateProfile(p); flash(keepSafe.kind === "circle" ? "Your Circle is safe. Use this email on a new phone." : "Your stars are safe. Use this email on a new phone."); }} />
         )}
       </AnimatePresence>
       <AnimatePresence>
@@ -1282,7 +1292,7 @@ export default function App() {
         )}
         {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={(m) => { setTab("home"); openMilestone(m); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
-        {overlay?.kind === "thanks" && <ThankYouView key="thx" onClose={() => setOverlay(null)} />}
+        {overlay?.kind === "thanks" && <ThankYouView key="thx" profile={profile} onEmail={(p) => { finishPrompt("email"); updateProfile(p); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "ask" && (
           <SupportAsk key="ask" line={overlay.line} hasAccount={!accountsAvailable() || !!profile?.email}
             onLater={() => { if (!overlay.test) { track("tip_prompt_dismissed", { source: overlay.source }); markNotNow(); } setOverlay(null); }}

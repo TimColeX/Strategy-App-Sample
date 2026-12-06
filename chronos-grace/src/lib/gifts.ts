@@ -97,6 +97,15 @@ export function markThanked(g = read()) {
   if (g) try { localStorage.setItem(THANKED_KEY, g.lastAt); } catch { /* ignore */ }
 }
 
+/** The email given for the Stripe receipt of a gift in the last day, if any (to offer it back). */
+export async function giftReceiptEmail(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data: s } = await supabase.auth.getSession();
+  if (!s.session) return null;
+  const { data, error } = await supabase.rpc("gift_receipt_email");
+  return !error && typeof data === "string" && data ? data : null;
+}
+
 /** The Payment Link with this account attached, so Stripe can tell us who gave. */
 export async function linkWithGiver(url: string): Promise<string> {
   try {

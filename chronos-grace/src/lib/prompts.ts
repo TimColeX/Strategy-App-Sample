@@ -67,3 +67,13 @@ export function morningsThisWeek(now = new Date()): number {
     return list.filter((d) => new Date(d).getTime() > weekAgo).length;
   } catch { return 0; }
 }
+
+/** Why we asked for an email: each reason is asked once, ever ("Not now" still waits two weeks before any other). */
+export type EmailReason = "circle" | "bible" | "stars";
+const REASONS = "astarinus:email-reasons";
+export function emailReasonAsked(r: EmailReason): boolean {
+  try { return (JSON.parse(localStorage.getItem(REASONS) ?? "[]") as string[]).includes(r); } catch { return false; }
+}
+export function markEmailReason(r: EmailReason) {
+  try { const a = JSON.parse(localStorage.getItem(REASONS) ?? "[]") as string[]; if (!a.includes(r)) localStorage.setItem(REASONS, JSON.stringify([...a, r])); } catch { /* private mode */ }
+}

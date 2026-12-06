@@ -1,8 +1,13 @@
-import { useEffect } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { TIP_AMOUNTS, tipLink, tipsReady, TipAmount } from "../lib/monetization";
 import { APP_NAME } from "../lib/brand";
 import { track } from "../lib/events";
-import { linkWithGiver } from "../lib/gifts";
+import { giftReceiptEmail, linkWithGiver, refreshGift, waitForGift } from "../lib/gifts";
+import { accountsAvailable, EMAIL_RE, type CodeMode } from "../lib/account";
+import type { UserProfile } from "../lib/storage";
+import { EmailCode } from "./EmailCode";
+import { keepEmail } from "./KeepSafePrompt";
+import { GIVER_VIOLET, HeartGlyph } from "./GiverHeart";
 import { Panel } from "./Panel";
 import { Mark } from "./icons";
 import { CompanyLink } from "./CompanyLink";
@@ -59,15 +64,67 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
 }
 
 /** Shown when Stripe sends someone back after a tip. */
-export function ThankYouView({ onClose }: { onClose: () => void }) {
+export function ThankYouView({ profile, onEmail, onClose }: {
+  profile: UserProfile | null;
+  /** Someone with no email yet confirmed one here, so the heart stays with them. */
+  onEmail: (p: UserProfile) => void;
+  onClose: () => void;
+}) {
   useEffect(() => { track("tip_completed"); }, []);
+  const offer = !!profile && accountsAvailable() && !profile.email;
+  const [email, setEmail] = useState("");
+  const [fromReceipt, setFromReceipt] = useState(false);
+  const [step, setStep] = useState<"email" | "code" | "done">("email");
+  const [err, setErr] = useState("");
+  // The webhook may take a few seconds: once the gift is in, offer the receipt's email back.
+  useEffect(() => {
+    if (!offer) return;
+    let live = true;
+    void waitForGift().then(() => giftReceiptEmail()).then((e) => {
+      if (live && e) { setEmail((cur) => (cur ? cur : e)); setFromReceipt(true); }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [offer]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!EMAIL_RE.test(email.trim())) return setErr("Please add a valid email address.");
+    setErr(""); setStep("code");
+  };
+  const verified = async (mode: CodeMode) => {
+    if (!profile) return;
+    const next = await keepEmail(profile, email.trim().toLowerCase(), mode, "none");
+    await refreshGift().catch(() => null);
+    onEmail(next); setStep("done");
+  };
   return (
     <Panel title="Thank you" onClose={onClose}>
       <div className="flex flex-col items-center py-4 text-center">
-        <Mark width={56} height={56} />
+        <HeartGlyph size={48} pulse />
         <p className="mt-5 max-w-[22rem] font-serif text-[24px] leading-snug text-star">Your gift helps keep {APP_NAME} shining.</p>
-        <p className="mt-2 max-w-[22rem] text-sm text-slate-400">A receipt is on its way to your email from Stripe.</p>
-        <button onClick={onClose} className="btn-primary mt-7 w-full">Back to my stars</button>
+        <p className="mt-2 max-w-[22rem] text-sm text-slate-400">A receipt is on its way from Stripe.</p>
+        {offer && step !== "done" && (
+          <div className="mt-6 w-full rounded-[22px] border border-[#B98BFF]/30 bg-[#B98BFF]/[0.07] p-4 text-left">
+            <p className="font-serif text-[20px] text-star">{step === "code" ? "Check your email" : <>Keep your violet heart <span style={{ color: GIVER_VIOLET }}>♥</span></>}</p>
+            {step === "email" ? (
+              <form onSubmit={submit}>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-slate-300">Confirm your email and the heart stays with you, on this phone and any new one.</p>
+                <div className="relative mt-3">
+                  <input className={`field ${fromReceipt ? "pr-32" : ""}`} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} maxLength={120}
+                    onChange={(e) => { setEmail(e.target.value); setFromReceipt(false); setErr(""); }} aria-label="Your email" />
+                  {fromReceipt && <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] tracking-wide text-[#E8C98A]">from your receipt</span>}
+                </div>
+                {err && <p className="mt-2 text-sm text-amber">{err}</p>}
+                <button className="btn-primary mt-3 w-full">Send my code</button>
+              </form>
+            ) : (
+              <div className="mt-3"><EmailCode email={email.trim()} onVerified={verified} onChangeEmail={() => setStep("email")} /></div>
+            )}
+          </div>
+        )}
+        {step === "done" && <p className="mt-5 text-[14px] text-[#D9C2FF]">Your violet heart is safe ♥ Use this email on a new phone.</p>}
+        {offer && step !== "done"
+          ? <button onClick={onClose} className="mt-2 w-full py-3 text-[14px] text-slate-400">Back to my stars</button>
+          : <button onClick={onClose} className="btn-primary mt-7 w-full">Back to my stars</button>}
       </div>
     </Panel>
   );

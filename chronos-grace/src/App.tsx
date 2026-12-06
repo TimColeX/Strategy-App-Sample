@@ -56,6 +56,7 @@ import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
 import { MyDayEditor, MyDaySheet, MyDaysCard, MyDaysList, RoseDot } from "./components/MyDays";
 import { chaptersOnDay, lastBibleMilestone, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
+import { playChime } from "./lib/chime";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
@@ -637,18 +638,19 @@ export default function App() {
   };
 
   // The star that flies home: on the first quiet moment on Home after today's first chapter.
+  const arrive = () => { if (flightRef.current) { try { navigator.vibrate?.(12); } catch { /* not supported */ } playChime(); } };
+  const flightRef = useRef(false);
+  flightRef.current = !!flight;
   const landFlight = () => {
     if (replay.current) {
       replay.current = false;
-      setFlight(null);
-      scene.current?.flare();
+      scene.current?.flare(); arrive();
       if (!readToday) flash("Read a chapter today and this star turns gold.");
       else if (!landed) { markFlown(todayISO); setLandedOn(todayISO); }
       return;
     }
-    setFlight(null);
     markFlown(todayISO); setLandedOn(todayISO);
-    scene.current?.flare();
+    scene.current?.flare(); arrive();
     if (!wordIntroSeen()) setTimeout(() => setWordIntro(true), 1100);
   };
   useEffect(() => {
@@ -1239,7 +1241,7 @@ export default function App() {
           <WordIntro key="wintro" onClose={() => { markWordIntroSeen(); setWordIntro(false); }}
             onSee={() => { markWordIntroSeen(); setWordIntro(false); setWordCal(true); }} />
         )}
-        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} />}
+        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => setFlight(null)} />}
         {bibleMoment && (
           <BibleMomentView key={`bm-${bibleMoment.key}`} moment={bibleMoment} percent={journey.percent} chapters={journey.chapters} reducedMotion={reducedMotion}
             onClose={() => setBibleMoment(null)}

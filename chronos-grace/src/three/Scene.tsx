@@ -263,7 +263,7 @@ function LifeCloud({
         uniforms: {
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
-          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTodayWord: { value: 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
+          uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTodayWord: { value: todayWord ? 1 : 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
         },
       }),
     [],
@@ -340,7 +340,9 @@ function LifeCloud({
 
   useEffect(() => { material.uniforms.uSelected.value = selectedIndex; }, [selectedIndex, material]);
   useEffect(() => { material.uniforms.uTodaySpecial.value = todaySpecial ? 1 : 0; }, [todaySpecial, material]);
-  useEffect(() => { material.uniforms.uTodayWord.value = todayWord ? 1 : 0; hotUntil.current = Math.max(hotUntil.current, performance.now() + 300); }, [todayWord, material]);
+  // Today's star warms to gold over about a second (the frame loop eases toward this).
+  const todayWordTarget = useRef(todayWord ? 1 : 0);
+  useEffect(() => { todayWordTarget.current = todayWord ? 1 : 0; hotUntil.current = Math.max(hotUntil.current, performance.now() + 1600); }, [todayWord]);
   useEffect(() => { material.uniforms.uTwinkle.value = reducedMotion ? 0 : 1; }, [reducedMotion, material]);
 
   // --- Camera focus -------------------------------------------------------
@@ -511,6 +513,8 @@ function LifeCloud({
     u.uScale.value = (size.height * gl.getPixelRatio() * 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)));
     u.uPointCap.value = 22 * gl.getPixelRatio() * 0.5;
     u.uPulse.value += (pulse.current - u.uPulse.value) * Math.min(1, dt * 12);
+    const tw = todayWordTarget.current - u.uTodayWord.value;
+    u.uTodayWord.value = Math.abs(tw) < 0.002 ? todayWordTarget.current : u.uTodayWord.value + tw * Math.min(1, dt * 3.2);
 
     // Keep the cluster centred in the strip of screen above the bottom card or
     // panel. When that strip changes (a panel opens or closes) the centre glides

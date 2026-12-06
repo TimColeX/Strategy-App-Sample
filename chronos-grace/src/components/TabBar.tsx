@@ -19,7 +19,7 @@ export function TabBar({ tab, onChange, bibleGlow = 0 }: { tab: Tab; onChange: (
           return (
             <button key={key} onClick={() => onChange(key)} aria-current={on ? "page" : undefined}
               className={`flex flex-col items-center gap-0.5 rounded-[20px] py-2 text-[11px] font-medium transition ${on ? "bg-white/[0.07] text-[#E8D5A8]" : "text-slate-400 hover:text-slate-200"}`}>
-              <span className="relative grid place-items-center">
+              <span className="relative grid place-items-center" data-tab-icon={key}>
                 {key === "bible" && bibleGlow > 0 && (
                   <span aria-hidden className="absolute h-8 w-8 rounded-full bg-[radial-gradient(closest-side,rgba(245,176,65,0.55),rgba(245,176,65,0.15)_60%,transparent)] transition-opacity duration-700"
                     style={{ opacity: bibleGlow }} />

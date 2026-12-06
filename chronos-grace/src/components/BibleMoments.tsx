@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
+import { useState } from "react";
 import { createPortal } from "react-dom";
+import { ArcStar, bibleIconPos } from "./ArcStar";
 import { Panel } from "./Panel";
 import { IconShare } from "./icons";
 import { fmt, formatDate, parseISODate } from "../lib/dates";
@@ -46,17 +48,15 @@ export function WordDaySheet({ iso, dayNumber, readings, onClose, onContinue }: 
 export function BibleMomentView({ moment, percent, chapters, reducedMotion, onShare, onClose }: {
   moment: BibleMilestone; percent: number; chapters: number; reducedMotion: boolean; onShare: () => void; onClose: () => void;
 }) {
-  const delay = reducedMotion ? 0 : 1.5;
+  const delay = reducedMotion ? 0 : 2.4;
+  const [streaking, setStreaking] = useState(true);
   return createPortal(
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="absolute inset-0 bg-obsidian/45" onClick={onClose}
         initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay } }} />
-      {!reducedMotion && (
-        <motion.div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[3px] w-[240px] origin-right rounded-full"
-          style={{ background: "linear-gradient(90deg, rgba(245,176,65,0), rgba(255,226,160,0.9) 70%, #FFFAEB)", boxShadow: "0 0 12px 2px rgba(255,214,140,0.6)", rotate: 28 }}
-          initial={{ x: -220, y: 60, opacity: 0 }}
-          animate={{ x: [-220, window.innerWidth * 0.55, window.innerWidth + 40], y: [60, 60 + window.innerWidth * 0.42, 80 + window.innerWidth * 0.62], opacity: [0, 1, 0] }}
-          transition={{ duration: 1.4, ease: "easeIn", times: [0, 0.6, 1] }} />
+      {!reducedMotion && streaking && (
+        <ArcStar from={{ x: -40, y: window.innerHeight * 0.1 }} to={{ x: window.innerWidth + 40, y: window.innerHeight * 0.4 }}
+          bow={-0.14} ms={2500} onDone={() => setStreaking(false)} />
       )}
       <motion.section role="dialog" aria-label={moment.title}
         className="glass glass-solid absolute inset-x-3 bottom-[calc(var(--tabbar)+0.5rem)] mx-auto max-w-md rounded-[28px] border border-gold/25 p-5 text-center"
@@ -172,23 +172,12 @@ export function WordIntro({ onClose, onSee }: { onClose: () => void; onSee: () =
   );
 }
 
-/** A gold star streaks from the bottom of the screen into today's star, then calls onLand. */
-export function StarFlight({ to, onLand }: { to: { x: number; y: number }; onLand: () => void }) {
-  const from = { x: Math.max(24, to.x - window.innerWidth * 0.55), y: window.innerHeight - 200 };
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const len = Math.hypot(dx, dy), angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  return createPortal(
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-30">
-      {/* The trail draws in behind the star, then fades. */}
-      <motion.div className="absolute h-[2.5px] origin-left rounded-full"
-        style={{ left: from.x, top: from.y, width: len, rotate: angle, background: "linear-gradient(90deg, rgba(245,176,65,0), rgba(245,176,65,0.3) 45%, rgba(255,226,160,0.95))" }}
-        initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: [0, 1, 1], opacity: [1, 1, 0] }} transition={{ duration: 1.7, times: [0, 0.6, 1], ease: "easeIn" }} />
-      <motion.div className="absolute -ml-[9px] -mt-[9px] h-[18px] w-[18px] rounded-full bg-[#FFF3D6] shadow-[0_0_22px_9px_rgba(245,176,65,0.65)]"
-        initial={{ left: from.x, top: from.y, scale: 0.6, opacity: 0 }}
-        animate={{ left: to.x, top: to.y, scale: [0.6, 1, 0.4], opacity: [0, 1, 0] }}
-        transition={{ duration: 1.05, ease: "easeIn", opacity: { duration: 1.05, times: [0, 0.15, 1] }, scale: { duration: 1.05, times: [0, 0.5, 1] } }}
-        onAnimationComplete={onLand} />
-    </div>,
-    document.body,
-  );
+/**
+ * A gold star rises from the Bible tab on a gentle curve into today's star.
+ * onLand fires as it arrives (the star brightens to gold); onDone once the
+ * ripple of light has faded.
+ */
+export function StarFlight({ to, onLand, onDone }: { to: { x: number; y: number }; onLand: () => void; onDone: () => void }) {
+  const [from] = useState(() => bibleIconPos() ?? { x: Math.max(24, to.x - window.innerWidth * 0.45), y: window.innerHeight - 80 });
+  return <ArcStar from={from} to={to} bow={to.x >= from.x ? -0.3 : 0.3} ms={2500} ring onArrive={onLand} onDone={onDone} />;
 }

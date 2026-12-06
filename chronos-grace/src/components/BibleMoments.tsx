@@ -82,6 +82,9 @@ export function BibleMomentView({ moment, percent, chapters, reducedMotion, onSh
 }
 
 const WEEKS = 10;
+type CalView = "weeks" | "year";
+const VIEW_KEY = "astarinus:word-cal-view";
+const readView = (): CalView => { try { return localStorage.getItem(VIEW_KEY) === "year" ? "year" : "weeks"; } catch { return "weeks"; } };
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /**
@@ -100,27 +103,70 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
   const start = new Date(t); start.setDate(t.getDate() - ((t.getDay() + 6) % 7) - (WEEKS - 1) * 7); // a Monday, ten weeks back
   const cells = Array.from({ length: WEEKS * 7 }, (_, k) => { const d = new Date(start); d.setDate(start.getDate() + k); return d; });
   const inWindow = cells.filter((d) => d <= t && set.has(isoOf(d))).length;
+  const [view, setView] = useState<CalView>(readView);
+  const pickView = (v: CalView) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
+  // The year: the twelve months up to and including this one.
+  const months = Array.from({ length: 12 }, (_, k) => new Date(t.getFullYear(), t.getMonth() - 11 + k, 1));
+  const inYear = days.filter((iso) => iso >= isoOf(months[0]) && iso <= todayIso).length;
   return (
     <Panel title="Your days in the Word" onClose={onClose}>
       <div className="space-y-4 pt-1">
-        <h3 className="font-serif text-[24px] leading-[1.1] text-star">
-          {inWindow ? `${inWindow} day${inWindow === 1 ? "" : "s"} in the last ${WEEKS} weeks` : "Your first gold star is one chapter away"}
-        </h3>
-        <div role="grid" aria-label={`The last ${WEEKS} weeks`} className="grid grid-cols-7">
-          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} aria-hidden className="text-center text-[10.5px] text-slate-500">{d}</span>)}
-          {cells.map((d) => {
-            const iso = isoOf(d);
-            if (d > t) return <span key={iso} aria-hidden />;
-            const on = set.has(iso), isToday = iso === todayIso;
-            const label = `${formatDate(parseISODate(iso)!, false)}${on ? ", in the Word" : ""}`;
-            return (
-              <button key={iso} disabled={!on} onClick={() => onPick(iso)} aria-label={label}
-                className={`mx-auto grid h-7 w-7 place-items-center rounded-full ${isToday ? "ring-1 ring-gold/60" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
-                <span className={on ? "h-[9px] w-[9px] rounded-full bg-[#FFE2A6] shadow-[0_0_8px_3px_rgba(245,176,65,0.55)]" : "h-[5px] w-[5px] rounded-full bg-white/15"} />
-              </button>
-            );
-          })}
+        <div role="tablist" aria-label="Calendar view" className="flex rounded-full bg-white/[0.05] p-[3px] text-[13px]">
+          {([["weeks", `${WEEKS} weeks`], ["year", "Year"]] as const).map(([v, l]) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => pickView(v)}
+              className={`flex-1 rounded-full py-1.5 transition ${view === v ? "bg-white/[0.1] font-medium text-star" : "text-slate-400"}`}>{l}</button>
+          ))}
         </div>
+        {view === "weeks" ? (<>
+        <h3 className="font-serif text-[24px] leading-[1.1] text-star">
+            {inWindow ? `${inWindow} day${inWindow === 1 ? "" : "s"} in the last ${WEEKS} weeks` : "Your first gold star is one chapter away"}
+          </h3>
+          <div role="grid" aria-label={`The last ${WEEKS} weeks`} className="grid grid-cols-7">
+            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} aria-hidden className="text-center text-[10.5px] text-slate-500">{d}</span>)}
+            {cells.map((d) => {
+              const iso = isoOf(d);
+              if (d > t) return <span key={iso} aria-hidden />;
+              const on = set.has(iso), isToday = iso === todayIso;
+              const label = `${formatDate(parseISODate(iso)!, false)}${on ? ", in the Word" : ""}`;
+              return (
+                <button key={iso} disabled={!on} onClick={() => onPick(iso)} aria-label={label}
+                  className={`mx-auto grid h-7 w-7 place-items-center rounded-full ${isToday ? "ring-1 ring-gold/60" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
+                  <span className={on ? "h-[9px] w-[9px] rounded-full bg-[#FFE2A6] shadow-[0_0_8px_3px_rgba(245,176,65,0.55)]" : "h-[5px] w-[5px] rounded-full bg-white/15"} />
+                </button>
+              );
+            })}
+          </div>
+        </>) : (<>
+          <h3 className="font-serif text-[24px] leading-[1.1] text-star">
+            {inYear ? `${inYear} day${inYear === 1 ? "" : "s"} in the last 12 months` : "Your first gold star is one chapter away"}
+          </h3>
+          <div className="grid grid-cols-3 gap-x-4 gap-y-3.5">
+            {months.map((m) => {
+              const y = m.getFullYear(), mo = m.getMonth(), dim = new Date(y, mo + 1, 0).getDate(), lead = (m.getDay() + 6) % 7;
+              const isos = Array.from({ length: dim }, (_, i) => isoOf(new Date(y, mo, i + 1)));
+              const count = isos.filter((iso) => iso <= todayIso && set.has(iso)).length;
+              const name = m.toLocaleDateString("en-US", { month: "short" });
+              return (
+                <div key={name + y}>
+                  <p className="mb-1 flex justify-between text-[11px]"><span className="text-slate-300">{name}</span><span className="tabular-nums text-gold">{count || ""}</span></p>
+                  <div role="grid" aria-label={m.toLocaleDateString("en-US", { month: "long", year: "numeric" })} className="grid grid-cols-7">
+                    {Array.from({ length: lead }, (_, i) => <span key={"l" + i} aria-hidden />)}
+                    {isos.map((iso) => {
+                      if (iso > todayIso) return <span key={iso} aria-hidden className="h-[15px]" />;
+                      const on = set.has(iso), isToday = iso === todayIso;
+                      return (
+                        <button key={iso} disabled={!on} onClick={() => onPick(iso)} aria-label={`${formatDate(parseISODate(iso)!, false)}${on ? ", in the Word" : ""}`}
+                          className={`mx-auto grid h-[15px] w-[15px] place-items-center rounded-full ${isToday ? "ring-1 ring-gold/70" : ""} ${on ? "active:scale-90" : "cursor-default"}`}>
+                          <span className={on ? "h-[6px] w-[6px] rounded-full bg-[#FFE2A6] shadow-[0_0_5px_1.5px_rgba(245,176,65,0.6)]" : "h-[3.5px] w-[3.5px] rounded-full bg-white/15"} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>)}
         <div className="grid grid-cols-3 gap-2">
           {[[chapters.toLocaleString("en-US"), chapters === 1 ? "chapter" : "chapters"], [String(streak), streak === 1 ? "day in a row" : "days in a row"], [formatPercent(percent), "of the Bible"]].map(([v, l]) => (
             <div key={l} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-1 py-2.5 text-center">

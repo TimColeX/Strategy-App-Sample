@@ -41,14 +41,14 @@ export function SharePreview({ everyday, build, onShare, onClose }: {
   return (
     <Panel title="Share today" onClose={onClose}>
       <div className="space-y-3 pt-1">
-        <div className="mx-auto grid aspect-[9/16] h-[min(52dvh,420px)] place-items-center overflow-hidden rounded-2xl bg-white/[0.03] shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+        <div className="mx-auto grid aspect-[9/16] h-[min(38dvh,400px)] place-items-center overflow-hidden rounded-2xl bg-white/[0.03] shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
           {made ? <img src={made.url} alt="Your card" className="h-full w-full object-cover" /> : <span className="text-[13px] text-slate-500">Preparing your card…</span>}
         </div>
         <button onClick={toggle} role="switch" aria-checked={on}
           className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-3 text-left">
           <span>
             <span className="block text-[14.5px] text-star">Show my day number</span>
-            <span className="mt-0.5 block text-[12px] text-slate-400">{everyday ? "It shows your age. Off keeps it private." : "On for milestone days. It shows your age."}</span>
+            <span className="mt-0.5 block text-[12px] text-slate-400">{everyday ? "Shows how many days you've lived. Off keeps it private." : "On for milestone days. Shows how many days you've lived."}</span>
           </span>
           <span aria-hidden className={`relative h-7 w-[46px] flex-none rounded-full transition ${on ? "bg-[#F0A93A]" : "bg-white/20"}`}>
             <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-all ${on ? "left-[21px]" : "left-[3px]"}`} />

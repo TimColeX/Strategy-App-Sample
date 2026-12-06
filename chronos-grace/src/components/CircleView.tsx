@@ -16,7 +16,7 @@ import { disableReminders, enableReminders, pushStatus, type PushStatus } from "
 import { CARD_WINDOW_DAYS, SignedCardPanel, type CardOccasion } from "./SignedCardPanel";
 import { INVITE_BACK_KEY } from "./GuestCircleInvite";
 import { dismissReadTogether, loadCircleJourneys, readThisWeek, setReadTogether, useReadTogether, type CircleJourney } from "../lib/readTogether";
-import { ChurchEmpty, ChurchInviteLine } from "./ChurchInvite";
+import { GroupEmpty, GroupInviteLine } from "./GroupInvite";
 import { JourneyLine, JourneyRing, PersonJourney, ReadTogetherAsk, TogetherJoined, WeekInWord } from "./ReadTogether";
 
 /** What a blessing is for. Friends who shared through an invite never reveal their day number. */
@@ -122,7 +122,7 @@ type Sheet =
   | { kind: "menu" }
   | { kind: "add" }
   | { kind: "edit"; id: string }
-  | { kind: "invite"; name?: string }
+  | { kind: "invite"; name?: string; group?: CircleGroup }
   | { kind: "settings" }
   | { kind: "together" };
 
@@ -459,7 +459,11 @@ export function CircleView({
                 {!q && <button onClick={() => setSheet({ kind: "menu" })} className="mt-3 text-sm font-medium text-gold">+ Add someone</button>}
               </div>
             )}
-            {filter === "church" && !q && (listed.length + listedSharers.length === 0 ? <ChurchEmpty /> : <ChurchInviteLine />)}
+            {!q && (filter
+              ? (listed.length + listedSharers.length === 0
+                ? <GroupEmpty group={filter} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite", group: filter }) : undefined} />
+                : <GroupInviteLine group={filter} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite", group: filter }) : undefined} />)
+              : listed.length + listedSharers.length > 0 && <GroupInviteLine group="everyone" onInvite={invitesAvailable() ? () => setSheet({ kind: "invite" }) : undefined} />)}
             {/* room for the + button, so the last rows can scroll clear of it */}
             <div aria-hidden className="h-20" />
           </section>
@@ -492,7 +496,7 @@ export function CircleView({
         )}
         {sheet?.kind === "invite" && (
           <Panel key="invite" title="Invite to your Circle" onClose={() => setSheet(null)}>
-            <InviteForm inviterName={inviterName} flash={flash} initialName={sheet.name} onCancel={() => setSheet(null)}
+            <InviteForm inviterName={inviterName} flash={flash} initialName={sheet.name} initialGroup={sheet.group} onCancel={() => setSheet(null)}
               onCreated={(added) => {
                 onChange([...members, ...added]); setSheet(null);
                 if (added.length) onAdded?.(added[added.length - 1].name);
@@ -763,10 +767,10 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
 
 interface Draft { key: number; name: string; relation: string; group?: CircleGroup }
 
-function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
-  inviterName: string; initialName?: string; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
+function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCancel, flash }: {
+  inviterName: string; initialName?: string; initialGroup?: CircleGroup; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
 }) {
-  const [people, setPeople] = useState<Draft[]>([{ key: 0, name: initialName ?? "", relation: "" }]);
+  const [people, setPeople] = useState<Draft[]>([{ key: 0, name: initialName ?? "", relation: "", group: initialGroup }]);
   const [busy, setBusy] = useState(false);
   const set = (key: number, patch: Partial<Draft>) => setPeople((p) => p.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const submit = async (e: FormEvent) => {
@@ -811,7 +815,7 @@ function InviteForm({ inviterName, initialName, onCreated, onCancel, flash }: {
         </div>
       ))}
       {people.length < 12 && (
-        <button type="button" onClick={() => setPeople((p) => [...p, { key: Math.max(...p.map((x) => x.key)) + 1, name: "", relation: "" }])}
+        <button type="button" onClick={() => setPeople((p) => [...p, { key: Math.max(...p.map((x) => x.key)) + 1, name: "", relation: "", group: initialGroup }])}
           className="h-11 w-full rounded-full border border-dashed border-white/20 text-[14px] text-slate-300 hover:border-gold/40">
           + Add another person
         </button>

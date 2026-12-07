@@ -1186,7 +1186,7 @@ export default function App() {
           myDays={birth && <MyDaysCard days={myDays} birth={birth} today={today} inclusive={inclusive} onOpen={openMyDay} onAdd={() => setDayEdit({})} />} />
       )}
       {profile && bibleVisited && (
-        <BibleView active={tab === "bible"} nav={bibleNav} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
+        <BibleView active={tab === "bible"} nav={bibleNav} onPlan={(setup) => { setPlanSetup(setup && !planNow); setWordCal(true); }} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
       {profile && <TabBar tab={tab} onChange={goTab} bibleGlow={streakGlow(streak(journeyState.days))} />}
       <AnimatePresence>

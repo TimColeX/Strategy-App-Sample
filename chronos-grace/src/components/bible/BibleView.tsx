@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Ref, type Translation, type Verse } from "../../lib/bible";
 import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
 import { planWants, usePlan } from "../../lib/biblePlan";
+import { ChapterPlanCard, usePlanChapter } from "./PlanCards";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
@@ -18,8 +19,10 @@ const SIZES = [17, 18.5, 20, 21.5, 23, 25];
 
 type Sheet = "books" | "search" | "saved" | "text" | "send" | null;
 
-export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNumber, circle }: {
+export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flash, dayNumber, circle }: {
   active: boolean;
+  /** Open the reading plan (true = straight to choosing one). */
+  onPlan: (setup: boolean) => void;
   dayNumber: number;
   circle: CircleMember[];
   /** Send a verse card to someone in the Circle of Blessings (null = choose in the share sheet). */
@@ -31,6 +34,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
 }) {
   const s = useReaderSettings();
   const plan = usePlan();
+  const planCh = usePlanChapter(s.b, s.c);
   const marks = useMarks();
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [error, setError] = useState("");
@@ -292,7 +296,8 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
                   )}
                 </AnimatePresence>
               </div>
-              {next && (
+              {planCh && <ChapterPlanCard info={planCh} onGo={(b, c) => go(b, c)} onPlan={() => onPlan(false)} />}
+              {next && !planCh?.next && (
                 <button onClick={() => go(next.b, next.c)} className="btn-ghost w-full">
                   Continue to {bookName(next.b)} {next.c}
                 </button>
@@ -354,7 +359,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
       </div>
 
       <AnimatePresence>
-        {sheet === "books" && <BookPicker key="b" current={{ b: s.b, c: s.c }} onPick={(b, c) => { setSheet(null); go(b, c); }} onClose={() => setSheet(null)} />}
+        {sheet === "books" && <BookPicker key="b" current={{ b: s.b, c: s.c }} onPick={(b, c) => { setSheet(null); go(b, c); }} onPlan={(setup) => { setSheet(null); onPlan(setup); }} onClose={() => setSheet(null)} />}
         {sheet === "search" && <SearchSheet key="s" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
         {sheet === "saved" && <SavedSheet key="m" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
         {sheet === "text" && <TextSettingsSheet key="t" onClose={() => setSheet(null)} />}

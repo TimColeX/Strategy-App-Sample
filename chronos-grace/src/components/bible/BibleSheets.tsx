@@ -8,18 +8,24 @@ import { VoicePicker } from "../VoicePicker";
 import { NARRATOR_NAMES } from "../../lib/bibleHumanAudio";
 import { bookProgress, formatPercent, isChapterDone, summary, useProgress } from "../../lib/bibleProgress";
 import type { CircleMember } from "../../lib/storage";
+import { BooksPlanCard } from "./PlanCards";
+import { planStatus, usePlan } from "../../lib/biblePlan";
 
 // --- Book & chapter picker ------------------------------------------------------
-export function BookPicker({ current, onPick, onClose }: { current: { b: number; c: number }; onPick: (b: number, c: number) => void; onClose: () => void }) {
+export function BookPicker({ current, onPick, onPlan, onClose }: { current: { b: number; c: number }; onPick: (b: number, c: number) => void; onPlan: (setup: boolean) => void; onClose: () => void }) {
   const [open, setOpen] = useState<number | null>(current.b);
   const [testament, setTestament] = useState<"old" | "new">(current.b >= 40 ? "new" : "old");
   const list = BOOKS.map((bk, i) => ({ n: i + 1, name: bk[0], chapters: bk[2] })).filter((bk) => (testament === "old" ? bk.n < 40 : bk.n >= 40));
   const openRef = useRef<HTMLLIElement>(null);
   const progress = useProgress();
   const journey = summary(progress);
-  useEffect(() => { openRef.current?.scrollIntoView({ block: "center" }); }, []);
+  const ps = planStatus(usePlan());
+  const planRunning = !!ps && !ps.finished;
+  // With a plan running, open at the top so today's reading is the first thing seen.
+  useEffect(() => { if (!planRunning) openRef.current?.scrollIntoView({ block: "center" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Panel title="Books" onClose={onClose}>
+      <BooksPlanCard onRead={onPick} onPlan={onPlan} />
       <div className="mb-4 rounded-2xl border border-gold/15 bg-gold/[0.04] px-4 py-3">
         <div className="flex items-baseline justify-between">
           <span className="text-sm text-slate-300">Your Bible journey</span>

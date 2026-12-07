@@ -26,5 +26,33 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/home.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Your sky: every day you have lived is a star"
+    },
+    {
+      "src": "screenshots/word.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Your days in the Word, with a Bible in a Year plan"
+    },
+    {
+      "src": "screenshots/bible.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "The Bible: read or listen, chapter by chapter"
+    }
+  ],
+  "categories": [
+    "lifestyle",
+    "books",
+    "education"
   ]
 }

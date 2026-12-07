@@ -139,6 +139,16 @@ export async function loadCountries(days: number): Promise<{ country: string | n
   return ((data ?? []) as { country: string | null; people: number }[]).map((r) => ({ country: r.country, people: Number(r.people) }));
 }
 
+export type InstallStats = { invited: number; tapped: number; accepted: number; dismissed: number; installed: number; first_open: number; active: number; active_home: number };
+/** Add to Home Screen: devices at each step, and how many active devices opened from the icon. */
+export async function loadInstall(days: number): Promise<InstallStats> {
+  const { data, error } = await db().rpc("admin_install", { p_days: days });
+  if (error) throw error;
+  const d = (data ?? {}) as Record<string, unknown>;
+  const n = (k: string) => Number(d[k] ?? 0);
+  return { invited: n("invited"), tapped: n("tapped"), accepted: n("accepted"), dismissed: n("dismissed"), installed: n("installed"), first_open: n("first_open"), active: n("active"), active_home: n("active_home") };
+}
+
 export async function loadDashboard(): Promise<Dashboard> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data, error } = await db().rpc("admin_dashboard", { p_tz: tz });

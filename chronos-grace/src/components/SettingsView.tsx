@@ -21,7 +21,7 @@ import { shareApp } from "./GroupInvite";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
-export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onWordDays, onTour, morningLines, flash, myDays, newYear }: {
+export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onWordDays, onTour, morningLines, flash, myDays, newYear, onInstall }: {
   /** The app shows an email but isn't signed in to it: confirm with a code. */
   onConfirmAccount: () => void;
   /** The "Days that matter" card. */
@@ -29,6 +29,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   /** In the first week of January: play the New Year moment again. */
   newYear?: () => void;
   onTour: () => void;
+  /** Add to Home Screen (absent once the app runs from the Home Screen). */
+  onInstall?: () => void;
   /** The coming days' morning notifications, for the morning verse. */
   morningLines: () => MorningLine[];
   flash: (m: string) => void;
@@ -126,6 +128,18 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
           </span>
           <span aria-hidden className="text-gold">›</span>
         </button>
+        {onInstall && (
+          <button onClick={onInstall} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3.5 text-left">
+            <span className="flex items-center gap-3">
+              <img src="./icon-192.png" alt="" className="h-[30px] w-[30px] rounded-lg" />
+              <span>
+                <span className="block text-slate-100">Add to Home Screen</span>
+                <span className="block text-xs text-slate-500">Opens like an app, one tap away</span>
+              </span>
+            </span>
+            <span aria-hidden className="text-gold">›</span>
+          </button>
+        )}
         <button onClick={() => void shareApp()} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
             <IconShare width={20} height={20} className="text-gold" />

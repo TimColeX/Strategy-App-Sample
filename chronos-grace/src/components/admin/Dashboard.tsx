@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadCountries, loadDashboard, type Dashboard as Data } from "../../lib/admin";
+import { loadCountries, loadDashboard, loadInstall, type Dashboard as Data, type InstallStats } from "../../lib/admin";
 
 /**
  * Admin dashboard: eight headline measures and their charts, plus a health
@@ -32,7 +32,10 @@ export function Dashboard() {
   const [period, setPeriod] = useState<7 | 30>(7);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [countries, setCountries] = useState<Record<number, { country: string | null; people: number }[]>>({});
+  const [install, setInstall] = useState<Record<number, InstallStats>>({});
+  const [installErr, setInstallErr] = useState(false);
   const load = () => {
+    void Promise.all([7, 30].map((n) => loadInstall(n).then((r) => [n, r] as const))).then((all) => { setInstall(Object.fromEntries(all)); setInstallErr(false); }).catch(() => setInstallErr(true));
     void Promise.all([7, 30].map((n) => loadCountries(n).then((r) => [n, r] as const))).then((all) => setCountries(Object.fromEntries(all))).catch(() => setCountries({}));
     return loadDashboard().then((d) => { setData(d); setLoadedAt(new Date()); setError(""); }).catch(() => setError("Couldn't load the dashboard. Check your connection and try again."));
   };
@@ -97,6 +100,9 @@ export function Dashboard() {
         </Card>
         <Card title={`People by country · last ${period} days`} what="Where people opened aSTARinUS, by their connection's country. Someone who travelled counts in each country.">
           <Countries rows={countries[period]} />
+        </Card>
+        <Card title={`Add to Home Screen · last ${period} days`} what="Phones at each step of installing, and how many of the period's people opened aSTARinUS from the Home Screen icon">
+          <Install s={install[period]} failed={installErr} />
         </Card>
         <Card title="Circle invites" what="Invites sent and accepted per week, last 8 weeks">
           <Grouped points={d.invites_by_week} />
@@ -288,6 +294,18 @@ function Countries({ rows }: { rows?: { country: string | null; people: number }
     <div>
       <HBars rows={top} label="People by country" unit="people" head={["Country", "People"]} />
       {unknown > 0 && <p className="mt-2 text-[12px] text-slate-500">Not counted above: {fmt(unknown)} {unknown === 1 ? "person" : "people"} on an older version (no country).</p>}
+    </div>
+  );
+}
+
+function Install({ s, failed }: { s?: InstallStats; failed: boolean }) {
+  if (failed) return <p className="text-[13px] leading-relaxed text-slate-400">Not available yet: the database function for these numbers hasn't been set up.</p>;
+  if (!s) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
+  return (
+    <div>
+      <p className="mb-2 text-[13px] text-slate-300"><span className="font-serif text-[22px] text-star">{pct(s.active_home, s.active)}%</span> of active people use the Home Screen icon <span className="text-slate-500">({fmt(s.active_home)} of {fmt(s.active)})</span></p>
+      <HBars rows={[["Invitation shown", s.invited], ["Install tapped", s.tapped], ["Install box: yes", s.accepted], ["Install box: not now", s.dismissed], ["Installed (Android)", s.installed], ["First open from the icon", s.first_open]]} label="Add to Home Screen steps" unit="phones" head={["Step", "Phones"]} />
+      <p className="mt-2 text-[12px] text-slate-500">iPhone doesn't report installs; its first open from the icon does.</p>
     </div>
   );
 }

@@ -9,8 +9,12 @@ import { GuestUnsubscribe } from "./components/GuestUnsubscribe";
 const AdminApp = lazy(() => import("./components/admin/AdminApp").then((m) => ({ default: m.AdminApp })));
 import "./index.css";
 import { importFromLink, redirectFromOldAddress } from "./lib/move";
+import { initInstall } from "./lib/install";
+import { track, type EventName } from "./lib/events";
 
 registerSW({ immediate: true });
+// Catch the browser's install box early: it can be offered before the app has drawn anything.
+initInstall({ storagePrefix: "astarinus:install", track: (name, props) => track(name as EventName, props) });
 
 // Guests arrive on #/bless/<id> and never see the onboarding or 3D app.
 const bless = /^#\/bless\/([0-9a-f-]{36})$/i.exec(location.hash);

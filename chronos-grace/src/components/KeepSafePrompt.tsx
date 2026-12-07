@@ -8,7 +8,9 @@ import { EmailCode } from "./EmailCode";
 export type KeepReason =
   | { kind: "circle"; name: string; others: number; joined: boolean }
   | { kind: "bible"; days: number }
-  | { kind: "stars" };
+  | { kind: "stars" }
+  /** Before adding the app to an iPhone's Home Screen, where the new icon starts empty. */
+  | { kind: "home" };
 
 type Letters = "circle" | "weekly" | "all" | "none";
 
@@ -38,9 +40,10 @@ export async function keepEmail(profile: UserProfile, address: string, mode: Cod
  * first shooting star in the Word, or on a milestone day. The email restores
  * everything on a new phone; the reminder emails are a choice they tick.
  */
-export function KeepSafePrompt({ profile, reason = { kind: "stars" }, onDone, onLater }: {
+export function KeepSafePrompt({ profile, reason = { kind: "stars" }, laterLabel = "Not now", onDone, onLater }: {
   profile: UserProfile;
   reason?: KeepReason;
+  laterLabel?: string;
   onDone: (p: UserProfile) => void;
   onLater: () => void;
 }) {
@@ -54,15 +57,18 @@ export function KeepSafePrompt({ profile, reason = { kind: "stars" }, onDone, on
     if (!EMAIL_RE.test(email.trim())) return setErr("Please add a valid email address.");
     setErr(""); setStep("code");
   };
-  const kinds: Record<KeepReason["kind"], Letters> = { circle: "circle", bible: "weekly", stars: "all" };
+  const kinds: Record<KeepReason["kind"], Letters> = { circle: "circle", bible: "weekly", stars: "all", home: "all" };
   const verified = async (mode: CodeMode) =>
     onDone(await keepEmail(profile, email.trim().toLowerCase(), mode, letters ? kinds[reason.kind] : "none"));
 
   const title = reason.kind === "circle" ? "Keep your Circle safe"
     : reason.kind === "bible" ? `Keep your ${reason.days.toLocaleString("en-US")} day${reason.days === 1 ? "" : "s"} in the Word safe`
+    : reason.kind === "home" ? "Bring your stars to the new icon"
     : "Keep your stars safe";
   const body = reason.kind === "circle"
     ? `${reason.others > 0 ? `${reason.name} and the ${reason.others} other${reason.others === 1 ? "" : "s"} in your Circle live` : `${reason.name} lives`} on this phone. Add your email so they come with you to a new phone. A 6-digit code, no password.`
+    : reason.kind === "home"
+      ? "On iPhone, the Home Screen icon starts fresh. Add your email, then sign in on the new icon, and your sky, Circle and Bible journey come with you. A 6-digit code, no password."
     : reason.kind === "bible"
       ? "Your gold stars and Bible journey live on this phone. Add your email so they come with you to a new phone. A 6-digit code, no password."
       : "Add your email to keep your days, your Circle and your Bible journey safe, the same on every device and back on a new phone with a 6-digit code. No password.";
@@ -101,7 +107,7 @@ export function KeepSafePrompt({ profile, reason = { kind: "stars" }, onDone, on
         ) : (
           <div className="mt-3"><EmailCode email={email.trim()} onVerified={verified} onChangeEmail={() => setStep("email")} /></div>
         )}
-        <button onClick={onLater} className="mt-1 w-full py-3 text-[14px] text-slate-400">Not now</button>
+        <button onClick={onLater} className="mt-1 w-full py-3 text-[14px] text-slate-400">{laterLabel}</button>
       </motion.div>
     </>
   );

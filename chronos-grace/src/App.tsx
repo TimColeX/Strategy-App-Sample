@@ -30,6 +30,9 @@ import { NotifyPrompt, type NotifyPromptKind } from "./components/NotifyPrompt";
 import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { SharePreview } from "./components/SharePreview";
 import { KeepSafePrompt, type KeepReason } from "./components/KeepSafePrompt";
+import { InstallInvite, InstallSheet, useInstallRoute } from "./components/InstallSheet";
+import { firstStandaloneOpen, inviteDone, inviteDue, inviteNotNow, noteInstallMoment, platform as installPlatform, promptInstall } from "./lib/install";
+import { onChapterFinished } from "./lib/bibleProgress";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
 
@@ -412,6 +415,23 @@ export default function App() {
   // --- Notification prompts: one at a time, at the right moment, never more than one a day.
   const [notify, setNotify] = useState<NotifyPromptKind | null>(null);
   const [keepSafe, setKeepSafe] = useState<KeepReason | null>(null);
+  // Add to Home Screen: the Home invitation, the steps sheet, and the email step before it on iPhone.
+  const installRouteNow = useInstallRoute();
+  const [installInvite, setInstallInvite] = useState(false);
+  const [installSheet, setInstallSheet] = useState(false);
+  const [installKeep, setInstallKeep] = useState(false);
+  const [installSkipEmail, setInstallSkipEmail] = useState(false);
+  const startInstall = async (where: "home" | "profile") => {
+    track("install_tapped", { where, route: installRouteNow });
+    setInstallInvite(false);
+    if (where === "home") inviteDone();
+    if (installRouteNow === "native") {
+      const r = await promptInstall();
+      if (r === "accepted") flash(`${APP_NAME} is on its way to your Home Screen ✦`);
+      if (r !== "unavailable") return;
+    }
+    setInstallSheet(true);
+  };
   const [sharePrev, setSharePrev] = useState<{ m: MilestoneDetail; who: { name: string; self: boolean } } | null>(null);
   const showPrompt = (p: NotifyPromptKind) => { markShown(); setNotify(p); };
   /** Right after someone is added to the Circle: offer reminders (on iPhone, the Home Screen guide first). */
@@ -526,7 +546,7 @@ export default function App() {
     addEventListener("pointerdown", touch, true);
     return () => removeEventListener("pointerdown", touch, true);
   }, []);
-  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || !!keepSafe || !!sharePrev
+  busyRef.current = !profile || needsAccount || justOnboarded || touring || speaking !== "idle" || !!overlay || !!composer || !!notify || !!keepSafe || installInvite || installSheet || installKeep || !!sharePrev
     || !!daySheet || !!dayEdit || !!wordDay || wordCal || daysList || !!flight || wordIntro || flightDue || !!bibleMoment || newYear !== null || countdownSec !== null || searchOpen || aboutOpen || expanded;
   // A quiet moment for the support card: back on the Home sky from another tab, or reopening the app there.
   const prevTab = useRef(tab);
@@ -632,6 +652,27 @@ export default function App() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, wordIntro, !!bibleMoment, journey.percent, newYear, countdownSec]);
+
+  // Add to Home Screen. A finished chapter is a good moment to invite (at the next calm moment on Home).
+  useEffect(() => { const f = () => noteInstallMoment(); onChapterFinished.add(f); return () => { onChapterFinished.delete(f); }; }, []);
+  // The first open from the Home Screen icon on this device: a one-time thank-you.
+  useEffect(() => {
+    if (!profile || needsAccount || justOnboarded) return;
+    if (firstStandaloneOpen()) { track("install_first_open", { platform: installPlatform() }); setTimeout(() => flash(`${APP_NAME} is on your Home Screen ✦`), 1500); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, needsAccount, justOnboarded]);
+  // The invitation: on a phone, on the third visit or after a chapter or a shooting star; on Home
+  // when nothing else is open, never while listening, and never on a day another prompt was shown.
+  useEffect(() => {
+    if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe || daySheet || dayEdit || wordDay || wordCal || flight || flightDue || wordIntro || bibleMoment || newYear || countdownSec
+      || searchOpen || aboutOpen || expanded || sharePrev || speaking !== "idle" || installInvite || installSheet || installKeep) return;
+    const t = setTimeout(() => {
+      if (!inviteDue() || promptedToday()) return;
+      markShown(); setInstallInvite(true); track("install_invite_shown");
+    }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, wordIntro, !!bibleMoment, newYear, countdownSec, searchOpen, aboutOpen, expanded, !!sharePrev, speaking, installInvite, installSheet, installKeep]);
 
   /** "See shooting star": play the star flying home again (a preview when nothing is read yet today). */
   const replay = useRef(false);
@@ -1180,6 +1221,7 @@ export default function App() {
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
           onWordDays={() => setWordCal(true)}
+          onInstall={installRouteNow === "installed" ? undefined : () => void startInstall("profile")}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
           morningLines={morningLines} flash={flash}
           newYear={inNewYearWeek(today) ? () => startNewYear(today.y) : undefined}
@@ -1209,6 +1251,33 @@ export default function App() {
         {sharePrev && (
           <SharePreview key="sharep" everyday={sharePrev.m.daysRemaining === 0 && !milestoneToday}
             build={(on) => buildShare(sharePrev.m, sharePrev.who, on)} onShare={(made) => sendShare(sharePrev.m, made)} onClose={() => setSharePrev(null)} />
+        )}
+        {installInvite && (
+          <InstallInvite key="install-invite" appName={APP_NAME} icon="./icon-192.png" route={installRouteNow}
+            onInstall={() => void startInstall("home")}
+            onLater={() => { inviteNotNow(); setInstallInvite(false); }} />
+        )}
+        {installSheet && (
+          <InstallSheet key="install-sheet" appName={APP_NAME} icon="./icon-192.png" route={installRouteNow} onClose={() => setInstallSheet(false)}
+            first={profile && accountsAvailable() && installRouteNow === "ios" ? (
+              profile.email ? (
+                <p className="mb-2 rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-[13.5px] leading-relaxed text-slate-200">
+                  On iPhone the new icon starts fresh. Sign in there with <span className="text-gold">{profile.email}</span> and your sky, Circle and Bible journey come with you.
+                </p>
+              ) : !installSkipEmail ? (
+                <div className="mb-2 rounded-2xl border border-gold/30 bg-gold/[0.07] px-4 py-3.5">
+                  <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold/90">First · keep your stars safe</p>
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-slate-200">On iPhone the new icon starts fresh. With your email, your sky, Circle and Bible journey come with you.</p>
+                  <button onClick={() => setInstallKeep(true)} className="btn-primary mt-3 w-full !py-2.5">Add my email</button>
+                  <button onClick={() => setInstallSkipEmail(true)} className="mt-1 w-full py-2 text-[12.5px] text-slate-400">Skip: I'll start fresh on the new icon</button>
+                </div>
+              ) : null
+            ) : undefined} />
+        )}
+        {installKeep && profile && (
+          <KeepSafePrompt key="install-keep" profile={profile} reason={{ kind: "home" }} laterLabel="Back"
+            onLater={() => setInstallKeep(false)}
+            onDone={(p) => { finishPrompt("email"); setInstallKeep(false); updateProfile(p); flash("Your stars are safe. Sign in with this email on the new icon."); }} />
         )}
         {keepSafe && profile && (
           <KeepSafePrompt key="keep" profile={profile} reason={keepSafe}
@@ -1275,10 +1344,10 @@ export default function App() {
           <WordIntro key="wintro" onClose={() => { markWordIntroSeen(); setWordIntro(false); }}
             onSee={() => { markWordIntroSeen(); setWordIntro(false); setWordCal(true); }} />
         )}
-        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => setFlight(null)} />}
+        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => { setFlight(null); noteInstallMoment(); }} />}
         {bibleMoment && (
           <BibleMomentView key={`bm-${bibleMoment.key}`} moment={bibleMoment} percent={journey.percent} chapters={journey.chapters} reducedMotion={reducedMotion}
-            onClose={() => setBibleMoment(null)}
+            onClose={() => { setBibleMoment(null); noteInstallMoment(); }}
             onShare={async () => {
               const m = bibleMoment;
               flash("Preparing your card…");

@@ -15,7 +15,12 @@ export type EventName =
   | "tip_prompt_accepted"
   | "app_open"          // once a day per device
   | "blessing_played"   // { recorded: true when the recorded voices played }
-  | "share";            // { kind: "day_card" | "verse_card" | "sent_to_someone" }
+  | "share"             // { kind: "day_card" | "verse_card" | "sent_to_someone" }
+  | "install_invite_shown"   // the Home invitation appeared
+  | "install_tapped"         // { where: "home" | "profile", route }
+  | "install_prompt_result"  // { outcome: "accepted" | "dismissed" } from the browser's install box
+  | "install_done"           // the browser confirmed the install (Android, desktop)
+  | "install_first_open";    // first open from the Home Screen icon on this device { platform }
 
 const LOG_KEY = "chronos-grace:events";
 const SESSION = Math.random().toString(36).slice(2, 10);

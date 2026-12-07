@@ -152,12 +152,48 @@ function compose(d: Due): { subject: string; html: string } {
       }),
     };
   }
+  // Away notes: a short series (after 14, 45 and 90 quiet days), then silence.
+  // No day number: these can show on a lock screen or in a shared inbox.
+  const stage = Number(d.data.stage ?? 1);
+  const away = fmt(Number(d.data.away_days ?? 14));
+  const gold = (t: string) => `<b style="color:#FFF3D6">${t}</b>`;
+  if (stage >= 3) {
+    return {
+      subject: `${d.name}, we'll stop writing now`,
+      html: layout({
+        pre: "This is our last note. Your sky stays here for you.",
+        title: "Your sky will be here",
+        body: `<p style="margin:0">${name}, we won't write again unless you come back. Your stars, your Circle and your Bible journey are kept safe, just as you left them.</p>`
+          + `<p>Whenever you'd like a quiet minute with the Word, your sky will be here.</p>`
+          + verseBlock("Lamentations 3:22–23", "His compassions fail not. They are new every morning."),
+        cta: "Open my sky", href: SITE, unsub, kindName: "these notes",
+      }),
+    };
+  }
+  if (stage === 2) {
+    const pct = Number(d.data.bible_pct ?? 0);
+    const soon = d.data.milestone_in ? Number(d.data.milestone_in) : 0;
+    const news = [
+      pct > 0 ? `<p style="margin:0">${name}, you're ${gold(`${pct}% of the way through the Bible`)}. The next chapter is ready where you left off.</p>` : "",
+      soon ? `<p${pct > 0 ? "" : ' style="margin:0"'}>A ${gold("milestone day")} is ${soon <= 7 ? `${soon} day${soon === 1 ? "" : "s"}` : `${Math.round(soon / 7)} weeks`} away. We'd love you to see it light up.</p>` : "",
+    ].join("");
+    return {
+      subject: `${d.name}, a word is waiting for you`,
+      html: layout({
+        pre: pct > 0 ? `You're ${pct}% through the Bible.` : "A verse and a blessing, whenever you're ready.",
+        title: "Whenever you're ready",
+        body: (news || `<p style="margin:0">${name}, there's a new verse and a short blessing each morning, whenever you're ready.</p>`)
+          + verseBlock("Matthew 11:28", "Come unto me, all ye that labour and are heavy laden, and I will give you rest."),
+        cta: "Pick up where I left off", href: SITE, unsub, kindName: "these notes",
+      }),
+    };
+  }
   return {
     subject: `${d.name}, your sky is still shining`,
     html: layout({
-      pre: `You're on Day ${fmt(day)}. A new word is waiting.`,
+      pre: "A new word is waiting for you.",
       title: "Your sky is still shining",
-      body: `<p style="margin:0">${name}, it's been a little while. Since your last visit, ${fmt(Number(d.data.away_days ?? 14))} new stars have joined your sky; today is <b style="color:#FFF3D6">Day ${fmt(day)}</b>.</p><p>Each morning there's a verse and a short blessing waiting for you.</p>`
+      body: `<p style="margin:0">${name}, it's been a little while. Since your last visit, ${away} new stars have joined your sky.</p><p>Each morning there's a verse and a short blessing waiting for you.</p>`
         + verseBlock("Isaiah 40:31", "They that wait upon the LORD shall renew their strength."),
       cta: "Come back to today", href: SITE, unsub, kindName: "these notes",
     }),

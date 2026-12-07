@@ -328,7 +328,7 @@ const CHOICES: { key: keyof EmailPrefs; label: string; hint: string }[] = [
   { key: "email_milestones", label: "My milestone days", hint: "A week before, and on the morning of the day." },
   { key: "email_circle", label: "My Circle's days", hint: "The day before a birthday or milestone in your Circle." },
   { key: "email_weekly", label: "Sunday letter", hint: "This week's verse and what's coming up." },
-  { key: "email_missyou", label: "A note if I've been away", hint: "After two quiet weeks, at most once a month." },
+  { key: "email_missyou", label: "A note if I've been away", hint: "After two quiet weeks. Three notes at most, then we stop." },
 ];
 
 /** Which emails to receive. Stored with the account (the server sends them). */

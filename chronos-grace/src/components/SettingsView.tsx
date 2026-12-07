@@ -16,7 +16,8 @@ import { deleteAccount } from "../lib/erase";
 import { Page } from "./Page";
 import { GiftCard, GiverHeart, GiverLine } from "./GiverHeart";
 import { useGift } from "../lib/gifts";
-import { IconList } from "./icons";
+import { IconList, IconShare } from "./icons";
+import { shareApp } from "./GroupInvite";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
@@ -121,6 +122,16 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
             <span>
               <span className="block text-slate-100">My milestones</span>
               <span className="block text-xs text-slate-500">Every milestone in your life, past and upcoming</span>
+            </span>
+          </span>
+          <span aria-hidden className="text-gold">›</span>
+        </button>
+        <button onClick={() => void shareApp()} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
+          <span className="flex items-center gap-3">
+            <IconShare width={20} height={20} className="text-gold" />
+            <span>
+              <span className="block text-slate-100">Share {APP_NAME}</span>
+              <span className="block text-xs text-slate-500">Send a friend the app with a short message</span>
             </span>
           </span>
           <span aria-hidden className="text-gold">›</span>

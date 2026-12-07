@@ -17,6 +17,9 @@ const MESSAGES = {
   everyone: `I'm reading the Bible a chapter a day on ${APP_NAME} ✨ Every day you read, your star turns gold. Join me!\n${SITE}`,
 };
 
+/** Send someone the app itself (no Circle invite): Profile's "Share aSTARinUS", and Church and Work groups. */
+export function shareApp(kind: "church" | "work" | "everyone" = "everyone") { return share(MESSAGES[kind]); }
+
 async function share(text: string) {
   if ("share" in navigator) {
     try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
@@ -78,10 +81,19 @@ export function GroupEmpty({ group, onInvite }: { group: CircleGroup; onInvite?:
 export function GroupInviteLine({ group, onInvite }: { group: CircleGroup; onInvite?: () => void }) {
   const label = group === "other" ? null : GROUPS.find((g) => g.key === group)?.label;
   if (!label) return null;
+  // Church and Work: a whole group chat may want the app itself, not one person's invite.
+  const also = group === "church" ? "Share with your church group" : group === "work" ? "Share with a colleague" : null;
   return (
-    <button onClick={() => (onInvite ? onInvite() : act(group))}
-      className="mt-5 w-full rounded-2xl border border-dashed border-gold/35 py-3 text-[14px] text-[#F5C46A] active:opacity-80">
-      + Invite to {label}
-    </button>
+    <>
+      <button onClick={() => (onInvite ? onInvite() : act(group))}
+        className="mt-5 w-full rounded-2xl border border-dashed border-gold/35 py-3 text-[14px] text-[#F5C46A] active:opacity-80">
+        + Invite to {label}
+      </button>
+      {also && onInvite && (
+        <button onClick={() => void shareApp(group as "church" | "work")} className="mt-2 w-full py-2 text-center text-[13px] text-slate-400 active:opacity-80">
+          or {also.toLowerCase()} ›
+        </button>
+      )}
+    </>
   );
 }

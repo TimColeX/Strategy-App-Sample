@@ -140,7 +140,6 @@ export default function App() {
   const [wordCal, setWordCal] = useState(false);
   /** The Word calendar opens on "Start your plan" (from the New Year moment). */
   const [planSetup, setPlanSetup] = useState(false);
-  const [planOptions, setPlanOptions] = useState(false);
   const planNow = usePlan();
   const [daysList, setDaysList] = useState(false);
   // New Year: the moment (which year it welcomes), and the last-seconds countdown on 31 December.
@@ -1180,7 +1179,7 @@ export default function App() {
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}
           onOpenBible={() => goTab("bible")}
-          onWordDays={(o) => { setPlanOptions(!!o); setWordCal(true); }}
+          onWordDays={() => setWordCal(true)}
           onTour={() => { setTab("home"); setOverlay(null); setTimeout(() => setTouring(true), 500); }}
           morningLines={morningLines} flash={flash}
           newYear={inNewYearWeek(today) ? () => startNewYear(today.y) : undefined}
@@ -1255,11 +1254,11 @@ export default function App() {
             onContinue={() => { setWordDay(null); goTab("bible"); }} />
         )}
         {wordCal && (
-          <WordCalendar key="wcal" startSetup={planSetup} startOptions={planOptions} days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
+          <WordCalendar key="wcal" startSetup={planSetup} days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
             streak={journey.streak} next={nextBibleMilestone(journey.percent, journeyState.done)}
             reached={(() => { const m = lastBibleMilestone(journey.percent, journeyState.done); return m ? ({ p10: "10%", p25: "25%", p50: "50%", nt: "New Testament", all: "whole Bible" } as Record<string, string>)[m.key] : null; })()}
             onSeeStar={seeShootingStar} onReplay={replayMilestone}
-            onClose={() => { setWordCal(false); setPlanSetup(false); setPlanOptions(false); }}
+            onClose={() => { setWordCal(false); setPlanSetup(false); }}
             onContinue={() => { setWordCal(false); goTab("bible"); }}
             onReadPlan={(b, c) => { setWordCal(false); setPlanSetup(false); setBibleNav({ ref: { b, c }, nonce: Date.now() }); goTab("bible"); }}
             onPick={(iso) => {

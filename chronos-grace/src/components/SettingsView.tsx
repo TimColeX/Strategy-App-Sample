@@ -39,7 +39,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   dayNumber: number;
   onOpenBible: () => void;
   /** Your days in the Word: the calendar of gold stars. */
-  onWordDays: (options?: boolean) => void;
+  onWordDays: () => void;
   onSupport: () => void;
   /** Five quick taps on the Day badge (an admin-only test, checked by the caller). */
   onSecretTaps?: () => void;
@@ -307,7 +307,7 @@ function MorningVerse({ lines, flash }: { lines: () => MorningLine[]; flash: (m:
 }
 
 /** "Your Bible journey": how much of the Bible has been read or heard, verse-weighted. */
-function BibleJourney({ onOpen, onDays }: { onOpen: () => void; onDays: (options?: boolean) => void }) {
+function BibleJourney({ onOpen, onDays }: { onOpen: () => void; onDays: () => void }) {
   const state = useJourney();
   const j = summary(state.done);
   const st = streak(state.days);
@@ -329,7 +329,7 @@ function BibleJourney({ onOpen, onDays }: { onOpen: () => void; onDays: (options
       <span aria-hidden className="text-gold">›</span>
     </button>
     <AnimatePresence>
-      {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} onDays={(o) => { setOpen(false); onDays(o); }} />}
+      {open && <JourneySheet key="j" onClose={() => setOpen(false)} onContinue={() => { setOpen(false); onOpen(); }} onDays={() => { setOpen(false); onDays(); }} />}
     </AnimatePresence>
     </>
   );

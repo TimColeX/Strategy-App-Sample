@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ArcStar, bibleIconPos } from "./ArcStar";
 import { Panel } from "./Panel";
@@ -92,13 +92,11 @@ const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
  * "Your days in the Word": the last ten weeks as a calendar of stars, gold on
  * each day with a chapter read or heard. Tapping a gold star opens that day.
  */
-export function WordCalendar({ days, todayIso, chapters, percent, streak, next, reached, startSetup = false, startOptions = false, onPick, onContinue, onReadPlan, onSeeStar, onReplay, onClose }: {
+export function WordCalendar({ days, todayIso, chapters, percent, streak, next, reached, startSetup = false, onPick, onContinue, onReadPlan, onSeeStar, onReplay, onClose }: {
   days: string[]; todayIso: string; chapters: number; percent: number; streak: number;
   next: { title: string; progress: number; later: string[] } | null;
   /** The last milestone reached, if any: its shooting star can be watched again. */
   reached: string | null;
-  /** Open with the plan options showing (from Profile → Your Bible journey). */
-  startOptions?: boolean;
   /** Open straight on "Start your plan" (from the New Year moment). */
   startSetup?: boolean;
   onPick: (iso: string) => void; onContinue: () => void;
@@ -109,9 +107,7 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
   const planNow = usePlan();
   const plan = planStatus(planNow, todayIso);
   const [setup, setSetup] = useState(startSetup && !planNow);
-  const [options, setOptions] = useState(startOptions && !!planNow);
-  const optionsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (startOptions) setTimeout(() => optionsRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 350); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [options, setOptions] = useState(false);
   const [view, setView] = useState<CalView>(readView);
   if (setup) return <PlanSetup onClose={onClose} onBack={() => setSetup(false)} restart={!!planNow} />;
   const set = new Set(days);
@@ -228,7 +224,7 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
             ? <button onClick={() => onReadPlan(plan.next![0], plan.next![1])} className={goldPrimary}>Today's reading</button>
             : <button onClick={onContinue} className={goldPrimary}>Continue reading</button>}
         </div>
-        {plan && <div ref={optionsRef}>{options
+        {plan && <div>{options
           ? <PlanOptions paused={plan.paused} onChange={() => { setOptions(false); setSetup(true); }} onClose={() => setOptions(false)} todayIso={todayIso} />
           : <button onClick={() => setOptions(true)} className="w-full py-1 text-center text-[12.5px] text-slate-300 underline decoration-slate-500 underline-offset-4">Plan options · pause, change pace or end</button>}</div>}
       </div>

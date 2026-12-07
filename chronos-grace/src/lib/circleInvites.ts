@@ -156,6 +156,19 @@ export async function circleMutual(): Promise<Mutual[]> {
   return (data ?? []) as Mutual[];
 }
 
+/**
+ * For people connected both ways (matched by account): the name they use for
+ * themselves in their own app, keyed by your invite id. Only offered, never applied.
+ */
+export async function circleTheirNames(): Promise<Map<string, string>> {
+  const sb = need();
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) return new Map();
+  const { data, error } = await sb.rpc("circle_their_names");
+  if (error) throw error;
+  return new Map(((data ?? []) as { invite_id: string; their_name: string }[]).map((r) => [r.invite_id, r.their_name]));
+}
+
 /** You corrected your birth date: the people you share with follow. */
 export async function updateMySharedBirth(birthISO: string) {
   const sb = need();

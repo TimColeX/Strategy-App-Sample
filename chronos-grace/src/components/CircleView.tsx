@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { daysLived, diffDays, fmt, formatDate, isLeap, localToday, parseISODate, toISO, toUTCDay, type YMD } from "../lib/dates";
 import { MilestoneDetail, allMilestones, detail } from "../lib/milestones";
 import type { CircleMember } from "../lib/storage";
-import { circleInviteLink, circleMutual, confirmedBirthDate, createCircleInvite, deleteCircleInvite, editPendingInvite, fetchSharedBirthdays, invitesAvailable, myShares, pauseSharedBirthday, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
+import { circleInviteLink, circleMutual, circleTheirNames, confirmedBirthDate, createCircleInvite, deleteCircleInvite, editPendingInvite, fetchSharedBirthdays, invitesAvailable, myShares, pauseSharedBirthday, removeSharedBirthday, type Mutual, type MyShare } from "../lib/circleInvites";
 import { GROUPS, groupOf, guessGroup, type CircleGroup } from "../lib/circleGroups";
 import { APP_NAME, SHARE_SIGNOFF } from "../lib/brand";
 import { Page } from "./Page";
@@ -149,6 +149,18 @@ export function CircleView({
   const [query, setQuery] = useState("");
   const [sharers, setSharers] = useState<MyShare[]>([]);
   const [mutual, setMutual] = useState<Mutual[]>([]);
+  // Names connected people use for themselves (both ways only), offered as a suggestion.
+  const [theirNames, setTheirNames] = useState<Map<string, string>>(new Map());
+  const theirName = (m: CircleMember) => {
+    const t = m.invite && theirNames.get(m.invite.id);
+    return t && norm(t) !== norm(m.name) ? t : null;
+  };
+  const nameNote = (m: CircleMember) => { const t = theirName(m); return t && m.nameKept !== t ? t : null; };
+  const adoptTheirName = (m: CircleMember, t: string) => {
+    onChange(members.map((x) => (x.id === m.id ? { ...x, name: t, nameKept: undefined } : x)));
+    flash(`Now showing ${t} ✓`);
+  };
+  const keepMyName = (m: CircleMember, t: string) => onChange(members.map((x) => (x.id === m.id ? { ...x, nameKept: t } : x)));
   // Read Together: Bible journeys of people who are in your Circle and you in theirs.
   const rt = useReadTogether();
   const [rtBusy, setRtBusy] = useState(false);
@@ -168,6 +180,7 @@ export function CircleView({
     if (!invitesAvailable()) return;
     myShares().then(setSharers).catch(() => setSharers([]));
     circleMutual().then(setMutual).catch(() => setMutual([]));
+    circleTheirNames().then(setTheirNames).catch(() => setTheirNames(new Map()));
   };
   useEffect(loadSharers, []);
 
@@ -435,6 +448,15 @@ export function CircleView({
                       {badge && <Badge kind={badge} />}
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
                     </button>
+                    {(() => { const t = nameNote(r.member); return t && (
+                      <div className="-mt-1 mb-2 ml-[52px] rounded-2xl border border-gold/25 bg-gold/[0.06] px-3 py-2.5">
+                        <p className="text-[13px] leading-snug text-slate-200">{r.member.name} now goes by <span className="font-semibold text-gold">{t}</span> in their own app.</p>
+                        <div className="mt-2 flex gap-2">
+                          <button onClick={() => adoptTheirName(r.member, t)} className="rounded-full bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] px-3 py-1.5 text-[12.5px] font-semibold text-[#111]">Use {t}</button>
+                          <button onClick={() => keepMyName(r.member, t)} className="rounded-full border border-white/15 px-3 py-1.5 text-[12.5px] text-slate-300">Keep {r.member.name}</button>
+                        </div>
+                      </div>
+                    ); })()}
                   </li>
                 );
               })}
@@ -491,7 +513,7 @@ export function CircleView({
         )}
         {sheet?.kind === "edit" && editing && (
           <Panel key="edit" title={`Edit ${editing.name}`} onClose={() => setSheet({ kind: "person", id: editing.id })}>
-            <AddForm initial={editing} onCancel={() => setSheet({ kind: "person", id: editing.id })} onAdd={(m) => void saveEdit(m)} />
+            <AddForm initial={editing} theirName={theirName(editing) ?? undefined} onCancel={() => setSheet({ kind: "person", id: editing.id })} onAdd={(m) => void saveEdit(m)} />
           </Panel>
         )}
         {sheet?.kind === "invite" && (
@@ -949,7 +971,7 @@ function Reminders({ members, inclusive, flash }: { members: CircleMember[]; inc
 }
 
 /** Add someone, or (with `initial`) fix a mistake in someone already added. */
-function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => void; onCancel?: () => void; initial?: CircleMember }) {
+function AddForm({ onAdd, onCancel, initial, theirName }: { onAdd: (m: CircleMember) => void; onCancel?: () => void; initial?: CircleMember; /** The name they use for themselves (both ways only), offered under the name field. */ theirName?: string }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [relation, setRelation] = useState(initial?.relation ?? "");
   const [group, setGroup] = useState<CircleGroup | null>(initial ? groupOf(initial) : null);
@@ -976,6 +998,9 @@ function AddForm({ onAdd, onCancel, initial }: { onAdd: (m: CircleMember) => voi
       <label className="block">
         <span className="label">Name</span>
         <input className="field" placeholder="e.g. David" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} maxLength={40} autoComplete="off" />
+        {theirName && norm(theirName) !== norm(name) && (
+          <p className="mt-2 text-[12.5px] text-slate-400">They go by <span className="font-semibold text-gold">{theirName}</span> in their own app · <button type="button" onClick={() => { setName(theirName); setErr(""); }} className="text-gold underline underline-offset-[3px]">Use {theirName}</button></p>
+        )}
       </label>
       <label className="block">
         <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional, your own words)</span></span>

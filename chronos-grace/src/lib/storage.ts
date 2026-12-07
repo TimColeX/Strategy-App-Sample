@@ -20,6 +20,8 @@ export interface CircleMember {
   group?: "family" | "friends" | "church" | "work" | "other";
   /** Known full birth date (entered by you). Absent for friends who shared through an invite. */
   birthDate?: string;
+  /** Connected both ways: the name they use for themselves that you chose not to use (the suggestion stays hidden until it changes). */
+  nameKept?: string;
   /** A friend invited to add their own birthday. Only month and day ever reach this device. */
   invite?: {
     id: string;

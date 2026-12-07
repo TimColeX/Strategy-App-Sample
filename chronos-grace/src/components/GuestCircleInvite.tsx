@@ -364,7 +364,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
   const [back, setBack] = useState(!!info.can_add_back);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [done, setDone] = useState<{ token: string; added: boolean } | null>(null);
+  const [done, setDone] = useState<{ token: string; added: boolean; already?: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const who = info.inviter_name;
 
@@ -380,13 +380,17 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
         const circle = loadCircle();
         const invite = { id: r.back_invite, state: "shared" as const, month: r.back_month, day: r.back_day, connect: true };
         const norm = (x: string) => x.trim().toLowerCase();
-        const same = circle.find((m) => !m.invite && norm(m.name) === norm(who));
-        const next: CircleMember[] = same ? circle.map((m) => (m === same ? { ...m, invite } : m))
-          : [...circle, { id: crypto.randomUUID?.() ?? `c-${Date.now()}`, name: who, relation: "", group: "other", invite }];
-        saveCircle(next);
-        try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
-      } else rememberInviteBack(who);
-      setDone({ token: r.token, added: !!r.back_invite });
+        // Already in this Circle by account (you invited them before): keep that entry, add nobody twice.
+        const linked = circle.find((m) => m.invite?.id === r.back_invite);
+        const same = linked ?? circle.find((m) => !m.invite && norm(m.name) === norm(who));
+        if (!linked) {
+          const next: CircleMember[] = same ? circle.map((m) => (m === same ? { ...m, invite } : m))
+            : [...circle, { id: crypto.randomUUID?.() ?? `c-${Date.now()}`, name: who, relation: "", group: "other", invite }];
+          saveCircle(next);
+          try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+        }
+        setDone({ token: r.token, added: true, already: r.already ? (linked?.name ?? who) : undefined });
+      } else { rememberInviteBack(who); setDone({ token: r.token, added: false }); }
     } catch {
       setErr("That didn't go through. The link may have expired or already been used.");
     } finally { setBusy(false); }
@@ -424,7 +428,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
         <div className="text-center">
           <p className="text-[13px] text-gold">✦ Connected</p>
           <h1 className="mt-2 font-serif text-[32px] leading-tight text-star">You and {who} are connected</h1>
-          <p className="mt-3 text-slate-400">{done.added ? `${who} is in your Circle and you're in theirs. Celebrate each other's days and read the Bible together.` : `${who} can now celebrate your birthday and milestone days with you.`}</p>
+          <p className="mt-3 text-slate-400">{done.already ? `${done.already} was already in your Circle, so nobody was added twice. Now you're in theirs too.` : done.added ? `${who} is in your Circle and you're in theirs. Celebrate each other's days and read the Bible together.` : `${who} can now celebrate your birthday and milestone days with you.`}</p>
         </div>
         <a href={`${location.pathname}#/circle`} className="btn-primary mt-8 block text-center">{me ? "Open my Circle" : "Start counting my days"}</a>
         <div className="glass mt-8 rounded-3xl p-5 text-sm">

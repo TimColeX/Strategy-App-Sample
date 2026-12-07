@@ -276,9 +276,32 @@ export function CircleView({
 
   // Removing someone is complete: their link stops, they stop seeing your birthday,
   // and nothing suggests inviting them back.
+  // The same account behind two entries (they were added twice, e.g. each invited the other):
+  // the extra entry points at the one to keep (the one with a relationship, else the older).
+  const accountOf = (m: CircleMember) => (m.invite ? mutual.find((x) => x.invite_id === m.invite!.id)?.remove_token : undefined);
+  const dupOf = useMemo(() => {
+    const groups = new Map<string, CircleMember[]>();
+    for (const m of members) { const a = accountOf(m); if (a) groups.set(a, [...(groups.get(a) ?? []), m]); }
+    const out = new Map<string, CircleMember>();
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      const keep = g.find((m) => m.relation) ?? g[0];
+      for (const m of g) if (m !== keep) out.set(m.id, keep);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [members, mutual]);
+  const removeDuplicate = (dup: CircleMember, keep: CircleMember) => {
+    if (dup.invite && invitesAvailable()) void deleteCircleInvite(dup.invite.id).catch(() => {});
+    onChange(members.filter((x) => x.id !== dup.id).map((x) => (x.id === keep.id
+      ? { ...x, relation: x.relation || dup.relation, group: x.group === "other" ? dup.group : x.group } : x)));
+    flash(`Removed the extra ${dup.name}. ${keep.name} stays, with everything shared ✓`);
+  };
   const remove = (m: CircleMember) => {
     if (m.invite && invitesAvailable()) void deleteCircleInvite(m.invite.id).catch(() => {});
-    const s = sharerFor(m);
+    // Never stop sharing your birthday with someone who is still in your Circle under another entry.
+    const acct = accountOf(m);
+    const s = acct && members.some((x) => x.id !== m.id && accountOf(x) === acct) ? undefined : sharerFor(m);
     if (s) {
       setSharers((all) => all.filter((x) => x.remove_token !== s.remove_token));
       void removeSharedBirthday(s.remove_token).catch(() => {}).finally(loadSharers);
@@ -448,7 +471,13 @@ export function CircleView({
                       {badge && <Badge kind={badge} />}
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
                     </button>
-                    {(() => { const t = nameNote(r.member); return t && (
+                    {(() => { const keep = dupOf.get(r.member.id); return keep && (
+                      <div className="-mt-1 mb-2 ml-[52px] rounded-2xl border border-gold/25 bg-gold/[0.06] px-3 py-2.5">
+                        <p className="text-[13px] leading-snug text-slate-200">Same person as <span className="font-semibold text-gold">{keep.name}</span>, added twice.</p>
+                        <button onClick={() => removeDuplicate(r.member, keep)} className="mt-2 rounded-full bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] px-3 py-1.5 text-[12.5px] font-semibold text-[#111]">Remove duplicate</button>
+                      </div>
+                    ); })()}
+                    {(() => { const t = !dupOf.has(r.member.id) && nameNote(r.member); return t && (
                       <div className="-mt-1 mb-2 ml-[52px] rounded-2xl border border-gold/25 bg-gold/[0.06] px-3 py-2.5">
                         <p className="text-[13px] leading-snug text-slate-200">{r.member.name} now goes by <span className="font-semibold text-gold">{t}</span> in their own app.</p>
                         <div className="mt-2 flex gap-2">

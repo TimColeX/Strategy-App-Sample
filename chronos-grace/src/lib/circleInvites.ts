@@ -107,7 +107,7 @@ export async function acceptConnect(id: string, birthISO: string, back: boolean,
   await ensureSession();
   const { data, error } = await need().rpc("circle_connect_accept", { p_id: id, p_birth: birthISO, p_back: back, p_name: myName });
   if (error) throw error;
-  return data as { token: string; back_invite: string | null; back_month: number | null; back_day: number | null };
+  return data as { token: string; back_invite: string | null; back_month: number | null; back_day: number | null; already?: boolean };
 }
 
 /** "X can see my birthday" off (paused) or back on. */

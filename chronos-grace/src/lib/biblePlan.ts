@@ -157,6 +157,8 @@ export interface PlanStatus {
   today: Ch[]; todayDone: boolean;
   /** The next chapter to read for today (or the first missed one), to open in the reader. */
   next: Ch | null;
+  /** When behind: the first unfinished earlier day (1-based) and its chapters still to read. */
+  catchUpDay: number; catchUp: Ch[];
   percent: number; ends: YMD;
   dayDone: (i: number) => boolean;
 }
@@ -177,8 +179,10 @@ export function planStatus(p: Plan | null, today = todayISO()): PlanStatus | nul
   const pick = (i: number) => days[i].find(([b, c]) => !read.has(`${b}:${c}`)) ?? null;
   let next: Ch | null = firstMissed >= 0 ? pick(firstMissed) : pick(day - 1);
   if (!next) for (let i = day; i < total && !next; i++) next = pick(i);
+  const catchUp = firstMissed >= 0 ? days[firstMissed].filter(([b, c]) => !read.has(`${b}:${c}`)) : [];
   return {
     plan: p, total, day, finished, paused: !!p.pausedAt, behind, today: todayChs, todayDone, next,
+    catchUpDay: firstMissed + 1, catchUp,
     percent: (100 * p.read.length) / chapters, ends: addDays(parseISODate(p.start)!, total - 1), dayDone,
   };
 }

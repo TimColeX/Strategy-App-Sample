@@ -221,7 +221,7 @@ export function WordCalendar({ days, todayIso, chapters, percent, streak, next, 
         <div className="grid grid-cols-2 gap-2">
           <button onClick={onSeeStar} className={`${ghost} !text-gold`}><span aria-hidden className="text-[13px]">✦</span> See shooting star</button>
           {plan?.next
-            ? <button onClick={() => onReadPlan(plan.next![0], plan.next![1])} className={goldPrimary}>Today's reading</button>
+            ? <button onClick={() => onReadPlan(plan.next![0], plan.next![1])} className={goldPrimary}>{plan.behind > 0 ? "Catch up" : "Today's reading"}</button>
             : <button onClick={onContinue} className={goldPrimary}>Continue reading</button>}
         </div>
         {plan && <div>{options
@@ -282,9 +282,15 @@ function PlanHeader({ s, todayIso, onRead }: { s: NonNullable<ReturnType<typeof 
       </div>
       {!s.finished && (
         <div className="rounded-[18px] border border-gold/30 bg-gold/[0.06] px-4 py-3">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-gold/90">{s.todayDone ? "Today's reading · done ✦" : "Today's reading"}</p>
-          <p className="mt-1 text-[15px] leading-snug text-star">{describeDay(s.todayDone && tomorrow ? tomorrow : s.today)}</p>
-          {s.todayDone && tomorrow && <p className="mt-0.5 text-[11.5px] text-slate-400">That's tomorrow's, if you'd like to read ahead.</p>}
+          {s.behind > 0 && !s.paused ? <>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-gold/90">Catch up · Day {s.catchUpDay}</p>
+            <p className="mt-1 text-[15px] leading-snug text-star">{describeDay(s.catchUp)}</p>
+            <p className="mt-0.5 text-[11.5px] text-slate-400">{s.todayDone ? "Today's reading is done ✦" : <>Then today's: {describeDay(s.today)}</>}</p>
+          </> : <>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-gold/90">{s.todayDone ? "Today's reading · done ✦" : "Today's reading"}</p>
+            <p className="mt-1 text-[15px] leading-snug text-star">{describeDay(s.todayDone && tomorrow ? tomorrow : s.today)}</p>
+            {s.todayDone && tomorrow && <p className="mt-0.5 text-[11.5px] text-slate-400">That's tomorrow's, if you'd like to read ahead.</p>}
+          </>}
           {s.next && !s.paused && (
             <button onClick={() => onRead(s.next![0], s.next![1])} className={`${goldPrimary} mt-2.5 !h-10`}>
               {s.behind > 0 ? "Catch up" : s.todayDone ? "Read ahead" : "Read today's passages"}

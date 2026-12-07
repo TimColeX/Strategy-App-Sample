@@ -55,7 +55,7 @@ export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => v
       </button>
 
       {planNext
-        ? <button onClick={() => { updateSettings({ b: planNext[0], c: planNext[1] }); onContinue(); }} className="btn-primary mt-4 w-full">Today's reading · Day {plan!.day} · {bookName(planNext[0])} {planNext[1]}</button>
+        ? <button onClick={() => { updateSettings({ b: planNext[0], c: planNext[1] }); onContinue(); }} className="btn-primary mt-4 w-full">{plan!.behind > 0 ? `Catch up · Day ${plan!.catchUpDay}` : `Today's reading · Day ${plan!.day}`} · {bookName(planNext[0])} {planNext[1]}</button>
         : <button onClick={onContinue} className="btn-primary mt-4 w-full">Continue reading · {bookName(pos.b)} {pos.c}</button>}
 
       {confirm ? (

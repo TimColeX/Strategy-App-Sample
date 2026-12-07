@@ -117,22 +117,29 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.t, s.b, s.c, reloadKey]);
 
-  // A chapter counts as read once its end has been reached after a fair reading
-  // time (about a second per verse, between 8 and 45 seconds).
+  // A chapter counts as read once its end has been reached and a fair reading time has
+  // passed since it opened (about a second per verse, between 8 and 45 seconds). Once the
+  // end is reached the count carries on even if the person scrolls back up; while it runs,
+  // `counting` lets the page show it.
+  const [counting, setCounting] = useState<{ k: string; until: number } | null>(null);
   useEffect(() => {
+    setCounting(null);
     const el = endRef.current, box = scroller.current;
     if (!el || !box || !verses || !active || (isChapterDone(s.b, s.c) && !planWants(s.b, s.c))) return;
     const need = Math.min(45, Math.max(8, chapterVerseCount(s.b, s.c))) * 1000;
+    const k = `${s.b}:${s.c}`;
     let timer = 0;
     const io = new IntersectionObserver(([e]) => {
-      clearTimeout(timer);
-      if (!e.isIntersecting) return;
+      if (!e.isIntersecting || timer) return;
+      io.disconnect();
       const wait = Math.max(0, need - (performance.now() - openedAt.current));
-      timer = window.setTimeout(() => markChapter(s.b, s.c, "read"), wait);
+      if (wait > 600) setCounting({ k, until: Date.now() + wait });
+      timer = window.setTimeout(() => { setCounting(null); markChapter(s.b, s.c, "read"); }, wait);
     }, { root: box, threshold: 0.6 });
     io.observe(el);
     return () => { clearTimeout(timer); io.disconnect(); };
   }, [verses, active, s.b, s.c, plan]);
+  const countingHere = counting && counting.k === `${s.b}:${s.c}` ? counting : null;
 
   useEffect(() => {
     if (!glow) return;
@@ -284,8 +291,8 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
           {verses && (
             <div className="mt-10 space-y-4 text-center">
               <div className="relative">
-                <p className={`font-sans text-[12px] transition-opacity duration-700 ${chapterDone ? "text-gold/90 opacity-100" : "opacity-0"}`}>
-                  ✦ Chapter complete · {formatPercent(journey.percent)} of the Bible
+                <p className={`font-sans text-[12px] transition-opacity duration-700 ${chapterDone ? "text-gold/90 opacity-100" : countingHere && !planCh ? "text-slate-400 opacity-100" : "opacity-0"}`}>
+                  {chapterDone || !countingHere || planCh ? <>✦ Chapter complete · {formatPercent(journey.percent)} of the Bible</> : "Counting this chapter…"}
                 </p>
                 <AnimatePresence>
                   {rise > 0 && (
@@ -296,7 +303,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
                   )}
                 </AnimatePresence>
               </div>
-              {planCh && <ChapterPlanCard info={planCh} onGo={(b, c) => go(b, c)} onPlan={() => onPlan(false)} />}
+              {planCh && <ChapterPlanCard info={planCh} here={[s.b, s.c]} countingUntil={countingHere?.until ?? null} onGo={(b, c) => go(b, c)} onPlan={() => onPlan(false)} />}
               {next && !planCh?.next && (
                 <button onClick={() => go(next.b, next.c)} className="btn-ghost w-full">
                   Continue to {bookName(next.b)} {next.c}

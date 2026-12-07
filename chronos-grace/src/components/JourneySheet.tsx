@@ -8,7 +8,7 @@ import { Panel } from "./Panel";
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** Your Bible journey: progress, days in the Word, continue reading, start again. */
-export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => void; onContinue: () => void; /** Your days in the Word (the calendar). */ onDays: () => void }) {
+export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => void; onContinue: () => void; /** Your days in the Word (the calendar); `options` = open on the plan options. */ onDays: (options?: boolean) => void }) {
   const j = useJourney();
   const s = summary(j.done);
   const st = streak(j.days);
@@ -40,7 +40,7 @@ export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => v
         <Stat label="Heard" value={`${s.listened}`} sub="chapters" />
       </dl>
 
-      <button onClick={onDays} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3 text-left">
+      <button onClick={() => onDays()} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3 text-left">
         <span className="min-w-0 flex-1">
         <p className="text-slate-100">
           {st.current > 0 ? <>✦ {st.current} {st.current === 1 ? "day" : "days"} in the Word</> : "Days in the Word"}
@@ -57,6 +57,11 @@ export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => v
       {planNext
         ? <button onClick={() => { updateSettings({ b: planNext[0], c: planNext[1] }); onContinue(); }} className="btn-primary mt-4 w-full">Today's reading · Day {plan!.day} · {bookName(planNext[0])} {planNext[1]}</button>
         : <button onClick={onContinue} className="btn-primary mt-4 w-full">Continue reading · {bookName(pos.b)} {pos.c}</button>}
+      {plan && !plan.finished && (
+        <button onClick={() => onDays(true)} className="mt-3 w-full py-1 text-center text-[12.5px] text-slate-300 underline decoration-slate-500 underline-offset-4">
+          Plan options · pause, change pace or end
+        </button>
+      )}
 
       {confirm ? (
         <div className="mt-3 rounded-2xl border border-gold/20 bg-gold/[0.04] p-4">

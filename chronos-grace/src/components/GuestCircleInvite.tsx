@@ -160,7 +160,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
     return (
       <Shell>
         <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">Hi {me.name || info.invitee_name}</p>
-        <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">{info.inviter_name} would love to celebrate you</h1>
+        <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">Join {info.inviter_name}'s Circle</h1>
         <div className="glass mt-8 space-y-4 rounded-3xl p-5">
           <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-center">
             <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR aSTARinUS</p>
@@ -169,7 +169,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
           {promise}
           {agreeBox}
           {err && <p className="text-sm text-amber">{err}</p>}
-          <button onClick={() => void share(me.birthDate, true)} className="btn-primary w-full" disabled={busy}>{busy ? "Sharing…" : "Share my birthday"}</button>
+          <button onClick={() => void share(me.birthDate, true)} className="btn-primary w-full" disabled={busy}>{busy ? "Joining…" : "Join the Circle"}</button>
           <button onClick={() => { setMode("form"); setErr(""); }} className="w-full text-center text-[13px] text-slate-400 underline-offset-4 hover:underline">Not {me.name || "you"}? Enter a birth date instead</button>
         </div>
       </Shell>
@@ -202,7 +202,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
     <Shell>
       <form onSubmit={submit}>
         <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">{info.invitee_name}, you're invited</p>
-        <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">{info.inviter_name} would love to celebrate you</h1>
+        <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">Join {info.inviter_name}'s Circle</h1>
         <div className="glass mt-8 space-y-4 rounded-3xl p-5">
           {accountsAvailable() && !me && (
           <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
@@ -220,7 +220,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
             <span>I agree to share this with {info.inviter_name} as described (<a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>).</span>
           </label>
           {err && <p className="text-sm text-amber">{err}</p>}
-          <button className="btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Share my birthday"}</button>
+          <button className="btn-primary w-full" disabled={busy}>{busy ? "Joining…" : "Join the Circle"}</button>
         </div>
         <p className="mt-4 text-center text-xs text-slate-500">{APP_NAME} by RADARLADE Solutions. Your full birth date is stored securely and never shown to {info.inviter_name}.</p>
       </form>
@@ -438,8 +438,8 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
   return (
     <Shell>
       <p className="text-center text-[11px] uppercase tracking-[0.3em] text-slate-400">{me?.name || info.invitee_name}</p>
-      <h1 className="mt-2 text-center font-serif text-[34px] leading-tight text-star">{who} wants to connect with you</h1>
-      <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">On {APP_NAME}, {who} counts the days of the people they love, to bless them on milestone days. Connect to celebrate each other and read the Bible together.</p>
+      <h1 className="mt-2 text-center font-serif text-[34px] leading-tight text-star">Join {who}'s Circle</h1>
+      <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">A few people on {APP_NAME} who celebrate each other's special days and read the Bible together.</p>
       <div className="glass mt-7 space-y-4 rounded-3xl p-5">
         {!me && accountsAvailable() && (
           <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
@@ -448,7 +448,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
           </div>)}
         {useMine && me ? (
           <div>
-            <p className="label">Your birthday</p>
+            <p className="label">Your birthday <span className="normal-case tracking-normal text-slate-500">(to join)</span></p>
             <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3">
               <p className="text-[11px] tracking-[0.22em] text-gold">FROM YOUR {APP_NAME}</p>
               <p className="mt-1 text-[17px] text-star">{myPretty}</p>
@@ -468,7 +468,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
           </label>
         )}
         {err && <p className="text-sm text-amber">{err}</p>}
-        <button onClick={() => void accept()} disabled={busy} className="btn-primary w-full">{busy ? "Connecting…" : "Accept"}</button>
+        <button onClick={() => void accept()} disabled={busy} className="btn-primary w-full">{busy ? "Joining…" : "Join the Circle"}</button>
         <p className="text-center text-[12px] text-slate-500">You can remove this any time. Nothing else from your phone is shared.</p>
       </div>
     </Shell>

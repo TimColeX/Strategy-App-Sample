@@ -26,5 +26,5 @@ begin
   return result;
 end;
 $$;
-revoke all on function public.admin_install(integer) from public;
+revoke all on function public.admin_install(integer) from public, anon;
 grant execute on function public.admin_install(integer) to authenticated;

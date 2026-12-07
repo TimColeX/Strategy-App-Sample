@@ -463,7 +463,7 @@ export function CircleView({
               ? (listed.length + listedSharers.length === 0
                 ? <GroupEmpty group={filter} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite", group: filter }) : undefined} />
                 : <GroupInviteLine group={filter} onInvite={invitesAvailable() ? () => setSheet({ kind: "invite", group: filter }) : undefined} />)
-              : listed.length + listedSharers.length > 0 && <GroupInviteLine group="everyone" onInvite={invitesAvailable() ? () => setSheet({ kind: "invite" }) : undefined} />)}
+              : null)}
             {/* room for the + button, so the last rows can scroll clear of it */}
             <div aria-hidden className="h-20" />
           </section>

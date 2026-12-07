@@ -1,5 +1,5 @@
 import { APP_NAME } from "../lib/brand";
-import type { CircleGroup } from "../lib/circleGroups";
+import { GROUPS, type CircleGroup } from "../lib/circleGroups";
 import { isIOS } from "../lib/push";
 
 /**
@@ -38,12 +38,7 @@ const CARDS: Partial<Record<CircleGroup, { kicker: string; title: string; body: 
   work: { kicker: "✦ Share", title: "Share with a colleague", body: `Know someone at work who'd enjoy a chapter a day? Share ${APP_NAME} with them.`, button: "Share with a colleague" },
 };
 
-const LINES: Record<CircleGroup | "everyone", string | null> = {
-  family: "Invite more family", friends: "Invite more friends", church: "Invite the rest of your church",
-  work: "Share with a colleague", other: null, everyone: `Invite someone to ${APP_NAME}`,
-};
-
-/** Family and Friends (and Everyone) open the personal invite; the rest share the app. */
+/** Family and Friends open the personal invite; Church and Work share the app. */
 function act(group: CircleGroup | "everyone", invite?: () => void) {
   if ((group === "family" || group === "friends" || group === "everyone") && invite) return invite();
   void share(group === "church" ? MESSAGES.church : group === "work" ? MESSAGES.work : MESSAGES.everyone);
@@ -76,13 +71,17 @@ export function GroupEmpty({ group, onInvite }: { group: CircleGroup; onInvite?:
 }
 
 /** Under a group's list once it has people (or under Everyone). */
-export function GroupInviteLine({ group, onInvite }: { group: CircleGroup | "everyone"; onInvite?: () => void }) {
-  const line = LINES[group];
-  if (!line) return null;
+/**
+ * Below a group's list: "+ Invite to Family", opening the invite with that group
+ * already chosen. (Everyone has none: the + button covers it.)
+ */
+export function GroupInviteLine({ group, onInvite }: { group: CircleGroup; onInvite?: () => void }) {
+  const label = group === "other" ? null : GROUPS.find((g) => g.key === group)?.label;
+  if (!label) return null;
   return (
-    <button onClick={() => act(group, onInvite)}
+    <button onClick={() => (onInvite ? onInvite() : act(group))}
       className="mt-5 w-full rounded-2xl border border-dashed border-gold/35 py-3 text-[14px] text-[#F5C46A] active:opacity-80">
-      ✦ {line} ›
+      + Invite to {label}
     </button>
   );
 }

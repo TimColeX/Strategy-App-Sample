@@ -467,7 +467,6 @@ function LifeCloud({
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY };
       moved = false;
-      flight.current.active = false;
       interaction.current.down = true;
       hotUntil.current = performance.now() + 2500;
     };
@@ -475,7 +474,7 @@ function LifeCloud({
       if (!down) return;
       hotUntil.current = performance.now() + 2500;
       // A real drag (not a tap on a star): the view is no longer where the app put it.
-      if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { moved = true; userMoved.current?.(true); }
+      if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { moved = true; flight.current.active = false; userMoved.current?.(true); }
       const near = nearest(e.clientX, e.clientY, 22);
       if (near !== -1 && near !== lastNear && "vibrate" in navigator) navigator.vibrate?.(5);
       lastNear = near;
@@ -492,7 +491,7 @@ function LifeCloud({
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
-    const onWheel = () => { hotUntil.current = performance.now() + 2000; interaction.current.last = performance.now(); userMoved.current?.(true); };
+    const onWheel = () => { flight.current.active = false; hotUntil.current = performance.now() + 2000; interaction.current.last = performance.now(); userMoved.current?.(true); };
     el.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       el.removeEventListener("pointerdown", onDown);
@@ -593,7 +592,13 @@ function LifeCloud({
       controls.current.target.copy(fv.at);
       camera.lookAt(fv.at);
       controls.current.update();
-      if (k >= 1) fl.active = false;
+      if (k >= 1) {
+        fl.active = false;
+        // The free band changed while gliding (a sheet settled, the screen resized): finish at the right zoom.
+        if (mode.current === "whole" && Math.abs(fl.toDist - lifetimeRef.current) > 0.01 * lifetimeRef.current) {
+          startFlight(ORIGIN, camera.position.clone().sub(controls.current.target), lifetimeRef.current, 700);
+        }
+      }
     } else if (mode.current === "star" && controls.current && !interaction.current.down) {
       // Parked on a star: if the cluster is still settling, carry the camera with it.
       fv.to.copy(fl.toLocal).applyMatrix4(group.current.matrixWorld);

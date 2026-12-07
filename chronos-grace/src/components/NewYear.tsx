@@ -28,10 +28,13 @@ const twin = "inline-flex h-11 w-full items-center justify-center gap-2 rounded-
  * light, the dawn rising, last year's stars lighting up in order (the sky does
  * that part, via onSweep), then a word for the year with the blessing.
  */
-export function NewYearMoment({ year, dayNumber, lastYearCount, reducedMotion, speaking, onSweep, onBlessing, onShare, onClose }: {
+export function NewYearMoment({ year, dayNumber, lastYearCount, reducedMotion, speaking, onSweep, onBlessing, onShare, onStartPlan, onClose }: {
   year: number; dayNumber: number; lastYearCount: number; reducedMotion: boolean;
   speaking: "idle" | "loading" | "playing";
-  onSweep: (ms: number) => void; onBlessing: () => void; onShare: () => void; onClose: () => void;
+  onSweep: (ms: number) => void; onBlessing: () => void; onShare: () => void;
+  /** Only for someone without a reading plan: "Start the Bible in a Year today?" */
+  onStartPlan?: () => void;
+  onClose: () => void;
 }) {
   const [t0, setT0] = useState(() => performance.now());
   const [t, setT] = useState(reducedMotion ? AT.word + 2 : 0);
@@ -128,6 +131,9 @@ export function NewYearMoment({ year, dayNumber, lastYearCount, reducedMotion, s
               <button onClick={onShare} className={`${twin} border border-white/15 bg-white/[0.03] font-medium text-slate-100`}><IconShare width={16} height={16} /> Share</button>
               <button onClick={replay} className={`${twin} border border-white/15 bg-white/[0.03] font-medium text-slate-100`}>↻ Play again</button>
             </div>
+            {onStartPlan && (
+              <button onClick={onStartPlan} className="mt-3 w-full rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-2.5 text-[13.5px] font-medium text-gold">✦ Start the Bible in a Year today?</button>
+            )}
             <button onClick={onClose} className="mt-3 text-[13px] text-slate-400">Close</button>
           </motion.section>
         )}

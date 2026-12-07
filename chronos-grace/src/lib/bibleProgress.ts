@@ -47,7 +47,11 @@ export function replaceProgress(p: ProgressSnapshot) { save({ ...state, ...p });
 
 const localDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
+/** Told each time a chapter is finished, even one read before (a reading plan counts it again). */
+export const onChapterFinished = new Set<(b: number, c: number) => void>();
+
 export function markChapter(b: number, c: number, how: "read" | "listened") {
+  onChapterFinished.forEach((f) => f(b, c));
   const k = `${b}:${c}`;
   const cur = state.done[k] ?? {};
   if (how === "read" ? cur.r : cur.l) return false;

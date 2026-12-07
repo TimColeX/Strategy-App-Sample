@@ -51,6 +51,7 @@ import { parseRef, type Ref } from "./lib/bible";
 import { renderVerseCard } from "./lib/shareCard";
 import { usePublished } from "./lib/published";
 import { formatPercent, streak, summary, useJourney } from "./lib/bibleProgress";
+import { planStatus, usePlan } from "./lib/biblePlan";
 import { bookName } from "./lib/bible";
 import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
@@ -137,6 +138,9 @@ export default function App() {
   const [landedOn, setLandedOn] = useState<string | null>(null);
   const [wordIntro, setWordIntro] = useState(false);
   const [wordCal, setWordCal] = useState(false);
+  /** The Word calendar opens on "Start your plan" (from the New Year moment). */
+  const [planSetup, setPlanSetup] = useState(false);
+  const planNow = usePlan();
   const [daysList, setDaysList] = useState(false);
   // New Year: the moment (which year it welcomes), and the last-seconds countdown on 31 December.
   const [newYear, setNewYear] = useState<number | null>(null);
@@ -200,6 +204,7 @@ export default function App() {
   // The Crescendo: the full bloom ripple plays once per day, on the first open
   // after a new star is born (or when the day turns while the app is open).
   const todayISO = toISO(today);
+  const readingPlan = planStatus(planNow, todayISO);
   const [rippleDay] = useState(() => readBloomDay());
   const rippleToday = !!profile && rippleDay !== todayISO && !reducedMotion;
   const readToday = journeyState.days.includes(todayISO);
@@ -1098,12 +1103,12 @@ export default function App() {
                     </button>
                   </div>
                   {/* Bible journey line */}
-                  <button onClick={() => setWordCal(true)} aria-label={`Bible journey ${formatPercent(journey.percent)}. See your days in the Word`}
+                  <button onClick={() => setWordCal(true)} aria-label={readingPlan && !readingPlan.finished ? `Reading plan, day ${readingPlan.day} of ${readingPlan.total}. See your days in the Word` : `Bible journey ${formatPercent(journey.percent)}. See your days in the Word`}
                     className="mx-auto mt-2 flex w-[calc(100%-3rem)] items-center gap-3 text-[10.5px] text-slate-400">
                     <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10">
-                      <span className="block h-full rounded-full bg-gold/80" style={{ width: `${Math.max(journey.percent > 0 ? 1.5 : 0, Math.min(100, journey.percent))}%` }} />
+                      <span className="block h-full rounded-full bg-gold/80" style={{ width: `${(() => { const p = readingPlan && !readingPlan.finished ? readingPlan.percent : journey.percent; return Math.max(p > 0 ? 1.5 : 0, Math.min(100, p)); })()}%` }} />
                     </span>
-                    <span className="shrink-0 tabular-nums">Bible {formatPercent(journey.percent)}{journey.streak > 1 ? ` · ✦ ${journey.streak} days` : ""}</span>
+                    <span className="shrink-0 tabular-nums">{readingPlan && !readingPlan.finished ? `Day ${readingPlan.day} of ${readingPlan.total}` : `Bible ${formatPercent(journey.percent)}`}{journey.streak > 1 ? ` · ✦ ${journey.streak} days` : ""}</span>
                   </button>
                 </motion.div>
               ) : (
@@ -1237,6 +1242,7 @@ export default function App() {
             onSweep={(ms) => { const r = lastYearRange(birth, newYear); if (r.count > 0) scene.current?.sweep(r.from, Math.min(r.to, todayIndex), ms); }}
             onBlessing={toggleNewYearBlessing}
             onShare={() => void shareNewYear(newYear)}
+            onStartPlan={readingPlan ? undefined : () => { if (speaking !== "idle") stopSpeech.current?.(); setNewYear(null); setPlanSetup(true); setWordCal(true); }}
             onClose={() => { if (speaking !== "idle") stopSpeech.current?.(); setNewYear(null); }} />
         )}
       </AnimatePresence>
@@ -1248,12 +1254,13 @@ export default function App() {
             onContinue={() => { setWordDay(null); goTab("bible"); }} />
         )}
         {wordCal && (
-          <WordCalendar key="wcal" days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
+          <WordCalendar key="wcal" startSetup={planSetup} days={journeyState.days} todayIso={todayISO} chapters={journey.chapters} percent={journey.percent}
             streak={journey.streak} next={nextBibleMilestone(journey.percent, journeyState.done)}
             reached={(() => { const m = lastBibleMilestone(journey.percent, journeyState.done); return m ? ({ p10: "10%", p25: "25%", p50: "50%", nt: "New Testament", all: "whole Bible" } as Record<string, string>)[m.key] : null; })()}
             onSeeStar={seeShootingStar} onReplay={replayMilestone}
-            onClose={() => setWordCal(false)}
+            onClose={() => { setWordCal(false); setPlanSetup(false); }}
             onContinue={() => { setWordCal(false); goTab("bible"); }}
+            onReadPlan={(b, c) => { setWordCal(false); setPlanSetup(false); setBibleNav({ ref: { b, c }, nonce: Date.now() }); goTab("bible"); }}
             onPick={(iso) => {
               setWordCal(false); setWordDay(iso);
               const d = birth && parseISODate(iso);

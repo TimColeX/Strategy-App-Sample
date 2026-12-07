@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { bookName, chapterCount, chapterHeading, chapterNarrators, loadChapter, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Ref, type Translation, type Verse } from "../../lib/bible";
 import { chapterVerseCount, formatPercent, isChapterDone, markChapter, summary, useProgress } from "../../lib/bibleProgress";
+import { planWants, usePlan } from "../../lib/biblePlan";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
@@ -29,6 +30,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   flash: (msg: string) => void;
 }) {
   const s = useReaderSettings();
+  const plan = usePlan();
   const marks = useMarks();
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [error, setError] = useState("");
@@ -115,7 +117,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
   // time (about a second per verse, between 8 and 45 seconds).
   useEffect(() => {
     const el = endRef.current, box = scroller.current;
-    if (!el || !box || !verses || !active || isChapterDone(s.b, s.c)) return;
+    if (!el || !box || !verses || !active || (isChapterDone(s.b, s.c) && !planWants(s.b, s.c))) return;
     const need = Math.min(45, Math.max(8, chapterVerseCount(s.b, s.c))) * 1000;
     let timer = 0;
     const io = new IntersectionObserver(([e]) => {
@@ -126,7 +128,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, flash, dayNu
     }, { root: box, threshold: 0.6 });
     io.observe(el);
     return () => { clearTimeout(timer); io.disconnect(); };
-  }, [verses, active, s.b, s.c]);
+  }, [verses, active, s.b, s.c, plan]);
 
   useEffect(() => {
     if (!glow) return;

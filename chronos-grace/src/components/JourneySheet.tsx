@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { bookName } from "../lib/bible";
-import { useReaderSettings } from "../lib/bibleStore";
+import { updateSettings, useReaderSettings } from "../lib/bibleStore";
+import { planStatus, usePlan } from "../lib/biblePlan";
 import { formatPercent, startNewJourney, streak, summary, useJourney } from "../lib/bibleProgress";
 import { Panel } from "./Panel";
 
@@ -12,6 +13,8 @@ export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => v
   const s = summary(j.done);
   const st = streak(j.days);
   const pos = useReaderSettings();
+  const plan = planStatus(usePlan());
+  const planNext = plan && !plan.finished && !plan.paused ? plan.next : null;
   const [confirm, setConfirm] = useState(false);
   const r = 46, C = 2 * Math.PI * r;
   return (
@@ -51,7 +54,9 @@ export function JourneySheet({ onClose, onContinue, onDays }: { onClose: () => v
         <span className="shrink-0 text-[13px] font-medium text-gold">See my days ›</span>
       </button>
 
-      <button onClick={onContinue} className="btn-primary mt-4 w-full">Continue reading · {bookName(pos.b)} {pos.c}</button>
+      {planNext
+        ? <button onClick={() => { updateSettings({ b: planNext[0], c: planNext[1] }); onContinue(); }} className="btn-primary mt-4 w-full">Today's reading · Day {plan!.day} · {bookName(planNext[0])} {planNext[1]}</button>
+        : <button onClick={onContinue} className="btn-primary mt-4 w-full">Continue reading · {bookName(pos.b)} {pos.c}</button>}
 
       {confirm ? (
         <div className="mt-3 rounded-2xl border border-gold/20 bg-gold/[0.04] p-4">

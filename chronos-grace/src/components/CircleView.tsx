@@ -579,7 +579,7 @@ function AddChoices({ onKnow, onInvite }: { onKnow: () => void; onInvite?: () =>
       {option(<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
         "I know their birthday", "Add their name and birth date", onKnow, true)}
       {onInvite && option(<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>,
-        "Invite them to join", "Send a private link to join your Circle. You'll see only their birthday's day and month. Several people at once is fine.", onInvite, false)}
+        "Invite them to join", "Send a private link. It's just between you and them, and you'll see only their birthday's day and month.", onInvite, false)}
     </div>
   );
 }
@@ -755,8 +755,8 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
   const link = circleInviteLink(id);
   const who = inviterName || "A friend";
   const text =
-    `${friendName}, ${who} would love you in their Circle on ${APP_NAME} ✨: a few people who celebrate each other's special days and read the Bible together.\n` +
-    `Join in one tap. Only your birthday's day and month are shared, never the year. Leave any time.\n${link}`;
+    `${friendName}, ${who} would love to add you to their Circle on ${APP_NAME} ✨ so they can celebrate your special days. ` +
+    `It's just between you two: only your birthday's day and month are shared, never the year. Leave any time.\n${link}`;
   if ("share" in navigator) {
     try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
   }
@@ -791,7 +791,7 @@ function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCance
   };
   return (
     <form onSubmit={submit} className="min-w-0 space-y-5">
-      <p className="text-sm text-slate-300">Each person gets their own private link to join your Circle. You'll see only their birthday's day and month, and you'll be told on their milestone days.</p>
+      <p className="text-sm text-slate-300">Each person gets their own private link to join your Circle, just between you and them. You'll see only their birthday's day and month, and you'll be told on their milestone days.</p>
       {people.map((d, i) => (
         <div key={d.key} className={`space-y-3 ${i ? "border-t border-white/5 pt-4" : ""}`}>
           <div className="flex items-end gap-2">
@@ -884,8 +884,8 @@ function ConnectWaiting({ name, invite, onShareAgain, onCancel, onNew }: {
 
 async function shareConnect(inviterName: string, friendName: string, id: string) {
   const who = inviterName || "A friend";
-  await shareText(`${friendName}, ${who} would love you in their Circle on ${APP_NAME} ✨: a few people who celebrate each other's special days and read the Bible together.\n` +
-    `Join in one tap. Only your birthday's day and month are shared, never the year. Leave any time.\n${circleInviteLink(id)}`);
+  await shareText(`${friendName}, ${who} would love to connect with you on ${APP_NAME} ✨: just the two of you, celebrating each other's special days and reading the Bible together. ` +
+    `Only your birthday's day and month are shared, never the year. Leave any time.\n${circleInviteLink(id)}`);
 }
 
 async function shareThanks(name: string, inviterName: string) {

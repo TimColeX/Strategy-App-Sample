@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { EMAIL_RE, loadCloudProfile, saveCloudProfile, saveEmailPrefs, type CodeMode } from "../lib/account";
 import type { UserProfile } from "../lib/storage";
 import { EmailCode } from "./EmailCode";
+import { freshWhere } from "../lib/install";
 
 /** What the email would keep safe, so the card can say so in plain words. */
 export type KeepReason =
@@ -68,7 +69,7 @@ export function KeepSafePrompt({ profile, reason = { kind: "stars" }, laterLabel
   const body = reason.kind === "circle"
     ? `${reason.others > 0 ? `${reason.name} and the ${reason.others} other${reason.others === 1 ? "" : "s"} in your Circle live` : `${reason.name} lives`} on this phone. Add your email so they come with you to a new phone. A 6-digit code, no password.`
     : reason.kind === "home"
-      ? "On iPhone, the Home Screen icon starts fresh. Add your email, then sign in on the new icon, and your sky, Circle and Bible journey come with you. A 6-digit code, no password."
+      ? `On ${freshWhere()}, the new icon starts fresh. Add your email, then sign in on the new icon, and your sky, Circle and Bible journey come with you. A 6-digit code, no password.`
     : reason.kind === "bible"
       ? "Your gold stars and Bible journey live on this phone. Add your email so they come with you to a new phone. A 6-digit code, no password."
       : "Add your email to keep your days, your Circle and your Bible journey safe, the same on every device and back on a new phone with a 6-digit code. No password.";

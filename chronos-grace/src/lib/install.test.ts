@@ -25,6 +25,23 @@ describe("install", () => {
     setup(IPHONE, true); m = await load(); m.initInstall({ storagePrefix: "t" }); expect(m.installRoute()).toBe("installed");
   });
 
+  it("knows tablets and computers, and the right route on each", async () => {
+    const cases: [string, string, string, string][] = [
+      ["Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1", "tablet", "iPad", "ios"],
+      ["Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", "tablet", "tablet", "manual"],
+      [ANDROID, "phone", "phone", "manual"],
+      [IPHONE, "phone", "iPhone", "ios"],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Version/17.5 Safari/605.1.15", "computer", "computer", "dock"],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", "computer", "computer", "manual"],
+      ["Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0", "computer", "computer", "none"],
+      [DESKTOP, "computer", "computer", "manual"],
+    ];
+    for (const [u, dev, name, route] of cases) {
+      setup(u); const m = await load(); m.initInstall({ storagePrefix: "t" });
+      expect([m.device(), m.deviceName(), m.installRoute()]).toEqual([dev, name, route]);
+    }
+  });
+
   it("invites on the third day, or after a good moment; never on desktop", async () => {
     const store = setup(ANDROID); const m = await load(); m.initInstall({ storagePrefix: "t" });
     expect(m.inviteDue()).toBe(false);

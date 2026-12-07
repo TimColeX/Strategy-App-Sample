@@ -31,7 +31,7 @@ import { moveNow, onOldAddress, takeJustMoved } from "./lib/move";
 import { SharePreview } from "./components/SharePreview";
 import { KeepSafePrompt, type KeepReason } from "./components/KeepSafePrompt";
 import { InstallInvite, InstallSheet, useInstallRoute } from "./components/InstallSheet";
-import { firstStandaloneOpen, inviteDone, inviteDue, inviteNotNow, noteInstallMoment, platform as installPlatform, promptInstall } from "./lib/install";
+import { device as installDevice, firstStandaloneOpen, freshWhere, inviteDone, inviteDue, inviteNotNow, noteInstallMoment, platform as installPlatform, promptInstall } from "./lib/install";
 import { onChapterFinished } from "./lib/bibleProgress";
 import { updateMySharedBirth } from "./lib/circleInvites";
 import { CIRCLE_AT_KEY, syncBackup } from "./lib/backup";
@@ -422,7 +422,7 @@ export default function App() {
   const [installKeep, setInstallKeep] = useState(false);
   const [installSkipEmail, setInstallSkipEmail] = useState(false);
   const startInstall = async (where: "home" | "profile") => {
-    track("install_tapped", { where, route: installRouteNow });
+    track("install_tapped", { where, route: installRouteNow, device: installDevice() });
     setInstallInvite(false);
     if (where === "home") inviteDone();
     if (installRouteNow === "native") {
@@ -1259,15 +1259,15 @@ export default function App() {
         )}
         {installSheet && (
           <InstallSheet key="install-sheet" appName={APP_NAME} icon="./icon-192.png" route={installRouteNow} onClose={() => setInstallSheet(false)}
-            first={profile && accountsAvailable() && installRouteNow === "ios" ? (
+            first={profile && accountsAvailable() && (installRouteNow === "ios" || installRouteNow === "dock") ? (
               profile.email ? (
                 <p className="mb-2 rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-[13.5px] leading-relaxed text-slate-200">
-                  On iPhone the new icon starts fresh. Sign in there with <span className="text-gold">{profile.email}</span> and your sky, Circle and Bible journey come with you.
+                  On {freshWhere()} the new icon starts fresh. Sign in there with <span className="text-gold">{profile.email}</span> and your sky, Circle and Bible journey come with you.
                 </p>
               ) : !installSkipEmail ? (
                 <div className="mb-2 rounded-2xl border border-gold/30 bg-gold/[0.07] px-4 py-3.5">
                   <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold/90">First · keep your stars safe</p>
-                  <p className="mt-1 text-[13.5px] leading-relaxed text-slate-200">On iPhone the new icon starts fresh. With your email, your sky, Circle and Bible journey come with you.</p>
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-slate-200">On {freshWhere()} the new icon starts fresh. With your email, your sky, Circle and Bible journey come with you.</p>
                   <button onClick={() => setInstallKeep(true)} className="btn-primary mt-3 w-full !py-2.5">Add my email</button>
                   <button onClick={() => setInstallSkipEmail(true)} className="mt-1 w-full py-2 text-[12.5px] text-slate-400">Skip: I'll start fresh on the new icon</button>
                 </div>

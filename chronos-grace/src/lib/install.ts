@@ -20,7 +20,9 @@ export type InstallRoute =
   | "native"      // the browser's own install box is ready
   | "inapp"       // inside another app's browser: open in the phone's browser first
   | "ios"         // iPhone / iPad steps
-  | "manual";     // Android or desktop browser without the box: menu steps
+  | "manual"      // Android or computer browser without the box: menu steps
+  | "dock"        // the Mac's built-in browser: File → Add to Dock
+  | "none";       // a computer browser that can't install apps at all
 
 let deferred: InstallEvent | null = null;
 let prefix = "app:install";
@@ -67,6 +69,27 @@ export function platform(): Platform {
   return "desktop";
 }
 
+export type Device = "phone" | "tablet" | "computer";
+const isIPad = () => /iPad/.test(ua()) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** Phone, tablet or computer, for the wording ("on your iPad", "one click away"). */
+export function device(): Device {
+  const p = platform();
+  if (p === "desktop") return "computer";
+  if (p === "ios") return isIPad() ? "tablet" : "phone";
+  return /Mobile/i.test(ua()) ? "phone" : "tablet";
+}
+
+/** "iPhone" or "iPad" on Apple devices; "phone" or "tablet" elsewhere; "computer". */
+export function deviceName(): string {
+  const d = device();
+  if (platform() === "ios") return d === "tablet" ? "iPad" : "iPhone";
+  return d;
+}
+
+/** Where the new icon lives, for "On iPhone, the new icon starts fresh": "iPhone", "iPad" or "this computer". */
+export function freshWhere(): string { return device() === "computer" ? "this computer" : deviceName(); }
+
 /** Browsers built into social and messaging apps (and Android web views), which can't install. */
 export function inAppBrowser(): boolean {
   return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Twitter|LinkedInApp|Pinterest|KAKAOTALK|MicroMessenger|GSA\/|; wv\)/i.test(ua());
@@ -86,7 +109,15 @@ export function installRoute(): InstallRoute {
   if (isInstalled()) return "installed";
   if (deferred) return "native";
   if (inAppBrowser()) return "inapp";
-  return platform() === "ios" ? "ios" : "manual";
+  const p = platform();
+  if (p === "ios") return "ios";
+  if (p === "desktop") {
+    const u = ua();
+    const chromium = /Chrome|Chromium|CriOS|Edg\/|OPR\//.test(u);
+    if (/Macintosh/.test(u) && /Safari/.test(u) && !chromium && !/Firefox/.test(u)) return "dock";
+    if (/Firefox/.test(u)) return "none";
+  }
+  return "manual";
 }
 
 /** Opens the browser's own install box. Resolves with what the person chose. */

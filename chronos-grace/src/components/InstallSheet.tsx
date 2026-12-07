@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Panel } from "./Panel";
-import { installRoute, onInstallChange, platform, type InstallRoute } from "../lib/install";
+import { device, deviceName, installRoute, onInstallChange, platform, type InstallRoute } from "../lib/install";
 
 /**
  * Add to Home Screen: the Home invitation card and the step-by-step sheet.
@@ -61,8 +61,8 @@ export function InstallInvite({ appName, icon, route, onInstall, onLater }: {
         </div>
         <p className="mt-3 text-[14px] leading-relaxed text-slate-300">
           {ios
-            ? `Add ${appName} to your Home Screen. It opens like an app, full screen, and on iPhone it's how your morning verse can reach you.`
-            : `Install ${appName} on your phone. It opens like an app, full screen, straight from your Home Screen. It takes a second and uses almost no space.`}
+            ? `Add ${appName} to your Home Screen. It opens like an app, full screen, and on ${deviceName()} it's how your morning verse can reach you.`
+            : `Install ${appName} on your ${deviceName()}. It opens like an app, full screen, straight from your Home Screen. It takes a second and uses almost no space.`}
         </p>
         <button onClick={onInstall} className="btn-primary mt-4 w-full">{route === "native" ? `Install ${appName}` : "Add to Home Screen"}</button>
         <button onClick={onLater} className="w-full py-3 text-[14px] text-slate-400">Not now</button>
@@ -95,7 +95,7 @@ export function InstallSheet({ appName, icon, route, first, onClose }: {
             You're inside another app's browser, which can't add apps to your Home Screen. Tap <Key>{ios ? "•••" : "⋮"}</Key> at the top or bottom of the screen, then <Key>Open in browser</Key>.
           </p>
           <button onClick={() => void copy()} className="btn-ghost w-full">{copied ? "Link copied ✓" : "Copy link"}</button>
-          <p className="text-center text-[12.5px] text-slate-500">{copied ? "Now paste it into your phone's browser." : "Then paste it into your phone's browser."}</p>
+          <p className="text-center text-[12.5px] text-slate-500">{copied ? "Now paste it into" : "Then paste it into"} your {deviceName()}'s browser.</p>
         </div>
       </Panel>
     );
@@ -103,7 +103,7 @@ export function InstallSheet({ appName, icon, route, first, onClose }: {
 
   if (route === "ios") {
     return (
-      <Panel title="On your iPhone" onClose={onClose}>
+      <Panel title={`On your ${deviceName()}`} onClose={onClose}>
         {first}
         <ol className="pb-2">
           <Step n={1} icon={<ShareIcon />}>Tap <Key>Share</Key><span className="block text-[12px] text-slate-500">At the bottom of the screen, near the address bar, or inside the ••• menu</span></Step>
@@ -115,16 +115,44 @@ export function InstallSheet({ appName, icon, route, first, onClose }: {
     );
   }
 
-  // Android or desktop, when the browser has no install box of its own.
+  // The Mac's built-in browser: installed from the menu bar.
+  if (route === "dock") {
+    return (
+      <Panel title="On your computer" onClose={onClose}>
+        {first}
+        <ol className="pb-2">
+          <Step n={1} icon={<span className="text-[13px] font-semibold text-slate-200">File</span>}>In the menu bar at the top of the screen, click <Key>File</Key></Step>
+          <Step n={2} icon={<AddIcon />}>Choose <Key>Add to Dock</Key></Step>
+          <Step n={3} icon={<span className="text-[14px] font-semibold text-[#5aa2ff]">Add</span>}>Keep the name <span className="text-white">{appName}</span>, click <Key>Add</Key></Step>
+          <Step n={4} icon={iconImg}>Open {appName} from the Dock<span className="block text-[12px] text-slate-500">It opens in its own window.</span></Step>
+        </ol>
+      </Panel>
+    );
+  }
+
+  // A computer browser that can't install apps.
+  if (route === "none") {
+    return (
+      <Panel title="On your computer" onClose={onClose}>
+        <div className="space-y-3 pb-2">
+          <h3 className="font-serif text-[24px] leading-tight text-star">This browser can't install apps</h3>
+          <p className="text-[14px] leading-relaxed text-slate-300">You can bookmark {appName} to come back in one click, or open it in another browser on this computer to install it.</p>
+          <button onClick={() => void copy()} className="btn-ghost w-full">{copied ? "Link copied ✓" : "Copy link"}</button>
+        </div>
+      </Panel>
+    );
+  }
+
+  // Android or computer, when the browser has no install box of its own.
   const desktop = platform() === "desktop";
   return (
     <Panel title="Quick steps" onClose={onClose}>
       <ol className="pb-2">
         <Step n={1} icon={<span className="text-[22px] text-slate-200">⋮</span>}>
-          {desktop ? <>Look for the install icon at the right of the address bar, or open the browser's <Key>⋮</Key> menu</> : <>Tap the <Key>⋮</Key> menu at the top right</>}
+          {desktop ? <>Click the install icon at the right of the address bar, or open the browser's menu <Key>⋮</Key></> : <>Tap the <Key>⋮</Key> menu at the top right</>}
         </Step>
-        <Step n={2} icon={<InstallIcon />}>Choose <Key>Install app</Key> or <Key>Add to Home screen</Key></Step>
-        <Step n={3} icon={iconImg}>Open {appName} from the new icon</Step>
+        <Step n={2} icon={<InstallIcon />}>Choose <Key>Install {appName}</Key> or <Key>{desktop ? "Install app" : "Add to Home screen"}</Key></Step>
+        <Step n={3} icon={iconImg}>{desktop ? <>Open {appName} from your desktop, Dock or Start menu<span className="block text-[12px] text-slate-500">It opens in its own window.</span></> : <>Open {appName} from the new icon</>}</Step>
       </ol>
     </Panel>
   );

@@ -18,6 +18,7 @@ import { GiftCard, GiverHeart, GiverLine } from "./GiverHeart";
 import { useGift } from "../lib/gifts";
 import { IconList, IconShare } from "./icons";
 import { shareApp } from "./GroupInvite";
+import { device } from "../lib/install";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
@@ -46,6 +47,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
   /** Five quick taps on the Day badge (an admin-only test, checked by the caller). */
   onSecretTaps?: () => void;
 }) {
+  const computer = device() === "computer";
   const [name, setName] = useState(profile.name);
   const [date, setDate] = useState(profile.birthDate);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -133,8 +135,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
             <span className="flex items-center gap-3">
               <img src="./icon-192.png" alt="" className="h-[30px] w-[30px] rounded-lg" />
               <span>
-                <span className="block text-slate-100">Add to Home Screen</span>
-                <span className="block text-xs text-slate-500">Opens like an app, one tap away</span>
+                <span className="block text-slate-100">{computer ? `Install ${APP_NAME}` : "Add to Home Screen"}</span>
+                <span className="block text-xs text-slate-500">{computer ? "Opens in its own window, one click away" : "Opens like an app, one tap away"}</span>
               </span>
             </span>
             <span aria-hidden className="text-gold">›</span>

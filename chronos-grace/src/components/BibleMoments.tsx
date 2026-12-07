@@ -339,6 +339,13 @@ function PlanSetup({ restart, onBack, onClose }: { restart: boolean; onBack: () 
         <div role="radiogroup" aria-label="Pace" className="space-y-2">{PACES.map((p) => choice(pace === p.key, p.title, p.line, () => setPace(p.key)))}</div>
         <p className="pt-1 text-[11px] uppercase tracking-[0.2em] text-slate-400">In what order?</p>
         <div role="radiogroup" aria-label="Order" className="space-y-2">{ORDERS.map((o) => choice(order === o.key, o.title, pace === "nt90" && o.key === "mix" ? "The Gospels and Acts beside the letters each day" : o.line, () => setOrder(o.key)))}</div>
+        {order === "chrono" && (
+          <p className="px-1 text-[12.5px] leading-relaxed text-slate-400">
+            {pace === "nt90"
+              ? "The Gospels first, then Paul's letters read beside the journeys in Acts, and Revelation last."
+              : "Same start as front to back, then it moves: Job comes after Genesis 11, the Psalms sit beside David's life, the prophets beside the kings they spoke to, and the letters beside Acts."}
+          </p>
+        )}
         <div className="rounded-2xl border border-gold/25 bg-gold/[0.05] px-4 py-3">
           <p className="text-[11px] uppercase tracking-[0.2em] text-gold/90">Your first day · today</p>
           <p className="mt-1 text-[15px] text-star">{first}</p>

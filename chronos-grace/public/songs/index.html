@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1418">
+<meta name="theme-color" content="#F1EADA">
 <title>Songs · aSTARinUS</title>
 <meta name="description" content="Scripture and worship songs from aSTARinUS, to carry through the day.">
 <meta property="og:title" content="Songs · aSTARinUS">
@@ -14,135 +14,134 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Fraunces:opsz,wght,SOFT@9..144,300..500,100&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Fraunces:opsz,wght@9..144,300..500&display=swap" rel="stylesheet">
 <style>
-:root{--cream:#F1EADA;--ink:#0B1418;--paper:#F6F2E6;--quiet:rgba(246,242,230,.62);--faint:rgba(246,242,230,.40);--line:rgba(246,242,230,.14);--gold:#E8C98A;--deep-gold:#A8772A}
+:root{--line:rgba(246,242,230,.14);--line2:rgba(246,242,230,.24);--text:#F6F2E6;--quiet:rgba(246,242,230,.66);--faint:rgba(246,242,230,.46);--gold:#E8C98A;--deep-gold:#A8772A;--ink:#0B1418;--glass:rgba(11,20,24,.76);--glass2:rgba(11,20,24,.84)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html{background:#EAE0CB}
+body{font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:var(--text);min-height:100dvh}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
-.wrap{display:flex;min-height:100dvh}
-/* Left: the app on cream */
-.art{width:50%;background:var(--cream);color:var(--ink);position:sticky;top:0;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.phone{width:min(300px,52%);border-radius:44px;overflow:hidden;border:8px solid #111;box-shadow:0 40px 80px rgba(60,40,10,.25),0 0 0 1px rgba(0,0,0,.06)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(140%);backdrop-filter:blur(26px) saturate(140%)}
+
+/* The still picture: the app on cream. The page slides over it as frosted glass. */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:radial-gradient(120% 70% at 50% 30%,#F6F0E2,#EAE0CB)}
+.phone{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 80px);transform:translateX(-50%);width:200px;border:6px solid #111;border-radius:32px;overflow:hidden;box-shadow:0 30px 60px rgba(40,25,5,.28)}
 .phone img{display:block;width:100%;height:auto}
-.art .top{display:none}
-/* Right: the music */
-.main{width:50%;display:flex;justify-content:center}
-.col{width:100%;max-width:560px;padding:40px 56px 36px;display:flex;flex-direction:column;min-height:100dvh}
-.nav{display:flex;justify-content:space-between;align-items:center;font-size:13.5px}
-.nav nav a{margin-left:24px;color:var(--quiet)}.nav nav a:hover,.nav nav a[aria-current]{color:var(--paper)}
-.wm{font-family:Fraunces,Georgia,serif;font-size:20px;font-weight:500;letter-spacing:.01em}.wm i{font-style:normal;font-weight:300;color:var(--gold)}
-.lbl{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin-top:52px;font-weight:500}
-h1{font-weight:400;font-size:40px;letter-spacing:-.01em;margin-top:12px;line-height:1.1}
-.sub{font-size:15px;line-height:1.55;margin-top:10px;font-weight:300;color:var(--quiet)}
-ol{list-style:none;margin-top:28px;border-top:1px solid var(--line)}
-.song{display:flex;align-items:center;gap:18px;width:100%;padding:15px 0;border-bottom:1px solid var(--line);text-align:left}
-.song .n{width:22px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.song .tt{flex:1}.song .ti{font-size:16.5px}.song .vs{font-size:12.5px;color:var(--faint);margin-top:3px}
-.song .d{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.top{position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 22px);left:22px;right:22px;display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
+.top a:last-child{font-size:13px;color:rgba(11,20,24,.62)}
+.wm{font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:500}.wm i{font-style:normal;font-weight:300;color:var(--gold)}
+.top .wm i{color:var(--deep-gold)}
+
+.sheet{position:relative;z-index:2;margin-top:60vh;border-radius:24px 24px 0 0;border-top:1px solid var(--line);padding:26px 22px calc(env(safe-area-inset-bottom) + 110px);min-height:40vh}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:-12px auto 18px}
+.nav{display:none}
+.lbl{font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);font-weight:500}
+h1{font-weight:400;font-size:29px;letter-spacing:-.01em;margin-top:10px;line-height:1.1}
+.sub{font-size:14px;line-height:1.5;margin-top:8px;font-weight:300;color:var(--quiet)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap}
+.bar .meta{font-size:12.5px;color:var(--faint);margin-left:auto}
+.b1,.b2{height:36px;padding:0 16px;border-radius:18px;display:inline-flex;align-items:center;gap:8px;font-size:13.5px}
+.b1{font-weight:500;background:var(--text);color:var(--ink)}.b1:hover{background:#fff}
+.b2{border:1px solid var(--line2)}.b2:hover{border-color:var(--quiet)}
+.b2[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+ol{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
+.song{display:flex;align-items:center;gap:14px;width:100%;padding:11px 0;border-bottom:1px solid var(--line);text-align:left}
+.cv{width:42px;height:42px;border-radius:9px;flex:none;background:#0b0f22 center/cover no-repeat}
+.tt{flex:1;min-width:0}.ti{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vs{display:block;font-size:12px;color:var(--faint);margin-top:2px}
+.d{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 .song:hover .ti{color:#fff}
 .song[aria-current="true"] .ti{color:var(--gold)}
-.eq{width:22px;display:none;gap:2px;align-items:flex-end;height:13px}.eq i{width:3px;border-radius:1px;background:var(--gold);height:4px}
-.song[aria-current="true"] .n{display:none}.song[aria-current="true"] .eq{display:inline-flex}
+.eq{display:none;gap:2px;align-items:flex-end;height:12px;margin-right:7px;vertical-align:-1px}.eq i{width:3px;height:5px;background:var(--gold);border-radius:1px}
+.song[aria-current="true"] .eq{display:inline-flex}
 .playing .eq i{animation:eq 1s ease-in-out infinite}.playing .eq i:nth-child(2){animation-delay:-.4s}.playing .eq i:nth-child(3){animation-delay:-.7s}
-@keyframes eq{0%,100%{height:4px}50%{height:13px}}
+@keyframes eq{0%,100%{height:4px}50%{height:12px}}
 @media (prefers-reduced-motion:reduce){.playing .eq i{animation:none;height:9px}}
-/* Player */
-.player{margin-top:24px}
-.prow{display:flex;align-items:center;gap:16px}
-.pp{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
-.pp:hover{border-color:var(--faint)}
-.pinfo{flex:1;min-width:0}
-.pline{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
-.pline .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.time{color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.seek{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin-top:4px;cursor:pointer;display:block}
+
+.lyrics{margin-top:22px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:20px}
+.lyhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.lyhead b{font-weight:400;font-size:18px}.lyhead span{display:flex;gap:18px;font-size:13px;color:var(--quiet)}.lyhead button:hover{color:var(--text)}
+.lytext{margin-top:6px;font-family:Fraunces,Georgia,serif;font-size:16px;line-height:1.7;color:rgba(246,242,230,.88)}
+.lytext .sec{font-family:Inter,sans-serif;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin:18px 0 4px}
+
+.cta{margin-top:30px}
+.btn{height:50px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:15px;background:var(--text);color:var(--ink)}.btn:hover{background:#fff}
+.foot{text-align:center;font-size:12px;color:var(--faint);margin-top:12px;line-height:1.5}
+.foot a:hover{color:var(--text)}
+
+/* Floating glass player */
+.player{position:fixed;z-index:3;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:18px;padding:10px 12px 12px;display:flex;align-items:center;gap:10px;border:1px solid var(--line2);background:var(--glass2);box-shadow:0 14px 40px rgba(0,0,0,.28)}
+.player .cv{width:40px;height:40px}
+.pi{flex:1;min-width:0;text-align:left}
+.pi .t{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pi .s{display:block;font-size:11.5px;color:var(--faint);margin-top:1px;font-variant-numeric:tabular-nums}
+.ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--quiet);flex:none;border-radius:50%}.ib:hover{color:var(--text)}
+.ib[aria-expanded="true"]{color:var(--gold)}
+.pp{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--text);color:var(--ink);flex:none}
+.wide{display:none}
+.seek{position:absolute;left:16px;right:16px;bottom:-7px;width:calc(100% - 32px);-webkit-appearance:none;appearance:none;height:16px;background:transparent;cursor:pointer}
 .seek::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--gold),var(--gold)) 0/var(--p,0%) 100% no-repeat,var(--line)}
 .seek::-moz-range-track{height:2px;background:var(--line)}.seek::-moz-range-progress{height:2px;background:var(--gold)}
-.seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--paper);margin-top:-4px}
-.seek::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--paper)}
-.skip{display:flex;gap:4px}.skip button{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--quiet)}.skip button:hover{color:var(--paper)}
-.links{display:flex;gap:22px;margin-top:12px;padding-left:62px;font-size:13px;color:var(--quiet)}
-.links button:hover{color:var(--paper)}
-.links [aria-expanded="true"]{color:var(--gold)}
-.lyrics{margin-top:18px;padding:22px 0 4px 62px;border-top:1px solid var(--line);font-family:Fraunces,Georgia,serif;font-size:16px;line-height:1.7;color:rgba(246,242,230,.86)}
-.lyrics .sec{font-family:Inter,sans-serif;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin:20px 0 4px}
-.lyrics .sec:first-child{margin-top:0}
-.cta{margin-top:auto;padding-top:40px}
-.btn{height:50px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:15px;background:var(--paper);color:var(--ink)}
-.btn:hover{background:#fff}
-.foot{text-align:center;font-size:12.5px;color:var(--faint);margin-top:12px}
-.copy{text-align:center;font-size:12px;color:var(--faint);margin-top:28px;letter-spacing:.03em}
-.copy a:hover{color:var(--paper)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--text);margin-top:-4px;opacity:0;transition:opacity .2s}
+.player:hover .seek::-webkit-slider-thumb,.seek:focus-visible::-webkit-slider-thumb{opacity:1}
+.seek::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--text)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);background:var(--text);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
-/* Phone and small tablet */
-@media (max-width:880px){
-  .wrap{display:block}
-  .art{width:100%;height:330px;position:relative;align-items:flex-end}
-  .art .top{display:flex;position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:22px;right:22px;justify-content:space-between;align-items:center;z-index:2}
-  .art .top .wm i{color:var(--deep-gold)}
-  .art .top a{font-size:13px;color:rgba(11,20,24,.62)}
-  .phone{width:170px;border-radius:30px;border-width:6px;margin-bottom:-170px}
-  .main{width:100%}
-  .col{padding:10px 22px calc(env(safe-area-inset-bottom) + 96px);min-height:0}
-  .nav{display:none}
-  .lbl{margin-top:24px}
-  h1{font-size:30px}
-  .sub{font-size:14px}
-  .player{position:fixed;left:0;right:0;bottom:0;margin:0;background:rgba(11,20,24,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 18px calc(env(safe-area-inset-bottom) + 10px);z-index:5}
-  .player .links{padding-left:62px;margin-top:2px}
-  .lyrics{padding-left:0}
-  .cta{padding-top:30px}
+
+/* Computer: the picture on the left, the glass column on the right (like radarlade.com) */
+@media (min-width:900px){
+  .phone{top:50%;left:25%;transform:translate(-50%,-50%);width:300px;border-width:8px;border-radius:44px}
+  .top{left:40px;right:auto;top:36px;position:fixed}.top a:last-child{display:none}
+  .sheet{margin:0 0 0 50%;width:50%;min-height:100dvh;border-radius:0;border-top:0;border-left:1px solid var(--line);padding:36px clamp(28px,5vw,80px) 130px}
+  .grab{display:none}
+  .nav{display:flex;justify-content:flex-end;gap:26px;font-size:13px;color:var(--quiet);margin-bottom:46px}
+  .nav a:hover,.nav a[aria-current]{color:var(--text)}
+  h1{font-size:40px}.sub{font-size:15px}
+  .player{left:calc(50% + 24px);right:24px;bottom:20px}
+  .wide{display:flex}
 }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="art" aria-hidden="false">
-    <div class="top"><a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a><a href="/#/support?from=songs">Support ♥</a></div>
-    <div class="phone"><img src="app.jpg" width="640" height="1385" alt="The aSTARinUS app: every day of a life drawn as a star"></div>
+<div class="bg"><div class="phone"><img src="app.jpg" width="640" height="1385" alt="The aSTARinUS app: every day of a life drawn as a star"></div></div>
+<header class="top"><a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a><a href="/#/support?from=songs">Support ♥</a></header>
+
+<main class="sheet glass">
+  <div class="grab" aria-hidden="true"></div>
+  <nav class="nav"><a href="/songs/" aria-current="page">Songs</a><a href="/">Open the app</a><a href="/#/support?from=songs">Support ♥</a></nav>
+  <p class="lbl">Songs · aSTARinUS</p>
+  <h1>Songs for your days.</h1>
+  <p class="sub">Scripture and worship songs to carry through the day.</p>
+  <div class="bar">
+    <button class="b1" id="playAll"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>Play all</button>
+    <button class="b2" id="shuffle" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h2.5c3 0 4 8 7 8H14M2 12h2.5c1.3 0 2.2-1.4 3-3M10 6c.7-1.2 1.4-2 2.5-2H14M12 2l2 2-2 2M12 10l2 2-2 2"/></svg>Shuffle</button>
+    <span class="meta" id="meta"></span>
   </div>
-  <main class="main">
-    <div class="col">
-      <header class="nav">
-        <a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a>
-        <nav><a href="/songs/" aria-current="page">Songs</a><a href="/">Open the app</a><a href="/#/support?from=songs">Support ♥</a></nav>
-      </header>
-      <p class="lbl">Songs · aSTARinUS</p>
-      <h1>Songs for your days.</h1>
-      <p class="sub">Scripture and worship songs to carry through the day.</p>
+  <ol id="list"></ol>
 
-      <ol id="list"></ol>
+  <section class="lyrics" id="lyrics" hidden aria-live="polite">
+    <div class="lyhead"><b id="lyTitle"></b><span><button id="share2">Share</button><button id="lyClose">Close</button></span></div>
+    <div class="lytext" id="lyText"></div>
+  </section>
 
-<div class="player" id="player" aria-label="Player">
-  <div class="prow">
-    <button class="pp" id="pp" aria-label="Play"><svg id="ppIcon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button>
-    <div class="pinfo">
-      <div class="pline"><span class="t" id="pTitle"></span><span class="time"><span id="cur">0:00</span> / <span id="dur">0:00</span></span></div>
-      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
-    </div>
-    <div class="skip">
-      <button id="prev" aria-label="Previous song"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12M13 2.5v11L5 8z" stroke="currentColor" stroke-width="1.6" fill="currentColor" stroke-linejoin="round"/></svg></button>
-      <button id="next" aria-label="Next song"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2v12M3 2.5v11L11 8z" stroke="currentColor" stroke-width="1.6" fill="currentColor" stroke-linejoin="round"/></svg></button>
-    </div>
+  <div class="cta">
+    <a class="btn" href="/">Open aSTARinUS</a>
+    <p class="foot">See every day of your life as a star · Free on any phone · No download needed</p>
+    <p class="foot">© 2026 <a href="https://radarlade.com" rel="noopener">RADARLADE Solutions</a></p>
   </div>
-  <div class="links"><button id="lyricsBtn" aria-expanded="false" aria-controls="lyrics">Lyrics</button><button id="share">Share</button></div>
+</main>
+
+<div class="player glass" id="player" role="region" aria-label="Player">
+  <div class="cv" id="pCover"></div>
+  <button class="pi" id="pInfo" aria-label="Show the words"><span class="t" id="pTitle"></span><span class="s"><span id="cur">0:00</span> / <span id="dur">0:00</span></span></button>
+  <button class="ib" id="lyricsBtn" aria-expanded="false" aria-controls="lyrics" aria-label="Words"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4.5h12M3 9h12M3 13.5h7"/></svg></button>
+  <button class="ib wide" id="share" aria-label="Share this song"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11.5V2.5M5.5 6 9 2.5 12.5 6M4 9v6h10V9"/></svg></button>
+  <button class="ib wide" id="prev" aria-label="Previous song"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12" stroke="currentColor" stroke-width="1.8"/><path d="M13.5 2.5v11L5 8z" fill="currentColor"/></svg></button>
+  <button class="pp" id="pp" aria-label="Play"><svg id="ppIcon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button>
+  <button class="ib" id="next" aria-label="Next song"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2v12" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 2.5v11L11 8z" fill="currentColor"/></svg></button>
+  <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
 </div>
-
-      <section id="lyrics" class="lyrics" hidden aria-live="polite"></section>
-
-      <div class="cta">
-        <a class="btn" href="/">Open aSTARinUS</a>
-        <p class="foot">See every day of your life as a star · Free on any phone · No download needed</p>
-        <p class="copy">© 2026 <a href="https://radarlade.com" rel="noopener">RADARLADE Solutions</a></p>
-      </div>
-    </div>
-  </main>
-</div>
-
 <div class="toast" id="toast" role="status"></div>
 <audio id="audio" preload="metadata"></audio>
 
@@ -284,56 +283,82 @@ Let your purpose shine!` },
 
 const $ = (id) => document.getElementById(id);
 const audio = $("audio"), list = $("list"), seek = $("seek");
-let at = 0, started = false;
 const fmt = (s) => !isFinite(s) ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const secs = (d) => { const [m, s] = d.split(":").map(Number); return m * 60 + s; };
+// A song without its own cover gets a star in one of these colours.
+const TINTS = [["#ffe7b0", "#c86a3c"], ["#cfe3ff", "#3b4fa8"], ["#ffd2c2", "#7a3fa0"], ["#fff1c8", "#2f6f6a"], ["#f6d9ff", "#5a2f8a"], ["#ffe0b3", "#8a4a1f"]];
+const coverOf = (s, i) => s.cover === null
+  ? `background:radial-gradient(circle at 45% 42%,${TINTS[i % 6][0]} 0 6%,${TINTS[i % 6][1]} 30%,#0b0f22 78%)`
+  : `background-image:url('${esc(s.cover || `${s.id}.jpg`)}')`;
 
+const total = SONGS.reduce((t, s) => t + secs(s.dur), 0);
+$("meta").textContent = `${SONGS.length} songs · ${total >= 3600 ? `${Math.floor(total / 3600)} hr ${Math.round(total % 3600 / 60)} min` : `${Math.round(total / 60)} min`}`;
 list.innerHTML = SONGS.map((s, i) => `<li><button class="song" data-i="${i}" aria-current="false">
-  <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-  <span class="tt"><span class="ti" style="display:block">${esc(s.title)}</span><span class="vs" style="display:block">${esc(s.verse)}</span></span>
+  <span class="cv" style="${coverOf(s, i)}"></span>
+  <span class="tt"><span class="ti"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>${esc(s.title)}</span><span class="vs">${esc(s.verse)}</span></span>
   <span class="d">${s.dur}</span></button></li>`).join("");
 
-function show(i) {
-  at = (i + SONGS.length) % SONGS.length;
-  const s = SONGS[at];
-  list.querySelectorAll(".song").forEach((b, n) => b.setAttribute("aria-current", n === at ? "true" : "false"));
+// The play order: in list order, or shuffled.
+let order = SONGS.map((_, i) => i), pos = 0, shuffled = false;
+const at = () => order[pos];
+function setOrder(shuffle, first) {
+  shuffled = shuffle;
+  order = SONGS.map((_, i) => i);
+  if (shuffle) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  if (first != null) { order.splice(order.indexOf(first), 1); order.unshift(first); }
+  pos = 0;
+  $("shuffle").setAttribute("aria-pressed", String(shuffle));
+}
+
+function show() {
+  const i = at(), s = SONGS[i];
+  list.querySelectorAll(".song").forEach((b, n) => b.setAttribute("aria-current", n === i ? "true" : "false"));
   $("pTitle").textContent = s.title;
-  $("dur").textContent = s.dur;
-  $("lyrics").innerHTML = s.lyrics.split("\n").map((l) => {
+  $("pCover").setAttribute("style", coverOf(s, i));
+  $("dur").textContent = s.dur; $("cur").textContent = "0:00";
+  $("lyTitle").textContent = s.title;
+  $("lyText").innerHTML = s.lyrics.split("\n").map((l) => {
     const m = /^\[(.+)\]$/.exec(l.trim());
     return m ? `<p class="sec">${esc(m[1])}</p>` : `<p>${esc(l)}</p>`;
   }).join("");
-  if (history.replaceState) history.replaceState(null, "", `#${s.id}`);
+  history.replaceState(null, "", `#${s.id}`);
   document.title = `${s.title} · Songs · aSTARinUS`;
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: "aSTARinUS", album: "Songs for your days",
-      artwork: [{ src: `/songs/${s.id}.jpg`, sizes: "360x360", type: "image/jpeg" }] });
+    const art = s.cover === null ? "/apple-touch-icon.png" : `/songs/${s.cover || `${s.id}.jpg`}`;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: "aSTARinUS", album: "Songs for your days", artwork: [{ src: art }] });
   }
 }
-function load(i, play) {
-  show(i);
-  audio.src = `/songs/${SONGS[at].id}.mp3`;
+function setProgress(p) { seek.value = String(Math.round(p * 1000)); seek.style.setProperty("--p", `${p * 100}%`); }
+function play(p) {
+  pos = (p + order.length) % order.length;
+  show();
+  audio.src = `/songs/${SONGS[at()].id}.mp3`;
   setProgress(0);
-  if (play) audio.play().catch(() => {});
+  audio.play().catch(() => {});
 }
 function toggle() {
-  if (!started) { started = true; if (!audio.src) load(at, true); else audio.play().catch(() => {}); return; }
+  if (!audio.src) return play(pos);
   if (audio.paused) audio.play().catch(() => {}); else audio.pause();
 }
-function setProgress(p) { seek.value = String(Math.round(p * 1000)); seek.style.setProperty("--p", `${p * 100}%`); }
 
 list.addEventListener("click", (e) => {
   const b = e.target.closest(".song"); if (!b) return;
   const i = +b.dataset.i;
-  started = true;
-  if (i === at && audio.src) toggle(); else load(i, true);
+  if (i === at() && audio.src) return toggle();
+  if (shuffled) { setOrder(true, i); play(0); } else play(i);
+});
+$("playAll").addEventListener("click", () => { setOrder(false); play(0); });
+$("shuffle").addEventListener("click", () => {
+  if (shuffled) { const i = at(); setOrder(false); pos = i; return; }
+  setOrder(true); play(0);
 });
 $("pp").addEventListener("click", toggle);
-$("prev").addEventListener("click", () => { started = true; if (audio.currentTime > 4) audio.currentTime = 0; else load(at - 1, true); });
-$("next").addEventListener("click", () => { started = true; load(at + 1, true); });
+$("prev").addEventListener("click", () => { if (audio.currentTime > 4) audio.currentTime = 0; else play(pos - 1); });
+$("next").addEventListener("click", () => play(pos + 1));
 seek.addEventListener("input", () => {
-  if (!audio.src) load(at, false);
   const p = +seek.value / 1000; setProgress(p);
+  if (!audio.src) { audio.src = `/songs/${SONGS[at()].id}.mp3`; audio.addEventListener("loadedmetadata", () => { audio.currentTime = p * audio.duration; }, { once: true }); return; }
   if (isFinite(audio.duration)) audio.currentTime = p * audio.duration;
 });
 audio.addEventListener("timeupdate", () => {
@@ -341,7 +366,7 @@ audio.addEventListener("timeupdate", () => {
   if (isFinite(audio.duration)) setProgress(audio.currentTime / audio.duration);
 });
 audio.addEventListener("loadedmetadata", () => { $("dur").textContent = fmt(audio.duration); });
-audio.addEventListener("ended", () => load(at + 1, true));
+audio.addEventListener("ended", () => play(pos + 1));
 const playIcon = '<path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/>', pauseIcon = '<path d="M3 1.5h3v11H3zM8 1.5h3v11H8z" fill="currentColor"/>';
 audio.addEventListener("play", () => { $("ppIcon").innerHTML = pauseIcon; $("pp").setAttribute("aria-label", "Pause"); document.body.classList.add("playing"); });
 audio.addEventListener("pause", () => { $("ppIcon").innerHTML = playIcon; $("pp").setAttribute("aria-label", "Play"); document.body.classList.remove("playing"); });
@@ -349,28 +374,34 @@ audio.addEventListener("pause", () => { $("ppIcon").innerHTML = playIcon; $("pp"
 if ("mediaSession" in navigator) {
   navigator.mediaSession.setActionHandler("play", () => audio.play());
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
-  navigator.mediaSession.setActionHandler("previoustrack", () => load(at - 1, true));
-  navigator.mediaSession.setActionHandler("nexttrack", () => load(at + 1, true));
+  navigator.mediaSession.setActionHandler("previoustrack", () => play(pos - 1));
+  navigator.mediaSession.setActionHandler("nexttrack", () => play(pos + 1));
   try { navigator.mediaSession.setActionHandler("seekto", (d) => { audio.currentTime = d.seekTime; }); } catch {}
 }
 
-$("lyricsBtn").addEventListener("click", () => {
-  const box = $("lyrics"), open = box.hidden;
+function words(open) {
+  const box = $("lyrics");
   box.hidden = !open; $("lyricsBtn").setAttribute("aria-expanded", String(open));
   if (open) box.scrollIntoView({ behavior: "smooth", block: "start" });
-});
+}
+$("lyricsBtn").addEventListener("click", () => words($("lyrics").hidden));
+$("pInfo").addEventListener("click", () => words(true));
+$("lyClose").addEventListener("click", () => words(false));
+
 let toastT = 0;
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
-$("share").addEventListener("click", async () => {
-  const s = SONGS[at], url = `${location.origin}/songs/#${s.id}`;
-  const data = { title: `${s.title} · aSTARinUS`, text: `“${s.title}”, a song from aSTARinUS`, url };
-  if (navigator.share) { try { await navigator.share(data); } catch {} return; }
+async function share() {
+  const s = SONGS[at()], url = `${location.origin}/songs/#${s.id}`;
+  if (navigator.share) { try { await navigator.share({ title: `${s.title} · aSTARinUS`, text: `“${s.title}”, a song from aSTARinUS`, url }); } catch {} return; }
   try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link", url); }
-});
+}
+$("share").addEventListener("click", share);
+$("share2").addEventListener("click", share);
 
 // A shared link opens on that song, ready to play.
 const start = SONGS.findIndex((s) => `#${s.id}` === location.hash);
-show(start >= 0 ? start : 0);
+pos = start >= 0 ? start : 0;
+show();
 </script>
 </body>
 </html>

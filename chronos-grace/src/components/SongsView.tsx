@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Page } from "./Page";
 import { DayBadge } from "./DayBadge";
-import { IconBible, IconPlay, IconShuffle } from "./icons";
+import { IconBible, IconPause, IconPlay, IconShuffle } from "./icons";
 import { coverUrl, loadSongs, markSongsSeen, playAll, playSong, shuffleAll, songSeconds, useSongs, type Song } from "../lib/songs";
 
 /** A song's cover, or a soft coloured star when it has none. */
@@ -62,26 +62,31 @@ export function SongsView({ dayNumber, onRead, flash }: { dayNumber: number; onR
             <span className="ml-auto text-[12.5px] text-slate-500">{songs.length} {songs.length === 1 ? "song" : "songs"} · {length}</span>
           </div>
 
-          <ol className="rounded-[22px] border border-white/[0.07] bg-[rgba(34,40,52,0.55)] px-3.5">
+          <ol className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[rgba(34,40,52,0.55)] px-3.5">
             {songs.map((s, i) => {
               const on = st.current?.id === s.id;
+              // The whole row plays the song; the verse label sits above it and opens the Bible.
               return (
-                <li key={s.id} className="flex items-center gap-3 border-b border-white/[0.07] py-2.5 last:border-b-0">
-                  <button onClick={() => playSong(i)} aria-label={`${on && st.playing ? "Pause" : "Play"} ${s.title}`} className="shrink-0 active:scale-95">
+                <li key={s.id} className="relative -mx-3.5 border-b border-white/[0.07] px-3.5 last:border-b-0">
+                  <button onClick={() => playSong(i)} aria-label={`${on && st.playing ? "Pause" : "Play"} ${s.title}`}
+                    className="absolute inset-0 rounded-[18px] transition-colors active:bg-white/[0.06]" />
+                  <div className="pointer-events-none relative flex items-center gap-3 py-2.5">
                     <SongCover song={s} index={i} className="h-11 w-11" />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <button onClick={() => playSong(i)} className={`block max-w-full truncate text-left text-[15.5px] ${on ? "text-gold" : "text-slate-100"}`}>
-                      {on && <PlayingBars moving={st.playing} />}{s.title}
-                    </button>
-                    {s.verses[0] && (
-                      <button onClick={() => onRead(s.verses[0])} aria-label={`Read ${s.verses[0]}`}
-                        className="mt-1 inline-flex items-center gap-1 rounded-[10px] border border-gold/25 bg-gold/10 px-2 py-[1px] text-[11.5px] text-[#E8D5A8]">
-                        <IconBible width={11} height={11} strokeWidth={2} />{s.verses[0]}
-                      </button>
-                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className={`truncate text-[15.5px] ${on ? "text-gold" : "text-slate-100"}`}>{on && <PlayingBars moving={st.playing} />}{s.title}</p>
+                      {s.verses[0] && (
+                        <button onClick={() => onRead(s.verses[0])} aria-label={`Read ${s.verses[0]}`}
+                          className="pointer-events-auto mt-1 inline-flex items-center gap-1 rounded-[10px] border border-gold/25 bg-gold/10 px-2 py-[1px] text-[11.5px] text-[#E8D5A8]">
+                          <IconBible width={11} height={11} strokeWidth={2} />{s.verses[0]}
+                        </button>
+                      )}
+                    </div>
+                    {on
+                      ? <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/50 text-gold">
+                          {st.playing ? <IconPause width={15} height={15} /> : <IconPlay width={15} height={15} />}
+                        </span>
+                      : <span className="shrink-0 text-[12px] tabular-nums text-slate-500">{s.dur}</span>}
                   </div>
-                  <span className="shrink-0 text-[12px] tabular-nums text-slate-500">{s.dur}</span>
                 </li>
               );
             })}

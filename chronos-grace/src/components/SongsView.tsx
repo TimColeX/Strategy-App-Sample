@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { Page } from "./Page";
 import { DayBadge } from "./DayBadge";
-import { IconBible, IconPause, IconPlay, IconShuffle } from "./icons";
-import { coverUrl, loadSongs, markSongsSeen, playAll, playSong, shuffleAll, songSeconds, useSongs, type Song } from "../lib/songs";
+import { IconBible, IconPlay, IconShuffle } from "./icons";
+import { clock, coverUrl, loadSongs, markSongsSeen, playAll, playSong, shuffleAll, songSeconds, useSongs, type Song } from "../lib/songs";
 
 /** A song's cover, or a soft coloured star when it has none. */
 export function SongCover({ song, index, className = "" }: { song: Song; index: number; className?: string }) {
@@ -65,6 +65,9 @@ export function SongsView({ dayNumber, onRead, flash }: { dayNumber: number; onR
           <ol className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[rgba(34,40,52,0.55)] px-3.5">
             {songs.map((s, i) => {
               const on = st.current?.id === s.id;
+              const dur = st.duration || songSeconds(s.dur);
+              const left = Math.max(0, dur - st.time);
+              const progress = dur ? Math.min(1, st.time / dur) : 0;
               // The whole row plays the song; the verse label sits above it and opens the Bible.
               return (
                 <li key={s.id} className="relative -mx-3.5 border-b border-white/[0.07] px-3.5 last:border-b-0">
@@ -82,11 +85,15 @@ export function SongsView({ dayNumber, onRead, flash }: { dayNumber: number; onR
                       )}
                     </div>
                     {on
-                      ? <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/50 text-gold">
-                          {st.playing ? <IconPause width={15} height={15} /> : <IconPlay width={15} height={15} />}
-                        </span>
+                      ? <span className={`shrink-0 text-[12.5px] font-medium tabular-nums transition-colors ${st.playing ? "text-gold" : "text-gold/55"}`}
+                          aria-label={`${clock(left)} left${st.playing ? "" : ", paused"}`}>−{clock(left)}</span>
                       : <span className="shrink-0 text-[12px] tabular-nums text-slate-500">{s.dur}</span>}
                   </div>
+                  {on && (
+                    <span aria-hidden className="pointer-events-none absolute inset-x-3.5 bottom-0 h-[2px] bg-white/[0.06]">
+                      <span className={`block h-full transition-[width] duration-300 ease-linear ${st.playing ? "bg-gold/90" : "bg-gold/50"}`} style={{ width: `${progress * 100}%` }} />
+                    </span>
+                  )}
                 </li>
               );
             })}

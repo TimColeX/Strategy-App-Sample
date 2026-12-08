@@ -31,8 +31,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .phone img{display:block;width:100%;height:auto}
 .top{position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 22px);left:22px;right:22px;display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
 .top a:last-child{font-size:13px;color:rgba(11,20,24,.62)}
-.back{display:none;align-items:center;gap:6px;height:34px;padding:0 14px 0 10px;border-radius:17px;background:rgba(11,20,24,.08);font-size:13.5px;font-weight:500;color:var(--ink)}
-.from-app .back{display:inline-flex}.from-app .top .wm{display:none}
 .wm{font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:500}.wm i{font-style:normal;font-weight:300;color:var(--gold)}
 .top .wm i{color:var(--deep-gold)}
 
@@ -107,7 +105,7 @@ ol{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
 </head>
 <body>
 <div class="bg"><div class="phone"><img src="app.jpg" width="640" height="1385" alt="The aSTARinUS app: every day of a life drawn as a star"></div></div>
-<header class="top"><a class="back" href="/" aria-label="Back to the app"><svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5 2 7l5.5 5.5"/></svg>Back to the app</a><a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a><a href="/#/support?from=songs">Support ♥</a></header>
+<header class="top"><a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a><a href="/#/support?from=songs">Support ♥</a></header>
 
 <main class="sheet glass">
   <div class="grab" aria-hidden="true"></div>
@@ -128,7 +126,7 @@ ol{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
   </section>
 
   <div class="cta">
-    <a class="btn" id="appBtn" href="/">Open aSTARinUS</a>
+    <a class="btn" href="/">Open aSTARinUS</a>
     <p class="foot">See every day of your life as a star · Free on any phone · No download needed</p>
     <p class="foot">© 2026 <a href="https://radarlade.com" rel="noopener">RADARLADE Solutions</a></p>
   </div>
@@ -399,12 +397,6 @@ async function share() {
 }
 $("share").addEventListener("click", share);
 $("share2").addEventListener("click", share);
-
-// Opened from the app's Songs tab: offer a clear way back.
-if (new URLSearchParams(location.search).get("from") === "app") {
-  document.body.classList.add("from-app");
-  $("appBtn").textContent = "Back to the app";
-}
 
 // A shared link opens on that song, ready to play.
 const start = SONGS.findIndex((s) => `#${s.id}` === location.hash);

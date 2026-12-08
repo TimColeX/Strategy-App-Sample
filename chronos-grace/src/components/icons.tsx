@@ -41,9 +41,6 @@ export const IconHome = (p: SVGProps<SVGSVGElement>) => (
 export const IconBible = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M6 3.5h11.5a1 1 0 0 1 1 1V18H7a2 2 0 0 0-2 2V5a1.5 1.5 0 0 1 1-1.5z" /><path d="M5 20a2 2 0 0 0 2 1h11.5v-3" /><path d="M11.75 7v6M9.25 9.25h5" /></svg>
 );
-export const IconSongs = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><path d="M9 18V5.5l11-2V16" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>
-);
 export const IconYou = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.9-3.6 3.7-5.5 7-5.5s6.1 1.9 7 5.5" /></svg>
 );

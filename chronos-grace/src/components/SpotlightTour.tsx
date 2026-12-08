@@ -14,7 +14,7 @@ export const TOUR: Stop[] = [
   { target: "find", title: "Find any day", text: "Tap the star to search a milestone, a birthday or a date from your past. It flies you to that day's star." },
   { target: "play", title: "Today's blessing", text: "Tap play to hear today's verse and a short spoken blessing. The stars glow with the voice." },
   { target: "sky", title: "Your sky", text: "Every point of light is a day you have lived; the brightest is today. Drag to turn it, pinch to zoom, tap a bright star to see that milestone." },
-  { target: "tabs", title: "Bible, Songs and Circle", text: "Read or listen to the whole Bible, play songs for your days, and add the people you love to your Circle, to bless them on days nobody else knows about." },
+  { target: "tabs", title: "Bible and Circle", text: "Read or listen to the whole Bible, and add the people you love to your Circle, to bless them on days nobody else knows about." },
   { target: "about", title: `What ${APP_NAME} is`, text: "Tap the gold star any time for the story behind the app. You can replay this tour from Profile." },
 ];
 

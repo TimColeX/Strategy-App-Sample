@@ -160,7 +160,8 @@ export function toggle() {
   if (!state.current) return playAll();
   const a = el();
   interrupted = false;
-  if (a.paused) void a.play().catch(() => {}); else a.pause();
+  if (a.paused) void a.play().catch(() => {});
+  else { a.pause(); ambient.afterSong(); }
 }
 export function next() { if (state.current) playPos(state.pos + 1); }
 export function prev() {
@@ -176,6 +177,7 @@ export function seek(fraction: number) {
 /** Stop and hide the player. */
 export function closePlayer() {
   audio?.pause();
+  ambient.afterSong();
   if (audio) audio.removeAttribute("src");
   interrupted = false;
   set({ current: null, playing: false, time: 0 });

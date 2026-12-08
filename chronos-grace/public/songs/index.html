@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1418">
+<title>Songs · aSTARinUS</title>
+<meta name="description" content="Scripture and worship songs from aSTARinUS, to carry through the day.">
+<meta property="og:title" content="Songs · aSTARinUS">
+<meta property="og:description" content="Scripture and worship songs to carry through the day.">
+<meta property="og:image" content="https://astarinus.com/songs/og.jpg">
+<meta property="og:url" content="https://astarinus.com/songs/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Fraunces:opsz,wght,SOFT@9..144,300..500,100&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F1EADA;--ink:#0B1418;--paper:#F6F2E6;--quiet:rgba(246,242,230,.62);--faint:rgba(246,242,230,.40);--line:rgba(246,242,230,.14);--gold:#E8C98A;--deep-gold:#A8772A}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+.wrap{display:flex;min-height:100dvh}
+/* Left: the app on cream */
+.art{width:50%;background:var(--cream);color:var(--ink);position:sticky;top:0;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.phone{width:min(300px,52%);border-radius:44px;overflow:hidden;border:8px solid #111;box-shadow:0 40px 80px rgba(60,40,10,.25),0 0 0 1px rgba(0,0,0,.06)}
+.phone img{display:block;width:100%;height:auto}
+.art .top{display:none}
+/* Right: the music */
+.main{width:50%;display:flex;justify-content:center}
+.col{width:100%;max-width:560px;padding:40px 56px 36px;display:flex;flex-direction:column;min-height:100dvh}
+.nav{display:flex;justify-content:space-between;align-items:center;font-size:13.5px}
+.nav nav a{margin-left:24px;color:var(--quiet)}.nav nav a:hover,.nav nav a[aria-current]{color:var(--paper)}
+.wm{font-family:Fraunces,Georgia,serif;font-size:20px;font-weight:500;letter-spacing:.01em}.wm i{font-style:normal;font-weight:300;color:var(--gold)}
+.lbl{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin-top:52px;font-weight:500}
+h1{font-weight:400;font-size:40px;letter-spacing:-.01em;margin-top:12px;line-height:1.1}
+.sub{font-size:15px;line-height:1.55;margin-top:10px;font-weight:300;color:var(--quiet)}
+ol{list-style:none;margin-top:28px;border-top:1px solid var(--line)}
+.song{display:flex;align-items:center;gap:18px;width:100%;padding:15px 0;border-bottom:1px solid var(--line);text-align:left}
+.song .n{width:22px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.song .tt{flex:1}.song .ti{font-size:16.5px}.song .vs{font-size:12.5px;color:var(--faint);margin-top:3px}
+.song .d{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.song:hover .ti{color:#fff}
+.song[aria-current="true"] .ti{color:var(--gold)}
+.eq{width:22px;display:none;gap:2px;align-items:flex-end;height:13px}.eq i{width:3px;border-radius:1px;background:var(--gold);height:4px}
+.song[aria-current="true"] .n{display:none}.song[aria-current="true"] .eq{display:inline-flex}
+.playing .eq i{animation:eq 1s ease-in-out infinite}.playing .eq i:nth-child(2){animation-delay:-.4s}.playing .eq i:nth-child(3){animation-delay:-.7s}
+@keyframes eq{0%,100%{height:4px}50%{height:13px}}
+@media (prefers-reduced-motion:reduce){.playing .eq i{animation:none;height:9px}}
+/* Player */
+.player{margin-top:24px}
+.prow{display:flex;align-items:center;gap:16px}
+.pp{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.pp:hover{border-color:var(--faint)}
+.pinfo{flex:1;min-width:0}
+.pline{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.pline .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seek{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin-top:4px;cursor:pointer;display:block}
+.seek::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--gold),var(--gold)) 0/var(--p,0%) 100% no-repeat,var(--line)}
+.seek::-moz-range-track{height:2px;background:var(--line)}.seek::-moz-range-progress{height:2px;background:var(--gold)}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--paper);margin-top:-4px}
+.seek::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--paper)}
+.skip{display:flex;gap:4px}.skip button{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--quiet)}.skip button:hover{color:var(--paper)}
+.links{display:flex;gap:22px;margin-top:12px;padding-left:62px;font-size:13px;color:var(--quiet)}
+.links button:hover{color:var(--paper)}
+.links [aria-expanded="true"]{color:var(--gold)}
+.lyrics{margin-top:18px;padding:22px 0 4px 62px;border-top:1px solid var(--line);font-family:Fraunces,Georgia,serif;font-size:16px;line-height:1.7;color:rgba(246,242,230,.86)}
+.lyrics .sec{font-family:Inter,sans-serif;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin:20px 0 4px}
+.lyrics .sec:first-child{margin-top:0}
+.cta{margin-top:auto;padding-top:40px}
+.btn{height:50px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:15px;background:var(--paper);color:var(--ink)}
+.btn:hover{background:#fff}
+.foot{text-align:center;font-size:12.5px;color:var(--faint);margin-top:12px}
+.copy{text-align:center;font-size:12px;color:var(--faint);margin-top:28px;letter-spacing:.03em}
+.copy a:hover{color:var(--paper)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+/* Phone and small tablet */
+@media (max-width:880px){
+  .wrap{display:block}
+  .art{width:100%;height:330px;position:relative;align-items:flex-end}
+  .art .top{display:flex;position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:22px;right:22px;justify-content:space-between;align-items:center;z-index:2}
+  .art .top .wm i{color:var(--deep-gold)}
+  .art .top a{font-size:13px;color:rgba(11,20,24,.62)}
+  .phone{width:170px;border-radius:30px;border-width:6px;margin-bottom:-170px}
+  .main{width:100%}
+  .col{padding:10px 22px calc(env(safe-area-inset-bottom) + 96px);min-height:0}
+  .nav{display:none}
+  .lbl{margin-top:24px}
+  h1{font-size:30px}
+  .sub{font-size:14px}
+  .player{position:fixed;left:0;right:0;bottom:0;margin:0;background:rgba(11,20,24,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 18px calc(env(safe-area-inset-bottom) + 10px);z-index:5}
+  .player .links{padding-left:62px;margin-top:2px}
+  .lyrics{padding-left:0}
+  .cta{padding-top:30px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="art" aria-hidden="false">
+    <div class="top"><a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a><a href="/#/support?from=songs">Support ♥</a></div>
+    <div class="phone"><img src="app.jpg" width="640" height="1385" alt="The aSTARinUS app: every day of a life drawn as a star"></div>
+  </div>
+  <main class="main">
+    <div class="col">
+      <header class="nav">
+        <a class="wm" href="/" aria-label="aSTARinUS home"><i>a</i>STAR<i>in</i>US</a>
+        <nav><a href="/songs/" aria-current="page">Songs</a><a href="/">Open the app</a><a href="/#/support?from=songs">Support ♥</a></nav>
+      </header>
+      <p class="lbl">Songs · aSTARinUS</p>
+      <h1>Songs for your days.</h1>
+      <p class="sub">Scripture and worship songs to carry through the day.</p>
+
+      <ol id="list"></ol>
+
+<div class="player" id="player" aria-label="Player">
+  <div class="prow">
+    <button class="pp" id="pp" aria-label="Play"><svg id="ppIcon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button>
+    <div class="pinfo">
+      <div class="pline"><span class="t" id="pTitle"></span><span class="time"><span id="cur">0:00</span> / <span id="dur">0:00</span></span></div>
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+    </div>
+    <div class="skip">
+      <button id="prev" aria-label="Previous song"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12M13 2.5v11L5 8z" stroke="currentColor" stroke-width="1.6" fill="currentColor" stroke-linejoin="round"/></svg></button>
+      <button id="next" aria-label="Next song"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2v12M3 2.5v11L11 8z" stroke="currentColor" stroke-width="1.6" fill="currentColor" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <div class="links"><button id="lyricsBtn" aria-expanded="false" aria-controls="lyrics">Lyrics</button><button id="share">Share</button></div>
+</div>
+
+      <section id="lyrics" class="lyrics" hidden aria-live="polite"></section>
+
+      <div class="cta">
+        <a class="btn" href="/">Open aSTARinUS</a>
+        <p class="foot">See every day of your life as a star · Free on any phone · No download needed</p>
+        <p class="copy">© 2026 <a href="https://radarlade.com" rel="noopener">RADARLADE Solutions</a></p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+const SONGS = [
+  { id: "daily-stars", title: "Daily Stars", verse: "Psalm 90:12 · Psalm 119:105", dur: "6:07",
+    lyrics: `[Intro]
+Lord, teach my heart to count these days
+And spend each one in Your ways
+[Verse 1]
+Before the morning finds my window
+Before the plans begin to form
+Your mercy meets me in the quiet
+Your steady hand will guide me on
+Give me wisdom for the hours
+Give my restless heart a home
+Let Your word become my compass
+On every road I walk alone
+[Chorus]
+There are daily stars in us, waiting to shine
+You placed a purpose in every life
+Your word is a lamp for the steps we take
+With every new morning, our hope awakes
+We will grow, we will shine, we will answer Your call
+You made us for more, You made us for all
+There are daily stars in us, waking to rise
+We’ll live for Your glory, alive in Your light
+[Verse 2]
+Keep Your word upon my heartbeat
+Let it shape the things I do
+Like a lamp along the pathway
+Every promise leads me through
+Wake the gifts You planted in us
+Call the hidden seed to bloom
+Make our lives a clear reflection
+Of the hope we found in You
+[Chorus]
+There are daily stars in us, waiting to shine
+You placed a purpose in every life
+Your word is a lamp for the steps we take
+With every new morning, our hope awakes
+We will grow, we will shine, we will answer Your call
+You made us for more, You made us for all
+There are daily stars in us, waking to rise
+We’ll live for Your glory, alive in Your light
+[Call and response]
+Number our days!
+Teach us to live them well!
+Your word lights our way!
+Your truth will never fail!
+The gifts You have given!
+We offer them back to You!
+The light You have planted!
+We’re letting it shine through!
+[Bridge]
+Awake, awake, the gift inside
+Awake, awake, let purpose rise
+One day at a time, one yes at a time
+You’re making us whole, You’re shaping our lives
+[Worship]
+You are the light on our pathway
+You are the song in our hearts
+We give You the days before us
+We give You each brand-new start
+Make us faithful, make us willing
+Let Your truth be all we need
+Every seed You placed within us
+By Your grace will grow and lead
+[Final chorus]
+There are daily stars in us, waiting to shine
+You placed a purpose in every life
+Your word is a lamp for the steps we take
+With every new morning, our hope awakes
+We will grow, we will shine, we will answer Your call
+There are daily stars in us, waking to rise
+We’ll live for Your glory, alive in Your light
+[Finale]
+Daily stars in us, shine, shine, shine
+For Your glory, Lord, shine, shine, shine
+Every day You give, we will rise, rise, rise
+With Your word before us, we will shine
+We will shine! For Your glory!
+We will shine! Every day!
+We will shine! You put the light in us!
+Number our days, Lord
+And teach us to shine` },
+  { id: "there-are-stars-in-us", title: "There Are Stars In Us", verse: "Psalm 90:12 · Matthew 25:14–30", dur: "4:05",
+    lyrics: `[Verse 1]
+I used to count the plans, not the mornings I was given,
+Pages on the table, let the Word reset my vision.
+Moses prayed for wisdom, not a longer list of years,
+So I read a little closer, let the truth cut through the noise.
+Found a gift beneath the doubt, like a seed under the stone,
+Put it in the daylight, let it serve beyond my own.
+Every kindness is a candle, every lesson is a key,
+There’s a calling in the ordinary—listen, you can see.
+[Chorus]
+There are stars in us!
+There are stars in us!
+Every day, another light is rising up in us!
+There are stars in us!
+There are stars in us!
+Live the truth, let your purpose shine in all of us!
+[Verse 2]
+Number every day like a page you won’t get back,
+Build with what you’ve been entrusted, put your talent on the map.
+Faith without the follow-through is a seed kept in a drawer,
+So I practice, serve, create, then I become a little more.
+Not a race for a crown, it’s a road with room to give,
+When you know what you were made for, you make room for others’ gifts.
+Word in my heart, wisdom in my steps, grace in my reply,
+No more burying the treasure—let the work testify.
+[Chorus]
+There are stars in us!
+There are stars in us!
+Every day, another light is rising up in us!
+There are stars in us!
+There are stars in us!
+Live the truth, let your purpose shine in all of us!
+[Spoken]
+We don’t own tomorrow.
+We’re entrusted with today.
+Open the Book. Listen. Practice what is good.
+The gift you’ve been given is meant to bless somebody.
+[Final chorus]
+There are stars in us! (Stars in us!)
+There are stars in us! (Let them rise!)
+Every day, another light is rising up in us!
+There are stars in us! (Faith and truth!)
+There are stars in us! (Purpose too!)
+Live the truth, let your purpose shine in all of us!
+There are stars in us! (Shine, shine!)
+There are stars in us! (We were made to shine!)
+Every day, another light is rising up in us!
+[Outro]
+Another day, another star!
+Let your purpose shine!` },
+];
+
+const $ = (id) => document.getElementById(id);
+const audio = $("audio"), list = $("list"), seek = $("seek");
+let at = 0, started = false;
+const fmt = (s) => !isFinite(s) ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+list.innerHTML = SONGS.map((s, i) => `<li><button class="song" data-i="${i}" aria-current="false">
+  <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="tt"><span class="ti" style="display:block">${esc(s.title)}</span><span class="vs" style="display:block">${esc(s.verse)}</span></span>
+  <span class="d">${s.dur}</span></button></li>`).join("");
+
+function show(i) {
+  at = (i + SONGS.length) % SONGS.length;
+  const s = SONGS[at];
+  list.querySelectorAll(".song").forEach((b, n) => b.setAttribute("aria-current", n === at ? "true" : "false"));
+  $("pTitle").textContent = s.title;
+  $("dur").textContent = s.dur;
+  $("lyrics").innerHTML = s.lyrics.split("\n").map((l) => {
+    const m = /^\[(.+)\]$/.exec(l.trim());
+    return m ? `<p class="sec">${esc(m[1])}</p>` : `<p>${esc(l)}</p>`;
+  }).join("");
+  if (history.replaceState) history.replaceState(null, "", `#${s.id}`);
+  document.title = `${s.title} · Songs · aSTARinUS`;
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: "aSTARinUS", album: "Songs for your days",
+      artwork: [{ src: `/songs/${s.id}.jpg`, sizes: "360x360", type: "image/jpeg" }] });
+  }
+}
+function load(i, play) {
+  show(i);
+  audio.src = `/songs/${SONGS[at].id}.mp3`;
+  setProgress(0);
+  if (play) audio.play().catch(() => {});
+}
+function toggle() {
+  if (!started) { started = true; if (!audio.src) load(at, true); else audio.play().catch(() => {}); return; }
+  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+}
+function setProgress(p) { seek.value = String(Math.round(p * 1000)); seek.style.setProperty("--p", `${p * 100}%`); }
+
+list.addEventListener("click", (e) => {
+  const b = e.target.closest(".song"); if (!b) return;
+  const i = +b.dataset.i;
+  started = true;
+  if (i === at && audio.src) toggle(); else load(i, true);
+});
+$("pp").addEventListener("click", toggle);
+$("prev").addEventListener("click", () => { started = true; if (audio.currentTime > 4) audio.currentTime = 0; else load(at - 1, true); });
+$("next").addEventListener("click", () => { started = true; load(at + 1, true); });
+seek.addEventListener("input", () => {
+  if (!audio.src) load(at, false);
+  const p = +seek.value / 1000; setProgress(p);
+  if (isFinite(audio.duration)) audio.currentTime = p * audio.duration;
+});
+audio.addEventListener("timeupdate", () => {
+  $("cur").textContent = fmt(audio.currentTime);
+  if (isFinite(audio.duration)) setProgress(audio.currentTime / audio.duration);
+});
+audio.addEventListener("loadedmetadata", () => { $("dur").textContent = fmt(audio.duration); });
+audio.addEventListener("ended", () => load(at + 1, true));
+const playIcon = '<path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/>', pauseIcon = '<path d="M3 1.5h3v11H3zM8 1.5h3v11H8z" fill="currentColor"/>';
+audio.addEventListener("play", () => { $("ppIcon").innerHTML = pauseIcon; $("pp").setAttribute("aria-label", "Pause"); document.body.classList.add("playing"); });
+audio.addEventListener("pause", () => { $("ppIcon").innerHTML = playIcon; $("pp").setAttribute("aria-label", "Play"); document.body.classList.remove("playing"); });
+
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("previoustrack", () => load(at - 1, true));
+  navigator.mediaSession.setActionHandler("nexttrack", () => load(at + 1, true));
+  try { navigator.mediaSession.setActionHandler("seekto", (d) => { audio.currentTime = d.seekTime; }); } catch {}
+}
+
+$("lyricsBtn").addEventListener("click", () => {
+  const box = $("lyrics"), open = box.hidden;
+  box.hidden = !open; $("lyricsBtn").setAttribute("aria-expanded", String(open));
+  if (open) box.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+let toastT = 0;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+$("share").addEventListener("click", async () => {
+  const s = SONGS[at], url = `${location.origin}/songs/#${s.id}`;
+  const data = { title: `${s.title} · aSTARinUS`, text: `“${s.title}”, a song from aSTARinUS`, url };
+  if (navigator.share) { try { await navigator.share(data); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link", url); }
+});
+
+// A shared link opens on that song, ready to play.
+const start = SONGS.findIndex((s) => `#${s.id}` === location.hash);
+show(start >= 0 ? start : 0);
+</script>
+</body>
+</html>

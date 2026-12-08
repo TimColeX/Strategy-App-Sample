@@ -12,6 +12,12 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Songs page: the music and covers change rarely, so phones keep them for a week.
+/songs/*.mp3
+  Cache-Control: public, max-age=604800
+/songs/*.jpg
+  Cache-Control: public, max-age=604800
+
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

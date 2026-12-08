@@ -5,6 +5,7 @@ import App from "./App";
 import { GuestCircleInvite, GuestCircleRemove } from "./components/GuestCircleInvite";
 import { GuestCard, GuestSign, RetiredLink } from "./components/GuestCards";
 import { GuestUnsubscribe } from "./components/GuestUnsubscribe";
+import { SupportView } from "./components/SupportView";
 // The admin (and its own sign-in client) loads only at ?admin.
 const AdminApp = lazy(() => import("./components/admin/AdminApp").then((m) => ({ default: m.AdminApp })));
 import "./index.css";
@@ -23,6 +24,8 @@ const circleRemove = /^#\/circle-remove\/([0-9a-f-]{36})$/i.exec(location.hash);
 const gift = /^#\/gift\/([0-9a-f-]{36})$/i.exec(location.hash);
 const sign = /^#\/sign\/([0-9a-f-]{36})$/i.exec(location.hash);
 const card = /^#\/card\/([0-9a-f-]{36})$/i.exec(location.hash);
+// astarinus.com/songs and other pages link here to give, with no sign-in or setup first.
+const support = /^#\/support\b/.test(location.hash);
 const unsub = /^#\/unsubscribe\/([0-9a-f-]{36})(?:\/([a-z]+))?$/i.exec(location.hash);
 // The admin lives at ?admin (or #/admin); Supabase adds its sign-in tokens to the hash.
 const admin = new URLSearchParams(location.search).has("admin") || /^#\/admin\b/.test(location.hash);
@@ -43,6 +46,7 @@ if (!leaving) createRoot(document.getElementById("root")!).render(
       : bless || gift ? <RetiredLink />
       : circleInvite ? <GuestCircleInvite id={circleInvite[1]} />
       : circleRemove ? <GuestCircleRemove token={circleRemove[1]} />
+      : support ? <div className="min-h-dvh bg-[#05070F]"><SupportView source={new URLSearchParams(location.hash.split("?")[1] ?? "").get("from") ?? "link"} onClose={() => { location.href = document.referrer.includes("/songs") ? "/songs/" : "/"; }} /></div>
       : unsub ? <GuestUnsubscribe token={unsub[1]} kind={unsub[2] ?? "all"} />
       : admin ? <Suspense fallback={null}><AdminApp /></Suspense>
       : <App />}

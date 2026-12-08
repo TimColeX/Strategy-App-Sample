@@ -19,7 +19,9 @@ export default defineConfig({
         // Day-before reminders and "joined your Circle" notices.
         importScripts: ["push-sw.js"],
         // /admin/ is its own page; never answer it with the app's index.html.
-        navigateFallbackDenylist: [/^\/admin/, /^\/(privacy|terms|delete-account)\//],
+        navigateFallbackDenylist: [/^\/admin/, /^\/(privacy|terms|delete-account)\//, /^\/songs(\/|$)/],
+        // The Songs page is its own site; its music is streamed, never downloaded with the app.
+        globIgnores: ["songs/**"],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,mp3,m4a}"],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Bible books are cached as they're read, so anything opened once works offline.

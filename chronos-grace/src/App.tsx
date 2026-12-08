@@ -23,6 +23,9 @@ import { track, trackDailyOpen } from "./lib/events";
 import { SupportAsk, SupportView, ThankYouView } from "./components/SupportView";
 import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
+import { SongsView } from "./components/SongsView";
+import { MiniPlayer, SongSheet } from "./components/SongPlayer";
+import { interrupt as interruptSong, loadSongs, onSongStart, resumeAfterInterrupt, useSongs } from "./lib/songs";
 import type { Occasion } from "./components/CircleView";
 import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
 import { afterInstall, emailReasonAsked, markEmailReason, promptedToday, canPrompt, finish as finishPrompt, markShown, morningsThisWeek, recordOpen, setAfterInstall, snooze } from "./lib/prompts";
@@ -794,6 +797,15 @@ export default function App() {
   // The ambient sound steps back while a blessing is speaking.
   useEffect(() => { ambient.duck(speaking !== "idle"); }, [speaking]);
 
+  // Songs: a blessing pauses the song and it carries on afterwards; starting a song ends the blessing.
+  const song = useSongs();
+  const [songSheet, setSongSheet] = useState(false);
+  useEffect(() => { void loadSongs(); }, []);
+  useEffect(() => { if (speaking === "loading") interruptSong(); else if (speaking === "idle") resumeAfterInterrupt(); }, [speaking]);
+  useEffect(() => onSongStart(() => { if (stopSpeech.current) { userStoppedBlessing.current = true; stopSpeech.current(); } }), []);
+  useEffect(() => { document.documentElement.classList.toggle("song-mini", !!song.current); }, [song.current]);
+  useEffect(() => { if (!song.current) setSongSheet(false); }, [song.current]);
+
   const toggleBlessing = () => {
     if (speaking !== "idle") { userStoppedBlessing.current = true; stopSpeech.current?.(); return; }
     userStoppedBlessing.current = false;
@@ -1212,6 +1224,7 @@ export default function App() {
       {profile && tab === "circle" && (
         <CircleView members={circle} inclusive={inclusive} onAdded={(name) => void offerReminders(name)} onChange={updateCircle} onBless={blessMember} dayNumber={dayNumber} inviterName={profile.name} myBirthDate={profile.birthDate} flash={flash} />
       )}
+      {profile && tab === "songs" && <SongsView dayNumber={dayNumber} onRead={openInBible} flash={flash} />}
       {profile && tab === "you" && (
         <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile} onConfirmAccount={() => setConfirmAcct(true)}
           onReset={() => { clearProfile(); updateCircle([]); void eraseThisDevice(); }}
@@ -1230,6 +1243,8 @@ export default function App() {
       {profile && bibleVisited && (
         <BibleView active={tab === "bible"} nav={bibleNav} onPlan={(setup) => { setPlanSetup(setup && !planNow); setWordCal(true); }} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
+      {profile && <MiniPlayer onOpen={() => setSongSheet(true)} />}
+      {profile && <SongSheet open={songSheet} onClose={() => setSongSheet(false)} onRead={openInBible} flash={flash} />}
       {profile && <TabBar tab={tab} onChange={goTab} bibleGlow={streakGlow(streak(journeyState.days))} />}
       <AnimatePresence>
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}

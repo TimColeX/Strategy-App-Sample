@@ -61,6 +61,7 @@ class AmbientSound {
   private gain: GainNode | null = null;
   private wired = false;
   private ducked = false;
+  private hushed = false;
   private unlocked = false;
   private listeners = new Set<Listener>();
   // Home Screen iPhone: the track as a decoded buffer, looped from memory.
@@ -211,7 +212,7 @@ class AmbientSound {
   }
 
   private target() {
-    return this.enabled && !document.hidden ? AMBIENT.volume * (this.ducked ? AMBIENT.duckTo : 1) : 0;
+    return this.enabled && !document.hidden && !this.hushed ? AMBIENT.volume * (this.ducked ? AMBIENT.duckTo : 1) : 0;
   }
 
   private ramp(seconds: number) {
@@ -253,6 +254,13 @@ class AmbientSound {
     if (this.ducked === on) return;
     this.ducked = on;
     this.ramp(on ? 0.6 : 2.5);
+  }
+
+  /** Silent while a song from the Songs tab plays; fades back when it stops. */
+  hush(on: boolean) {
+    if (this.hushed === on) return;
+    this.hushed = on;
+    this.ramp(on ? 0.8 : 3);
   }
 
   /** The running audio context, if the soundtrack has been unlocked (other sounds can share it). */

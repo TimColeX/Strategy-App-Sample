@@ -41,6 +41,21 @@ export const IconHome = (p: SVGProps<SVGSVGElement>) => (
 export const IconBible = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M6 3.5h11.5a1 1 0 0 1 1 1V18H7a2 2 0 0 0-2 2V5a1.5 1.5 0 0 1 1-1.5z" /><path d="M5 20a2 2 0 0 0 2 1h11.5v-3" /><path d="M11.75 7v6M9.25 9.25h5" /></svg>
 );
+export const IconSongs = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M9 18V5.5l11-2V16" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>
+);
+export const IconPause = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" /></svg>
+);
+export const IconNext = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M5 5.5v13L14.5 12z" fill="currentColor" stroke="none" /><path d="M18 5v14" strokeWidth={2} /></svg>
+);
+export const IconPrev = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M19 5.5v13L9.5 12z" fill="currentColor" stroke="none" /><path d="M6 5v14" strokeWidth={2} /></svg>
+);
+export const IconShuffle = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M3 6h3.5c4.5 0 6 12 10.5 12H21M3 18h3.5c1.9 0 3.2-2 4.3-4.5M13.2 10.5C14.3 8 15.6 6 17.5 6H21M18 3l3 3-3 3M18 15l3 3-3 3" /></svg>
+);
 export const IconYou = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.9-3.6 3.7-5.5 7-5.5s6.1 1.9 7 5.5" /></svg>
 );

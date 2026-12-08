@@ -9,6 +9,7 @@ import { DayBadge } from "../DayBadge";
 import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
 import { readChapterHuman, setReadingRate } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
+import { interrupt as interruptSong, onSongStart } from "../../lib/songs";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
   IconCircle, IconPlay, IconSearch, IconShare, IconStop, IconText,
@@ -148,6 +149,11 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
   }, [glow]);
 
   // --- Listening ----------------------------------------------------------------
+  // Starting a song from the Songs tab ends the chapter being read aloud.
+  useEffect(() => onSongStart(() => {
+    if (!stopReading.current) return;
+    stopReading.current(); stopReading.current = null; setReading(null); ambient.duck(false);
+  }), []);
   function stop() {
     stopReading.current?.();
     stopReading.current = null;
@@ -160,6 +166,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     if (!rec) { flash("This chapter doesn't have a recording yet."); return; }
     stopReading.current?.();
     ambient.duck(true);
+    interruptSong(); // a song pauses while the chapter is read aloud
     const at = { b: s.b, c: s.c };
     const fromVerse = rec.timings ? from : 1; // without timings a recording starts at the top
     const finished = () => {

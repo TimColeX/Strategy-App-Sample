@@ -15,8 +15,19 @@ html, body, #root { height: 100%; background: #07090F; }
 :root {
   /* Top safe area (notch). A host that already keeps the page clear of it (e.g. a preview viewer) sets this to 0. */
   --sat: env(safe-area-inset-top, 0px);
-  --tabbar: calc(4.6rem + max(0.6rem, env(safe-area-inset-bottom)));
+  --tabbar-base: calc(4.6rem + max(0.6rem, env(safe-area-inset-bottom)));
+  --tabbar: var(--tabbar-base);
 }
+/* While a song is loaded, its slim player sits on top of the tab bar: everything that
+   keeps clear of the bar keeps clear of the player too. */
+html.song-mini { --tabbar: calc(var(--tabbar-base) + 3.9rem); }
+@keyframes songbars { 0%, 100% { height: 4px; } 50% { height: 12px; } }
+.song-seek { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
+.song-seek::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(#E8C98A, #E8C98A) 0 / var(--p, 0%) 100% no-repeat, rgba(255,255,255,0.1); }
+.song-seek::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255,255,255,0.1); }
+.song-seek::-moz-range-progress { height: 3px; border-radius: 2px; background: #E8C98A; }
+.song-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #FFF8E7; margin-top: -4.5px; }
+.song-seek::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #FFF8E7; }
 body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 @layer components {

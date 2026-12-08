@@ -146,140 +146,15 @@ ol{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
 <audio id="audio" preload="metadata"></audio>
 
 <script>
-const SONGS = [
-  { id: "daily-stars", title: "Daily Stars", verse: "Psalm 90:12 · Psalm 119:105", dur: "6:07",
-    lyrics: `[Intro]
-Lord, teach my heart to count these days
-And spend each one in Your ways
-[Verse 1]
-Before the morning finds my window
-Before the plans begin to form
-Your mercy meets me in the quiet
-Your steady hand will guide me on
-Give me wisdom for the hours
-Give my restless heart a home
-Let Your word become my compass
-On every road I walk alone
-[Chorus]
-There are daily stars in us, waiting to shine
-You placed a purpose in every life
-Your word is a lamp for the steps we take
-With every new morning, our hope awakes
-We will grow, we will shine, we will answer Your call
-You made us for more, You made us for all
-There are daily stars in us, waking to rise
-We’ll live for Your glory, alive in Your light
-[Verse 2]
-Keep Your word upon my heartbeat
-Let it shape the things I do
-Like a lamp along the pathway
-Every promise leads me through
-Wake the gifts You planted in us
-Call the hidden seed to bloom
-Make our lives a clear reflection
-Of the hope we found in You
-[Chorus]
-There are daily stars in us, waiting to shine
-You placed a purpose in every life
-Your word is a lamp for the steps we take
-With every new morning, our hope awakes
-We will grow, we will shine, we will answer Your call
-You made us for more, You made us for all
-There are daily stars in us, waking to rise
-We’ll live for Your glory, alive in Your light
-[Call and response]
-Number our days!
-Teach us to live them well!
-Your word lights our way!
-Your truth will never fail!
-The gifts You have given!
-We offer them back to You!
-The light You have planted!
-We’re letting it shine through!
-[Bridge]
-Awake, awake, the gift inside
-Awake, awake, let purpose rise
-One day at a time, one yes at a time
-You’re making us whole, You’re shaping our lives
-[Worship]
-You are the light on our pathway
-You are the song in our hearts
-We give You the days before us
-We give You each brand-new start
-Make us faithful, make us willing
-Let Your truth be all we need
-Every seed You placed within us
-By Your grace will grow and lead
-[Final chorus]
-There are daily stars in us, waiting to shine
-You placed a purpose in every life
-Your word is a lamp for the steps we take
-With every new morning, our hope awakes
-We will grow, we will shine, we will answer Your call
-There are daily stars in us, waking to rise
-We’ll live for Your glory, alive in Your light
-[Finale]
-Daily stars in us, shine, shine, shine
-For Your glory, Lord, shine, shine, shine
-Every day You give, we will rise, rise, rise
-With Your word before us, we will shine
-We will shine! For Your glory!
-We will shine! Every day!
-We will shine! You put the light in us!
-Number our days, Lord
-And teach us to shine` },
-  { id: "there-are-stars-in-us", title: "There Are Stars In Us", verse: "Psalm 90:12 · Matthew 25:14–30", dur: "4:05",
-    lyrics: `[Verse 1]
-I used to count the plans, not the mornings I was given,
-Pages on the table, let the Word reset my vision.
-Moses prayed for wisdom, not a longer list of years,
-So I read a little closer, let the truth cut through the noise.
-Found a gift beneath the doubt, like a seed under the stone,
-Put it in the daylight, let it serve beyond my own.
-Every kindness is a candle, every lesson is a key,
-There’s a calling in the ordinary—listen, you can see.
-[Chorus]
-There are stars in us!
-There are stars in us!
-Every day, another light is rising up in us!
-There are stars in us!
-There are stars in us!
-Live the truth, let your purpose shine in all of us!
-[Verse 2]
-Number every day like a page you won’t get back,
-Build with what you’ve been entrusted, put your talent on the map.
-Faith without the follow-through is a seed kept in a drawer,
-So I practice, serve, create, then I become a little more.
-Not a race for a crown, it’s a road with room to give,
-When you know what you were made for, you make room for others’ gifts.
-Word in my heart, wisdom in my steps, grace in my reply,
-No more burying the treasure—let the work testify.
-[Chorus]
-There are stars in us!
-There are stars in us!
-Every day, another light is rising up in us!
-There are stars in us!
-There are stars in us!
-Live the truth, let your purpose shine in all of us!
-[Spoken]
-We don’t own tomorrow.
-We’re entrusted with today.
-Open the Book. Listen. Practice what is good.
-The gift you’ve been given is meant to bless somebody.
-[Final chorus]
-There are stars in us! (Stars in us!)
-There are stars in us! (Let them rise!)
-Every day, another light is rising up in us!
-There are stars in us! (Faith and truth!)
-There are stars in us! (Purpose too!)
-Live the truth, let your purpose shine in all of us!
-There are stars in us! (Shine, shine!)
-There are stars in us! (We were made to shine!)
-Every day, another light is rising up in us!
-[Outro]
-Another day, another star!
-Let your purpose shine!` },
-];
+(async () => {
+// The song list lives in songs.json, shared with the app's Songs tab.
+let SONGS = [];
+try {
+  SONGS = (await (await fetch("/songs/songs.json", { cache: "no-cache" })).json()).songs.map((s) => ({ ...s, verse: s.verses.join(" · ") }));
+} catch {
+  document.getElementById("list").innerHTML = '<li style="padding:16px 0;color:var(--quiet)">The songs couldn’t load. Check your connection and refresh.</li>';
+  return;
+}
 
 const $ = (id) => document.getElementById(id);
 const audio = $("audio"), list = $("list"), seek = $("seek");
@@ -402,6 +277,7 @@ $("share2").addEventListener("click", share);
 const start = SONGS.findIndex((s) => `#${s.id}` === location.hash);
 pos = start >= 0 ? start : 0;
 show();
+})();
 </script>
 </body>
 </html>

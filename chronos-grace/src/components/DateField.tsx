@@ -32,7 +32,7 @@ export function DateField({ value, onChange, label = "Birth date", schedule: sch
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setShort(el.clientWidth < 300));
+    const ro = new ResizeObserver(() => setShort(el.clientWidth < 330));
     ro.observe(el);
     return () => ro.disconnect();
   }, [blank && !parseISODate(value)]);
@@ -57,7 +57,7 @@ export function DateField({ value, onChange, label = "Birth date", schedule: sch
             options={Array.from({ length: maxD }, (_, i) => [i + 1, String(i + 1)])} />
           <Segment id={`${id}-m`} label="Month" placeholder="Month" className="min-w-0 flex-1" value={parts.m} onChange={(m) => pick({ m })}
             options={MONTHS.slice(0, maxM).map((name, i) => [i + 1, short ? name.slice(0, 3) : name])} />
-          <Segment id={`${id}-y`} label="Year" placeholder="Year" className="w-[5rem] shrink-0" value={parts.y} onChange={(y) => pick({ y })}
+          <Segment id={`${id}-y`} label="Year" placeholder="Year" className="w-[6rem] shrink-0" value={parts.y} onChange={(y) => pick({ y })}
             options={years.map((y) => [y, String(y)])} />
         </div>
       </fieldset>
@@ -85,11 +85,11 @@ export function DateField({ value, onChange, label = "Birth date", schedule: sch
     <fieldset className="min-w-0">
       <legend className="label">{label}</legend>
       <div ref={box} className="date-field">
-        <Segment id={`${id}-d`} label="Day" className="w-[3.75rem] shrink-0" value={v.d} onChange={(d) => set(v.y, v.m, d)}
+        <Segment id={`${id}-d`} label="Day" className="w-[3.5rem] shrink-0" value={v.d} onChange={(d) => set(v.y, v.m, d)}
           options={Array.from({ length: maxDay - minDay + 1 }, (_, i) => [i + minDay, String(i + minDay)])} />
         <Segment id={`${id}-m`} label="Month" className="min-w-0 flex-1" value={v.m} onChange={(m) => set(v.y, m, v.d)}
           options={MONTHS.slice(minMonth - 1, maxMonth).map((name, i) => [i + minMonth, short ? name.slice(0, 3) : name])} />
-        <Segment id={`${id}-y`} label="Year" className="w-[5rem] shrink-0" value={v.y} onChange={(y) => set(y, v.m, v.d)}
+        <Segment id={`${id}-y`} label="Year" className="w-[6rem] shrink-0" value={v.y} onChange={(y) => set(y, v.m, v.d)}
           options={years.map((y) => [y, String(y)])} />
       </div>
     </fieldset>

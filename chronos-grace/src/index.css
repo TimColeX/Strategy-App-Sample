@@ -66,7 +66,7 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
   }
   .date-field > div + div { border-left: 1px solid rgba(255, 255, 255, 0.07); }
   .date-seg {
-    @apply block w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent py-3 pl-3.5 pr-6 text-base text-slate-100 focus:outline-none;
+    @apply block w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent py-3 pl-3 pr-6 text-base tabular-nums text-slate-100 focus:outline-none;
     color-scheme: dark;
     -webkit-appearance: none;
   }

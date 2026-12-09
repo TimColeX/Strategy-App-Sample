@@ -40,6 +40,16 @@ export function interruptBible(): boolean {
   return true;
 }
 /** After the blessing: carry on reading where it paused. */
+/** Pause the chapter being read (it stays ready to carry on). */
+export function pauseBible() { if (player && !player.paused) player.pause(); }
+/** Carry on after a pause, a couple of seconds back if it has been a while. */
+export function playBible() {
+  if (!player?.src) return;
+  interrupted = false;
+  if (pausedAt && Date.now() - pausedAt > 3000) player.currentTime = Math.max(0, player.currentTime - 2);
+  void player.play().catch(() => {});
+}
+let pausedAt = 0;
 export function resumeBible(): boolean {
   const back = interrupted && !!player?.src;
   if (back) void player!.play().catch(() => {});
@@ -53,7 +63,7 @@ function claimMediaSession(a: HTMLAudioElement, title: string, opts: { onNext?: 
   const ms = navigator.mediaSession;
   try {
     ms.metadata = new MediaMetadata({ title, artist: "aSTARinUS", album: "The Bible", artwork: [{ src: "/apple-touch-icon.png" }] });
-    ms.setActionHandler("play", () => void a.play());
+    ms.setActionHandler("play", () => playBible());
     ms.setActionHandler("pause", () => a.pause());
     ms.setActionHandler("nexttrack", opts.onNext ?? null);
     ms.setActionHandler("previoustrack", opts.onPrev ?? null);
@@ -82,6 +92,9 @@ export function readChapterHuman(opts: {
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
   /** Lock-screen next / previous chapter. */
   onNext?: () => void; onPrev?: () => void;
+  /** Playing or paused, from the app, the lock screen, headphones or a phone call.
+   *  `forBlessing` = paused only while a blessing speaks (it carries on after). */
+  onPlayState?: (playing: boolean, forBlessing: boolean) => void;
   /** The chapter that will follow, to get ready once this one is properly under way. */
   upNext?: () => { src?: string; timings?: string } | null | undefined;
 }): () => void {
@@ -148,6 +161,8 @@ export function readChapterHuman(opts: {
   };
   // Called straight from "ended", so the next chapter starts in the same moment (the
   // phone keeps letting a page play sound only while it is still playing).
+  audio.onplay = () => { if (stopped || me !== current) return; pausedAt = 0; startListeners.forEach((f) => f()); opts.onPlayState?.(true, false); };
+  audio.onpause = () => { if (stopped || me !== current || audio.ended) return; pausedAt = Date.now(); opts.onPlayState?.(false, interrupted); };
   audio.onended = () => { if (!stopped) { stopped = true; resumePoint = null; opts.onDone(); } };
   audio.onerror = () => { if (!stopped) { stopped = true; opts.onFail(); } };
   audio.play().catch(() => { if (!stopped && me === current) { stopped = true; opts.onFail(); } });

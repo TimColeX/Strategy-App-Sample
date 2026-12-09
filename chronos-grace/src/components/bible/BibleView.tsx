@@ -7,7 +7,7 @@ import { ChapterPlanCard, usePlanChapter } from "./PlanCards";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
 import { getSettings, HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
-import { readChapterHuman, setReadingRate } from "../../lib/bibleHumanAudio";
+import { pauseBible, playBible, readChapterHuman, setReadingRate } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
 import { interrupt as interruptSong, onSongStart } from "../../lib/songs";
 import {
@@ -41,6 +41,8 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
   const [reading, setReading] = useState<number | null>(null);
+  /** Paused part-way (from here, the lock screen, headphones or a call): Play carries on. */
+  const [paused, setPaused] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [glow, setGlow] = useState<{ from: number; to: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -151,6 +153,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     stopReading.current(); stopReading.current = null; setReading(null); ambient.duck(false);
   }), []);
   function stop() {
+    setPaused(false);
     stopReading.current?.();
     stopReading.current = null;
     setReading(null);
@@ -201,19 +204,25 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
       }
       end();
     };
-    const end = () => { release(); stopReading.current = null; setReading(null); ambient.duck(false); };
+    const end = () => { release(); stopReading.current = null; setPaused(false); setReading(null); ambient.duck(false); };
     const reader = rec.readers.includes(set.reader) ? set.reader : rec.readers[0];
     const release = readChapterHuman({
       bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse, fresh,
       title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
       onDone: finished,
+      onPlayState: (playing, forBlessing) => {
+        setPaused(!playing);
+        if (playing) { interruptSong(); ambient.duck(true); }
+        else if (!forBlessing) ambient.duck(false); // the music comes back while paused (a blessing keeps it low itself)
+      },
       onFail: () => { stop(); flash("The recording couldn't play just now. Check your connection and try again."); },
       onNext: after ? () => { const nx = upNext.current; if (nx.k === k) jump(after, nx.rec); } : undefined,
       onPrev: () => play(at, rec, 1, true), // back to the start of this chapter
       upNext: () => (getSettings().continuous && upNext.current.k === k ? upNext.current.rec : null),
     });
     stopReading.current = release;
+    setPaused(false);
     setReading(0); // playing, with no verse highlighted until timings say so
     if (from > 1 && fromVerse === 1) flash("Playing from the start of the chapter");
   }
@@ -367,9 +376,10 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
                 <IconChevronLeft />
               </button>
               {narrators || reading !== null ? (
-                <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Pause listening" : "Listen to this chapter"}
+                <button onClick={() => (reading === null ? start(1) : paused ? playBible() : pauseBible())}
+                  aria-label={reading === null ? "Listen to this chapter" : paused ? "Carry on listening" : "Pause listening"}
                   className="glass-soft grid h-16 w-16 place-items-center rounded-full text-[#E8D5A8]">
-                  {reading !== null ? <IconPause width={22} height={22} /> : <IconPlay width={24} height={24} />}
+                  {reading !== null && !paused ? <IconPause width={22} height={22} /> : <IconPlay width={24} height={24} />}
                 </button>
               ) : <span aria-hidden className="h-16 w-16" />}
               <button disabled={!next} onClick={() => next && go(next.b, next.c)} aria-label="Next chapter"

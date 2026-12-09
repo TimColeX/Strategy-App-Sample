@@ -33,7 +33,7 @@ export interface ReaderSettings {
 
 const MARKS_KEY = "chronos-grace:bible-marks";
 const SETTINGS_KEY = "chronos-grace:bible-settings";
-const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer", scroll: false, handsFree: true };
+const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer", scroll: true, handsFree: true };
 
 const read = <T,>(k: string, fallback: T): T => {
   try { const v = localStorage.getItem(k); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }
@@ -42,6 +42,12 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 
 let marks: Record<string, Mark> = read(MARKS_KEY, {});
 let settings: ReaderSettings = read(SETTINGS_KEY, DEFAULTS);
+// New visitors start in Scroll. People who were already reading before Scroll existed keep
+// the page they know (their saved settings have no "scroll" yet) until they switch.
+try {
+  const saved = localStorage.getItem(SETTINGS_KEY);
+  if (saved && !("scroll" in JSON.parse(saved))) settings = { ...settings, scroll: false };
+} catch { /* ignore */ }
 if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" }; // older settings ("daystarius", "phone"): recordings only now
 // Listening speed starts at Natural (1) for everyone. Speeds from the old scale (tuned for
 // the phone's voice; 0.95 dragged a human recording) are reset to Natural once.

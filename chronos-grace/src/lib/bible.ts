@@ -74,9 +74,9 @@ export interface ChapterNarrators {
   timings?: string;
 }
 
-/** KJV chapters recorded so far with the aSTARinUS voices (a trial). */
+/** The first KJV chapters recorded (the whole KJV is now recorded; the bucket's list below is the full one). */
 export const KJV_RECORDED = new Set(["19:23", "43:1", "1:5"]);
-/** KJV chapters recorded so far ("book:chapter"), from the audio bucket; grows as recording goes on. */
+/** KJV chapters with a recording ("book:chapter"), from the audio bucket: all 1,189, in both voices. */
 let kjvRecorded: Promise<Set<string>> | null = null;
 const loadKjvRecorded = () =>
   (kjvRecorded ??= fetch(`${AUDIO_BASE}/bible/kjv/recorded.json`, { cache: "no-cache" })

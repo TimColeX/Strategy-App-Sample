@@ -61,7 +61,7 @@ async function fish(text, voice) {
 }
 async function put(key, body, type) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/r2/buckets/${BUCKET}/objects/${key}`, {
-    method: "PUT", headers: { ...bearer("CLOUDFLARE_API_TOKEN"), "Content-Type": type, "Cache-Control": "no-cache" }, body,
+    method: "PUT", headers: { ...bearer("CLOUDFLARE_API_TOKEN"), "Content-Type": type, "Cache-Control": key.endsWith("recorded.json") ? "no-cache" : "public, max-age=604800" }, body,
   });
   if (!res.ok) throw new Error(`r2 ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }

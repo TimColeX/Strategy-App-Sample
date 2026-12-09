@@ -211,6 +211,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
       onFail: () => { stop(); flash("The recording couldn't play just now. Check your connection and try again."); },
       onNext: after ? () => { const nx = upNext.current; if (nx.k === k) jump(after, nx.rec); } : undefined,
       onPrev: () => play(at, rec, 1, true), // back to the start of this chapter
+      upNext: () => (getSettings().continuous && upNext.current.k === k ? upNext.current.rec : null),
     });
     stopReading.current = release;
     setReading(0); // playing, with no verse highlighted until timings say so

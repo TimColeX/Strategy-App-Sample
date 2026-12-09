@@ -1,4 +1,5 @@
 import { getVoiceGender } from "./voice";
+import { keepChapterAudio, prepareChapterAudio } from "./bibleAudioCache";
 
 /**
  * Human narration of a whole chapter (BSB, from openbible.com via AO Lab's
@@ -81,6 +82,8 @@ export function readChapterHuman(opts: {
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
   /** Lock-screen next / previous chapter. */
   onNext?: () => void; onPrev?: () => void;
+  /** The chapter that will follow, to get ready once this one is properly under way. */
+  upNext?: () => { src?: string; timings?: string } | null | undefined;
 }): () => void {
   const me = ++current;
   interrupted = false;
@@ -128,9 +131,17 @@ export function readChapterHuman(opts: {
       if (Array.isArray(list)) starts = list.filter((t) => t.verse && typeof t.start === "number").map((t) => t.start as number);
     })
     .catch(() => {});
-  let last = 0;
+  let last = 0, settled = false;
   audio.ontimeupdate = () => {
-    if (stopped || !starts.length) return;
+    if (stopped) return;
+    // 20 seconds in (not a quick tap through): keep this chapter, and fetch the next one ahead.
+    if (!settled && audio.currentTime > 20) {
+      settled = true;
+      void keepChapterAudio(url);
+      const n = opts.upNext?.();
+      if (n?.src) prepareChapterAudio(n.src.replace("{voice}", voice), n.timings?.replace("{voice}", voice));
+    }
+    if (!starts.length) return;
     let n = 0;
     while (n < starts.length && starts[n] <= audio.currentTime) n++;
     if (n && n !== last) { last = n; opts.onVerse(n); }

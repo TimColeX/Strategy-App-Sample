@@ -27,6 +27,12 @@ export default defineConfig({
         // Bible books are cached as they're read, so anything opened once works offline.
         runtimeCaching: [
           { urlPattern: /\/bible\/.*\.json$/, handler: "CacheFirst", options: { cacheName: "bible-text", expiration: { maxEntries: 200 } } },
+          // Bible chapter recordings: the app saves recent and upcoming chapters whole (lib/bibleAudioCache.ts);
+          // here they're answered from that copy, sliced into the byte ranges the audio player asks for
+          // (iPhone needs those). Not saved yet: straight from the network.
+          { urlPattern: /^https:\/\/(pub-[0-9a-f]+\.r2\.dev|audio\.astarinus\.com)\/bible\/(kjv|web)\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "bible-audio", rangeRequests: true, cacheableResponse: { statuses: [200] } } },
+          // Verse timings for the recorded KJV never change.
+          { urlPattern: /^https:\/\/(pub-[0-9a-f]+\.r2\.dev|audio\.astarinus\.com)\/bible\/kjv\/(female|male)\/\d+\/\d+\.json$/, handler: "CacheFirst", options: { cacheName: "bible-timings", expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } } },
           // The soundtrack is NOT cached here: it streams through an <audio> element, which on
           // iPhone asks for byte ranges; a cached whole-file answer can make Safari refuse it.
           // Recorded blessing clips never change (served from the R2 bucket's own address, or audio.astarinus.com once connected) (their name is a fingerprint of their content): keep them.

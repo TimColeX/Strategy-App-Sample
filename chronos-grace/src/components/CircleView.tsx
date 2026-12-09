@@ -123,6 +123,7 @@ type Sheet =
   | { kind: "add" }
   | { kind: "edit"; id: string }
   | { kind: "invite"; name?: string; group?: CircleGroup }
+  | { kind: "sharer"; token: string }
   | { kind: "settings" }
   | { kind: "together" };
 
@@ -296,6 +297,23 @@ export function CircleView({
     onChange(members.filter((x) => x.id !== dup.id).map((x) => (x.id === keep.id
       ? { ...x, relation: x.relation || dup.relation, group: x.group === "other" ? dup.group : x.group } : x)));
     flash(`Removed the extra ${dup.name}. ${keep.name} stays, with everything shared ✓`);
+  };
+  // Someone who sees your birthday through a second link from the same person (you accepted two
+  // of their invites): the one already in your Circle, by name, whose other link is matched.
+  const sameAsMember = (s: MyShare) => members.find((m) => norm(m.name) === norm(s.inviter_name) && sharerFor(m) && sharerFor(m)!.remove_token !== s.remove_token);
+  /** Stop one person seeing your birthday through this one link. */
+  const stopSharing = async (shown: MyShare, dup: boolean) => {
+    // Of two links from the same person, the newer one goes: their app keeps the older entry
+    // (see dupOf), so both sides end up with the same single connection.
+    const other = dup ? sharerFor(sameAsMember(shown)!) : undefined;
+    const s = other && new Date(other.shared_at) > new Date(shown.shared_at) ? other : shown;
+    setSharers((all) => all.filter((x) => x.remove_token !== s.remove_token));
+    setSheet(null);
+    try {
+      await removeSharedBirthday(s.remove_token);
+      flash(dup ? `Removed the extra ${s.inviter_name}. ${s.inviter_name} in your Circle stays as it is ✓` : `${s.inviter_name} no longer sees your birthday.`);
+    } catch { flash("Couldn't change that. Please try again online."); }
+    loadSharers();
   };
   const remove = (m: CircleMember) => {
     if (m.invite && invitesAvailable()) void deleteCircleInvite(m.invite.id).catch(() => {});
@@ -491,7 +509,7 @@ export function CircleView({
               })}
               {listedSharers.map((s) => (
                 <li key={s.remove_token}>
-                  <button onClick={() => setSheet({ kind: "invite", name: s.inviter_name })}
+                  <button onClick={() => setSheet({ kind: "sharer", token: s.remove_token })}
                     className="flex min-h-[66px] w-full items-center gap-3 border-b border-white/[0.06] py-3 text-left">
                     <Avatar name={s.inviter_name} />
                     <span className="min-w-0 flex-1">
@@ -501,6 +519,12 @@ export function CircleView({
                     <Badge kind="sees" />
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
                   </button>
+                  {sameAsMember(s) && (
+                    <div className="-mt-1 mb-2 ml-[52px] rounded-2xl border border-gold/25 bg-gold/[0.06] px-3 py-2.5">
+                      <p className="text-[13px] leading-snug text-slate-200">A second link from <span className="font-semibold text-gold">{s.inviter_name}</span>, who is already in your Circle.</p>
+                      <button onClick={() => void stopSharing(s, true)} className="mt-2 rounded-full bg-gradient-to-b from-[#F7C46C] to-[#F0A93A] px-3 py-1.5 text-[12.5px] font-semibold text-[#111]">Remove duplicate</button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -547,7 +571,8 @@ export function CircleView({
         )}
         {sheet?.kind === "invite" && (
           <Panel key="invite" title="Invite to your Circle" onClose={() => setSheet(null)}>
-            <InviteForm inviterName={inviterName} flash={flash} initialName={sheet.name} initialGroup={sheet.group} onCancel={() => setSheet(null)}
+            <InviteForm inviterName={inviterName} flash={flash}
+              already={(name) => { const m = members.find((x) => norm(x.name) === norm(name) && x.invite?.state === "shared"); return m?.name ?? null; }} initialName={sheet.name} initialGroup={sheet.group} onCancel={() => setSheet(null)}
               onCreated={(added) => {
                 onChange([...members, ...added]); setSheet(null);
                 if (added.length) onAdded?.(added[added.length - 1].name);
@@ -555,6 +580,19 @@ export function CircleView({
               }} />
           </Panel>
         )}
+        {sheet?.kind === "sharer" && (() => {
+          const s = sharers.find((x) => x.remove_token === sheet.token);
+          if (!s) return null;
+          const dup = sameAsMember(s);
+          return (
+            <Panel key="sharer" title="Circle" onClose={() => setSheet(null)}>
+              <SharerSheet share={s} duplicateOf={dup?.name}
+                onAddTheirs={() => setSheet({ kind: "invite", name: s.inviter_name })}
+                onOpenMember={dup ? () => setSheet({ kind: "person", id: dup.id }) : undefined}
+                onStop={() => void stopSharing(s, !!dup)} />
+            </Panel>
+          );
+        })()}
         {sheet?.kind === "settings" && (
           <Panel key="settings" title="Circle settings" onClose={() => setSheet(null)}>
             <Reminders members={members} inclusive={inclusive} flash={flash} />
@@ -631,6 +669,44 @@ function AddChoices({ onKnow, onInvite }: { onKnow: () => void; onInvite?: () =>
         "I know their birthday", "Add their name and birth date", onKnow, true)}
       {onInvite && option(<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>,
         "Invite them to join", "Send a private link. It's just between you and them, and you'll see only their birthday's day and month.", onInvite, false)}
+    </div>
+  );
+}
+
+/** Someone who sees your birthday but isn't in your Circle: add theirs, or stop sharing (with a second tap). */
+function SharerSheet({ share, duplicateOf, onAddTheirs, onOpenMember, onStop }: {
+  share: MyShare; duplicateOf?: string; onAddTheirs: () => void; onOpenMember?: () => void; onStop: () => void;
+}) {
+  const [sure, setSure] = useState(false);
+  const since = new Date(share.shared_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <Avatar name={share.inviter_name} size={48} />
+        <div className="min-w-0">
+          <p className="truncate font-serif text-[24px] leading-tight text-star">{share.inviter_name}</p>
+          <div className="mt-1"><Badge kind="sees" /></div>
+        </div>
+      </div>
+      {duplicateOf ? (
+        <>
+          <p className="mt-4 text-[14px] leading-relaxed text-slate-300">
+            This is a second link from <b className="font-semibold text-slate-100">{share.inviter_name}</b> (accepted on {since}). {duplicateOf} is already in your Circle, so this one can go. {duplicateOf} stays as it is.
+          </p>
+          <button onClick={onStop} className={`${twinPrimary} mt-4`}>Remove duplicate</button>
+          {onOpenMember && <button onClick={onOpenMember} className={`${twinGhost} mt-2.5`}>Open {duplicateOf}</button>}
+        </>
+      ) : (
+        <>
+          <p className="mt-4 text-[14px] leading-relaxed text-slate-300">
+            <b className="font-semibold text-slate-100">{share.inviter_name}</b> can see your birthday's day and month (since {since}), but isn't in your Circle yet.
+          </p>
+          <button onClick={onAddTheirs} className={`${twinPrimary} mt-4`}>Add theirs</button>
+          <button onClick={() => (sure ? onStop() : setSure(true))} className={`${twinGhost} mt-2.5 ${sure ? "border-red-400/40 text-red-200" : ""}`}>
+            {sure ? `Tap again: ${share.inviter_name} stops seeing it` : "Stop sharing my birthday"}
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -816,8 +892,10 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
 
 interface Draft { key: number; name: string; relation: string; group?: CircleGroup }
 
-function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCancel, flash }: {
+function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCancel, flash, already }: {
   inviterName: string; initialName?: string; initialGroup?: CircleGroup; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
+  /** The name of someone with this name who already joined your Circle, if any. */
+  already?: (name: string) => string | null;
 }) {
   const [people, setPeople] = useState<Draft[]>([{ key: 0, name: initialName ?? "", relation: "", group: initialGroup }]);
   const [busy, setBusy] = useState(false);
@@ -856,6 +934,11 @@ function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCance
               </button>
             )}
           </div>
+          {(() => { const a = d.name.trim() && already?.(d.name.trim()); return a && (
+              <p className="rounded-xl border border-gold/25 bg-gold/[0.06] px-3 py-2 text-[12.5px] leading-snug text-slate-200">
+                <b className="font-semibold text-gold">{a}</b> has already joined your Circle. A new link would add you to theirs a second time, so only send one if this is someone else.
+              </p>
+            ); })()}
           <label className="block">
             <span className="label">Relationship <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
             <input className="field" placeholder="e.g. Brother, Cousin, my pastor" value={d.relation} onChange={(e) => set(d.key, { relation: e.target.value })} maxLength={30} autoComplete="off" />

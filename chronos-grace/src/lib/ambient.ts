@@ -26,7 +26,7 @@
  *   looped from memory (an AudioBuffer), the way the spoken blessings play.
  */
 import { AUDIO_BASE } from "./clips";
-import { awayCount, closeQuietly, isIOS, stale } from "./audioWake";
+import { awayCount, closeQuietly, isIOS, stale, wakeAudioSession } from "./audioWake";
 
 export const AMBIENT = {
   /** Tried in order; the first that loads wins. */
@@ -183,6 +183,7 @@ class AmbientSound {
     const nav = navigator as Navigator & { audioSession?: { type: string } };
     try { if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback"; } catch { /* older iOS */ }
     if (!this.enabled || !this.el) return;
+    wakeAudioSession(); // back from the background, iPhone may have switched the page's sound off
     // Home Screen iPhone, back from the background: the old context often plays only
     // silence. Build a new one inside this tap and restart the (already downloaded) track.
     if (this.bufferMode && this.wired && !this.hushed && (force || this.dirty || stale(this.ctx, this.madeAt))) this.rebuild();

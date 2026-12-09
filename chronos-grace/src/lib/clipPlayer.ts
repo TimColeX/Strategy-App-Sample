@@ -1,6 +1,6 @@
 import { clipFingerprint, clipUrl, AUDIO_BASE, type VoiceConfig } from "./clips";
 import type { VoiceGender } from "./voice";
-import { awayCount, closeQuietly, stale } from "./audioWake";
+import { awayCount, closeQuietly, stale, wakeAudioSession } from "./audioWake";
 
 /**
  * Plays a blessing from the recorded clip library: every piece is fetched
@@ -21,6 +21,7 @@ let voices: Promise<VoiceConfig | null> | null = null;
  */
 export function unlockAudio(fromTap = true): AudioContext | null {
   try {
+    if (fromTap) wakeAudioSession();
     if (fromTap && stale(ctx, madeAt)) {
       closeQuietly(ctx);
       ctx = new AudioContext();

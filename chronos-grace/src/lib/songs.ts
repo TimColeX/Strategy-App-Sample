@@ -13,6 +13,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { ambient } from "./ambient";
+import { trackMedia } from "./audioWake";
 
 export interface Song {
   id: string;
@@ -96,6 +97,7 @@ export function onSongStart(fn: () => void) { startListeners.add(fn); return () 
 function el(): HTMLAudioElement {
   if (audio) return audio;
   const a = new Audio();
+  trackMedia(a);
   a.preload = "metadata";
   a.addEventListener("timeupdate", () => set({ time: a.currentTime }));
   a.addEventListener("loadedmetadata", () => set({ duration: a.duration }));

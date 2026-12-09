@@ -23,3 +23,7 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 ## Remaking the install videos
 
 `source/install-frames.cjs` renders each stage of an install poster page (nothing lit, steps 1–4, all lit) to PNGs: `node source/install-frames.cjs <absolute path to the page> <output prefix> <1530 or 1920>`. ffmpeg then cross-fades them (2 s, 2.8 s each step, 4.5 s at the end, 0.6 s fades) and adds the first 14.7 s of `ambient.mp3`, faded in and out.
+
+## Bible Scroll poster
+
+`scroll-poster.png` (1080×1530): "Scroll the Word, not the world." Three real screens from the app (listening hands-free in John 1, a highlighted and loved Psalm 23 card, and the chapter-complete card), with the QR code to astarinus.com. Source: `source/scroll-poster.html` with `scroll-listen.jpg`, `scroll-like.jpg` and `scroll-done.jpg`; open it in a browser at 1080×1530 and screenshot to re-render.

@@ -24,6 +24,26 @@ let player: HTMLAudioElement | null = null;
 let current = 0; // which reading owns the player (so a stale stop can't end the next chapter)
 const el = () => (player ??= new Audio());
 
+const startListeners = new Set<() => void>();
+/** Called whenever a chapter starts being read aloud, so a blessing can stop. */
+export function onBibleStart(fn: () => void) { startListeners.add(fn); return () => { startListeners.delete(fn); }; }
+
+let interrupted = false;
+/** Pause the chapter being read aloud while a blessing speaks. Returns true if one was playing. */
+export function interruptBible(): boolean {
+  if (!player || player.paused || !player.src) return false;
+  player.pause();
+  interrupted = true;
+  return true;
+}
+/** After the blessing: carry on reading where it paused. */
+export function resumeBible(): boolean {
+  const back = interrupted && !!player?.src;
+  if (back) void player!.play().catch(() => {});
+  interrupted = false;
+  return back;
+}
+
 /** Lock-screen and headphone controls for the chapter being read. */
 function claimMediaSession(a: HTMLAudioElement, title: string, opts: { onNext?: () => void; onPrev?: () => void }) {
   if (!("mediaSession" in navigator)) return;
@@ -59,6 +79,8 @@ export function readChapterHuman(opts: {
   onNext?: () => void; onPrev?: () => void;
 }): () => void {
   const me = ++current;
+  interrupted = false;
+  startListeners.forEach((f) => f());
   let stopped = false;
   const voice = getVoiceGender();
   const audio = el();

@@ -25,6 +25,7 @@ import { APP_NAME, SHARE_SIGNOFF } from "./lib/brand";
 import { TabBar, type Tab } from "./components/TabBar";
 import { SongsView } from "./components/SongsView";
 import { MiniPlayer, SongSheet } from "./components/SongPlayer";
+import { interruptBible, onBibleStart, resumeBible } from "./lib/bibleHumanAudio";
 import { interrupt as interruptSong, loadSongs, onSongStart, resumeAfterInterrupt, useSongs } from "./lib/songs";
 import type { Occasion } from "./components/CircleView";
 import { enableMorning, enableReminders, isIOS, isStandalone, morningStatus, pushStatus, syncMorning, syncReminders, type MorningLine } from "./lib/push";
@@ -801,8 +802,17 @@ export default function App() {
   const song = useSongs();
   const [songSheet, setSongSheet] = useState(false);
   useEffect(() => { void loadSongs(); }, []);
-  useEffect(() => { if (speaking === "loading") interruptSong(); else if (speaking === "idle") resumeAfterInterrupt(); }, [speaking]);
-  useEffect(() => onSongStart(() => { if (stopSpeech.current) { userStoppedBlessing.current = true; stopSpeech.current(); } }), []);
+  // A blessing pauses a song or a chapter being read aloud, and they carry on after it.
+  useEffect(() => {
+    if (speaking === "loading") { interruptSong(); interruptBible(); }
+    else if (speaking === "idle") { resumeAfterInterrupt(); if (resumeBible()) ambient.duck(true); } // music stays low under the reading
+  }, [speaking]);
+  // Starting a song or a chapter ends the blessing.
+  useEffect(() => {
+    const end = () => { if (stopSpeech.current) { userStoppedBlessing.current = true; stopSpeech.current(); } };
+    const a = onSongStart(end), b = onBibleStart(end);
+    return () => { a(); b(); };
+  }, []);
   useEffect(() => { document.documentElement.classList.toggle("song-mini", !!song.current); }, [song.current]);
   useEffect(() => { if (!song.current) setSongSheet(false); }, [song.current]);
 

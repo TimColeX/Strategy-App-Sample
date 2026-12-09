@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID ?? "d5a71ace51ef5879e9773201be1922d9";
 const BUCKET = process.env.R2_BUCKET ?? "daystarius-audio";
-const PUBLIC = (process.env.AUDIO_PUBLIC_BASE ?? "https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev").replace(/\/$/, "");
+const PUBLIC = (process.env.AUDIO_PUBLIC_BASE ?? "https://audio.astarinus.com").replace(/\/$/, "");
 const bearer = (name) => ({ Authorization: `Bearer ${process.env[name] || "proxy-injected"}` });
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const GAP = 0.45; // seconds of quiet between verses

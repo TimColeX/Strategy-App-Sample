@@ -1,7 +1,7 @@
 # Ambient sound
 
 **The live soundtrack is `ambient.mp3` in the R2 bucket `daystarius-audio`**
-(public at https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev/ambient.mp3).
+(public at https://audio.astarinus.com/ambient.mp3; the bucket's r2.dev address still works but is rate-limited).
 Replace that file to change the soundtrack; no app update is needed. The
 original upload, "Daystarius soundtrack.m4a", is kept beside it.
 

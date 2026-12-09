@@ -16,7 +16,7 @@ export interface VoiceConfig { model: string; female: string; male: string }
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 /** Public address of the R2 bucket (no trailing slash). */
-export const AUDIO_BASE = (env.VITE_AUDIO_BASE || "https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev").replace(/\/$/, "");
+export const AUDIO_BASE = (env.VITE_AUDIO_BASE || "https://audio.astarinus.com").replace(/\/$/, "");
 
 /** The words exactly as spoken: KJV italics / red-letter marks removed, spaces tidied. */
 export const speechText = (t: string) => t.replace(/[⸢⸣⸤⸥]/g, "").replace(/\s+/g, " ").trim();

@@ -19,7 +19,7 @@ const run = promisify(execFile);
 const SRC = "https://ebible.org/eng-web/audio/";
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID ?? "d5a71ace51ef5879e9773201be1922d9";
 const BUCKET = process.env.R2_BUCKET ?? "daystarius-audio";
-const PUBLIC = (process.env.AUDIO_PUBLIC_BASE ?? "https://pub-40b9eff41d914c1d9469bf85148a4062.r2.dev").replace(/\/$/, "");
+const PUBLIC = (process.env.AUDIO_PUBLIC_BASE ?? "https://audio.astarinus.com").replace(/\/$/, "");
 const TOKEN = process.env.CLOUDFLARE_API_TOKEN ?? "placeholder"; // the session's network proxy supplies the real one
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : dflt; };
 const [fromBook, toBook] = arg("--books", "1-66").split("-").map(Number);

@@ -5,12 +5,14 @@
 | `astarinus-poster.mp4` | 1080 × 1530, 18 s | WhatsApp Status, Instagram and Facebook feed posts |
 | `astarinus-story-9x16.mp4` | 1080 × 1920, 18 s | Instagram Stories and Reels, TikTok |
 | `astarinus-poster.png` | 1080 × 1530 | The still poster (print, or a picture post) |
+| `install-poster.png` | 1080 × 1530 | How to add aSTARinUS to the Home Screen, step by step for iPhone and Android (print, or a picture post) |
+| `install-poster-916.png` | 1080 × 1920 | The same for Stories, Reels and Status (clear space at the top and bottom for the app's own buttons) |
 
 The QR code opens https://astarinus.com. The music is the app's own ambient track (`ambient.mp3`, first 18 seconds, faded in and out). The phone shows a screen recording of the app's Home sky for a sample person ("Grace").
 
 ## Remaking them
 
-`source/` holds the poster pages (`poster.html`, `poster-916.html`), the QR code and the still phone screenshot. To rebuild a video:
+`source/` holds the poster pages (`poster.html`, `poster-916.html`, `install-poster.html`, `install-poster-916.html`), the QR code, the phone screenshots and the app icon. The install posters are stills: render each page with Playwright at 1080 px wide (1530 or 1920 tall). Their step pictures are simple drawings, not real browser screens, so they don't date as browsers change. To rebuild a video:
 
 1. Render the page to a PNG with the phone screen hidden, plus a mask (a white rounded rectangle where the screen sits), using Playwright at 1080 px wide.
 2. Record the app's Home screen at 390 × 844 with Playwright's `recordVideo`.

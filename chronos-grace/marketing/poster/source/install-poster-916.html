@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1530px;background:#0B0F1C;font-family:'DM Sans',sans-serif;color:#FFF8E7;overflow:hidden;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(700px 520px at 85% 8%,rgba(120,60,170,.35),transparent 70%),radial-gradient(640px 640px at 100% 70%,rgba(210,110,50,.28),transparent 70%),radial-gradient(520px 520px at 0% 100%,rgba(40,80,150,.30),transparent 70%)}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,248,231,.10) 1.2px,transparent 1.6px);background-size:36px 36px}
+.wrap{position:relative;padding:92px 84px 0}
+.eyebrow{font-family:'DM Mono',monospace;font-size:21px;letter-spacing:.3em;color:#F5B041}
+.rule{width:130px;height:3px;background:#F5B041;margin:20px 0 28px;opacity:.8}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:80px;line-height:1.02;letter-spacing:-.01em}
+h1 span{color:#F5B041}
+.intro{font-size:27px;line-height:1.45;color:#C9CEDB;margin-top:22px;max-width:860px}
+.main{display:flex;gap:40px;margin-top:48px}
+.phone{width:300px;flex:none;border-radius:42px;padding:9px;background:#1b2133;box-shadow:0 0 0 2px rgba(255,255,255,.10),0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(245,176,65,.18);position:relative;align-self:flex-start}
+.phone img{display:block;width:100%;border-radius:34px}
+.tag{position:absolute;left:50%;transform:translateX(-50%);bottom:-62px;white-space:nowrap;display:flex;align-items:center;gap:12px;font-size:19px;color:#C9CEDB}
+.tag img{width:44px;height:44px;border-radius:11px;box-shadow:0 0 20px rgba(245,176,65,.5)}
+.lanes{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.lane h2{font-family:'DM Mono',monospace;font-size:20px;letter-spacing:.24em;color:#F5B041;margin-bottom:14px}
+.step{display:flex;gap:16px;align-items:center;background:rgba(255,248,231,.045);border:1px solid rgba(255,248,231,.09);border-radius:20px;padding:12px;margin-bottom:12px}
+.n{width:30px;height:30px;border-radius:50%;background:#F5B041;color:#111;font-weight:700;font-size:17px;display:grid;place-items:center;flex:none}
+.t{font-size:20px;line-height:1.3;color:#AEB4C4}
+.t b{color:#FFF8E7;font-weight:700}
+/* mini screens */
+.ms{width:86px;height:150px;flex:none;border-radius:13px;background:#10162a;border:2px solid #2a3150;position:relative;overflow:hidden}
+.bar{position:absolute;left:6px;right:6px;height:14px;border-radius:7px;background:#e9ecf3;font-size:7px;color:#333;display:flex;align-items:center;justify-content:center;font-weight:700}
+.tb{position:absolute;left:0;right:0;bottom:0;height:20px;background:#1d2440;display:flex;justify-content:space-around;align-items:center}
+.ic{width:12px;height:12px;border-radius:3px;background:#55607e}
+.hl{background:#F5B041!important;box-shadow:0 0 0 3px rgba(245,176,65,.35),0 0 12px #F5B041}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:72px;background:#e9ecf3;border-radius:10px 10px 0 0;padding:6px 5px}
+.row{height:12px;border-radius:4px;background:#cfd4df;margin-bottom:4px;font-size:6.5px;color:#222;font-weight:700;display:flex;align-items:center;padding-left:4px}
+.row.hl{color:#111}
+.grid{position:absolute;top:22px;left:9px;display:grid;grid-template-columns:repeat(3,18px);grid-auto-rows:18px;gap:9px}
+.app{width:18px;height:18px;border-radius:5px;background:#2b3354}
+.app.me{background:url(icon.png) center/cover;box-shadow:0 0 0 2px #F5B041,0 0 14px #F5B041}
+.sky{position:absolute;inset:0;background:url(app-home.jpg) center/cover;opacity:.55}
+.dots3{position:absolute;right:6px;top:4px;width:12px;height:14px;border-radius:4px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff}
+.foot{position:absolute;left:84px;right:84px;bottom:80px;display:flex;align-items:flex-end;gap:40px}
+.qr{width:200px;height:200px;background:#FFF8E7;border-radius:24px;padding:20px;flex:none;box-shadow:0 0 50px rgba(245,176,65,.25)}
+.qr img{width:100%;height:100%}
+.scan{font-family:'DM Mono',monospace;font-size:24px;letter-spacing:.24em;color:#F5B041}
+.url{font-size:36px;font-weight:700;margin-top:10px}
+.small{font-size:20px;color:#8A90A2;margin-top:8px;line-height:1.4}
+
+/* 9:16 (Stories, Reels, Status): taller, with clear space top and bottom for the app's own buttons */
+body{height:1920px}
+.wrap{padding-top:230px}
+h1{font-size:84px}
+.main{margin-top:60px}
+.phone{width:286px}
+.lanes{min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.main{gap:32px}
+.step{margin-bottom:16px;padding:14px}
+.ms{width:88px;height:160px}
+.t{font-size:21px}
+.foot{bottom:230px}
+</style></head><body><div class="bg"></div><div class="dots"></div>
+<div class="wrap">
+ <div class="eyebrow">ADD IT TO YOUR PHONE</div><div class="rule"></div>
+ <h1>Your sky, <span>one tap away.</span></h1>
+ <p class="intro">Put aSTARinUS on your Home Screen in four steps. No app store, nothing to download. It opens like any other app.</p>
+ <div class="main">
+  <div class="phone"><img src="app-home.jpg"><div class="tag"><img src="icon.png">Your new icon</div></div>
+  <div class="lanes">
+   <div class="lane"><h2>IPHONE</h2>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="bar" style="bottom:26px">astarinus.com</div><div class="tb"><i class="ic"></i><i class="ic"></i><i class="ic"></i></div></div><div><div class="n">1</div><p class="t" style="margin-top:6px">Open <b>astarinus.com</b></p></div></div>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="bar" style="bottom:26px">astarinus.com</div><div class="tb"><i class="ic"></i><i class="ic hl"></i><i class="ic"></i></div></div><div><div class="n">2</div><p class="t" style="margin-top:6px">Tap <b>Share</b> <span style="color:#F5B041">⬆︎</span></p></div></div>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="sheet"><div class="row">Copy</div><div class="row">Add Bookmark</div><div class="row hl">Add to Home Screen</div><div class="row">Print</div></div></div><div><div class="n">3</div><p class="t" style="margin-top:6px">Choose <b>Add to Home Screen</b></p></div></div>
+    <div class="step"><div class="ms"><div class="grid"><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app me"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div></div><div><div class="n">4</div><p class="t" style="margin-top:6px">Tap <b>Add</b>, then open the star</p></div></div>
+   </div>
+   <div class="lane"><h2>ANDROID</h2>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="bar" style="top:5px;right:22px">astarinus.com</div><div class="dots3">⋮</div></div><div><div class="n">1</div><p class="t" style="margin-top:6px">Open <b>astarinus.com</b></p></div></div>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="bar" style="top:5px;right:22px">astarinus.com</div><div class="dots3 hl" style="color:#111">⋮</div></div><div><div class="n">2</div><p class="t" style="margin-top:6px">Tap the <b>⋮</b> menu</p></div></div>
+    <div class="step"><div class="ms"><div class="sky"></div><div class="sheet" style="top:20px;left:22px;right:4px;bottom:auto;height:auto;border-radius:6px"><div class="row">New tab</div><div class="row">Bookmarks</div><div class="row hl">Add to Home screen</div><div class="row">Settings</div></div></div><div><div class="n">3</div><p class="t" style="margin-top:6px">Choose <b>Add to Home screen</b> or <b>Install</b></p></div></div>
+    <div class="step"><div class="ms"><div class="grid"><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app me"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div></div><div><div class="n">4</div><p class="t" style="margin-top:6px">Tap <b>Install</b>, then open the star</p></div></div>
+   </div>
+  </div>
+ </div>
+</div>
+<div class="foot">
+ <div class="qr"><img src="qr.svg"></div>
+ <div><div class="scan">SCAN TO BEGIN</div><div class="url">astarinus.com</div><div class="small">Free · Your days, your Bible and your Circle,<br>always one tap away</div></div>
+</div>
+</body></html>

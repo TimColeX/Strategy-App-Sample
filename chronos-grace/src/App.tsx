@@ -1251,7 +1251,7 @@ export default function App() {
           myDays={birth && <MyDaysCard days={myDays} birth={birth} today={today} inclusive={inclusive} onOpen={openMyDay} onAdd={() => setDayEdit({})} />} />
       )}
       {profile && bibleVisited && (
-        <BibleView active={tab === "bible"} nav={bibleNav} onPlan={(setup) => { setPlanSetup(setup && !planNow); setWordCal(true); }} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
+        <BibleView active={tab === "bible"} nav={bibleNav} onHome={() => goTab("home")} onPlan={(setup) => { setPlanSetup(setup && !planNow); setWordCal(true); }} onShareImage={shareVerse} onSendVerse={sendVerse} flash={flash} dayNumber={dayNumber} circle={circle} />
       )}
       {profile && <MiniPlayer onOpen={() => setSongSheet(true)} />}
       {profile && <SongSheet open={songSheet} onClose={() => setSongSheet(false)} onRead={openInBible} flash={flash} />}

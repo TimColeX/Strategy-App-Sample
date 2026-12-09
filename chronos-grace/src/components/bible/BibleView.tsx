@@ -15,12 +15,15 @@ import {
   IconCircle, IconPause, IconPlay, IconSearch, IconShare, IconText,
 } from "../icons";
 import { BookPicker, SavedSheet, SearchSheet, SendSheet, TextSettingsSheet } from "./BibleSheets";
+import { ScrollCards } from "./ScrollCards";
 
 const SIZES = [17, 18.5, 20, 21.5, 23, 25];
 
 type Sheet = "books" | "search" | "saved" | "text" | "send" | null;
 
-export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flash, dayNumber, circle }: {
+export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHome, flash, dayNumber, circle }: {
+  /** Scroll → "That's enough for today": back to the home screen. */
+  onHome?: () => void;
   active: boolean;
   /** Open the reading plan (true = straight to choosing one). */
   onPlan: (setup: boolean) => void;
@@ -71,6 +74,8 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     const box = scroller.current;
     const el = box?.querySelector<HTMLElement>(`[data-v="${n}"]`);
     if (!box || !el) return false;
+    const card = el.closest<HTMLElement>("[data-card]");
+    if (card) { box.scrollTo({ top: card.offsetTop, behavior: smooth ? "smooth" : "auto" }); return true; }
     const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 + el.offsetHeight / 2;
     box.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
     return true;
@@ -137,7 +142,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     }, { root: box, threshold: 0.6 });
     io.observe(el);
     return () => { clearTimeout(timer); io.disconnect(); };
-  }, [verses, active, s.b, s.c, plan]);
+  }, [verses, active, s.b, s.c, plan, s.scroll]);
   const countingHere = counting && counting.k === `${s.b}:${s.c}` ? counting : null;
 
   useEffect(() => {
@@ -209,7 +214,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     const release = readChapterHuman({
       bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse, fresh,
       title: `${bookName(at.b)} ${at.c}`,
-      onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
+      onVerse: (n) => { setReading(n); if (!getSettings().scroll) scrollToVerse(n, true); }, // Scroll mode follows with Hands-free
       onDone: finished,
       onPlayState: (playing, forBlessing) => {
         setPaused(!playing);
@@ -287,6 +292,27 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
         <button className="icon-btn p-2" aria-label="Text and listening settings" onClick={() => setSheet("text")}><IconText width={20} height={20} /></button>
       </header>
 
+      {/* Read the chapter as a page, or Scroll it a passage at a time */}
+      <div className="z-10 mx-3 mt-2 flex justify-center">
+        <div role="group" aria-label="Reading style" className="flex rounded-full bg-white/[0.05] p-0.5 text-[12px] font-semibold tracking-[0.06em]">
+          {([[false, "Read"], [true, "Scroll"]] as const).map(([on, label]) => (
+            <button key={label} aria-pressed={s.scroll === on} onClick={() => { if (s.scroll !== on) { setSelected([]); updateSettings({ scroll: on }); } }}
+              className={`rounded-full px-4 py-1.5 transition ${s.scroll === on ? "bg-gold/20 text-gold" : "text-slate-400"}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {s.scroll ? (
+        <ScrollCards boxRef={scroller} endRef={endRef} active={active} verses={verses} error={error} onRetry={() => setReloadKey((k) => k + 1)}
+          b={s.b} c={s.c} t={s.t} jesusColour={s.jesusColour} handsFree={s.handsFree}
+          reading={reading} paused={paused} hasAudio={!!narrators || reading !== null}
+          onListen={(from) => start(from)} onPause={pauseBible} onResume={playBible}
+          onShareImage={onShareImage} onSend={(nums) => { setSelected(nums); setSheet("send"); }} flash={flash}
+          chapterDone={chapterDone} counting={!!countingHere}
+          planCard={planCh ? <ChapterPlanCard info={planCh} here={[s.b, s.c]} countingUntil={countingHere?.until ?? null} onGo={(b, c) => go(b, c)} onPlan={() => onPlan(false)} /> : null}
+          next={next} onNext={() => next && go(next.b, next.c)}
+          onEnough={() => { stop(); flash("Well read. See you tomorrow ✦"); onHome?.(); }} />
+      ) : (<>
       {/* Chapter text */}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <article className="mx-auto max-w-[38rem] px-6 pb-[calc(var(--tabbar)+7rem)] pt-8"
@@ -414,6 +440,8 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
         </AnimatePresence>
       </div>
 
+      </>)}
+
       <AnimatePresence>
         {sheet === "books" && <BookPicker key="b" current={{ b: s.b, c: s.c }} onPick={(b, c) => { setSheet(null); go(b, c); }} onPlan={(setup) => { setSheet(null); onPlan(setup); }} onClose={() => setSheet(null)} />}
         {sheet === "search" && <SearchSheet key="s" translation={s.t} onPick={(r) => { setSheet(null); go(r.b, r.c, r.v); }} onClose={() => setSheet(null)} />}
@@ -422,7 +450,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
         {sheet === "send" && (
           <SendSheet key="send" members={circle} reference={selectionRef}
             onPick={(member) => { onSendVerse(member, selectionText(), selectionRef, TRANSLATIONS[s.t].short); setSheet(null); setSelected([]); }}
-            onClose={() => setSheet(null)} />
+            onClose={() => { setSheet(null); if (s.scroll) setSelected([]); }} />
         )}
       </AnimatePresence>
     </section>

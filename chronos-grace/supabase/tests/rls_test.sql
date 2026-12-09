@@ -508,3 +508,27 @@ do $$ declare uid uuid; n int; begin
   if exists (select 1 from email_due(date_trunc('day', now()) + interval '9 hours') where user_id = uid and key like 'myday:b1:%') then raise exception 'sent twice'; end if;
 end $$;
 \echo DAYS THAT MATTER TESTS PASSED
+
+-- Verse likes (Bible Scroll)
+do $$ declare got int; begin
+  perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+  if like_verse(19, 23, 1, true) <> 1 then raise exception 'first like'; end if;
+  if like_verse(19, 23, 1, true) <> 1 then raise exception 'double like counted'; end if;
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  if like_verse(19, 23, 1, true) <> 2 then raise exception 'second person'; end if;
+  select count(*) into got from chapter_likes(19, 23) x where x.v = 1 and x.n = 2 and x.mine;
+  if got <> 1 then raise exception 'chapter_likes mine'; end if;
+  if like_verse(19, 23, 1, false) <> 1 then raise exception 'unlike'; end if;
+  if like_verse(19, 23, 1, false) <> 1 then raise exception 'double unlike'; end if;
+  begin perform like_verse(67, 1, 1, true); raise exception 'bad verse accepted'; exception when invalid_parameter_value then null; end;
+  delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
+  if exists (select 1 from verse_like_counts where b = 19 and c = 23 and v = 1 and n <> 0) then raise exception 'deleted account still counted'; end if;
+end $$;
+set role anon;
+do $$ begin
+  begin perform 1 from verse_likes; raise exception 'anon read likes'; exception when insufficient_privilege then null; end;
+  perform * from chapter_likes(19, 23);
+  begin perform like_verse(1, 1, 1, true); raise exception 'anon liked'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+\echo VERSE LIKE TESTS PASSED

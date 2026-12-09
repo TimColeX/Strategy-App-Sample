@@ -27,11 +27,13 @@ export interface ReaderSettings {
   continuous: boolean; // keep listening into the next chapter
   narrator: "human" | "phone"; // always "human" now (recordings only); "phone" kept for older saved settings
   reader: string;              // which human narrator (BSB: souer, hays, david)
+  scroll: boolean;    // Bible → Scroll: one passage per card
+  handsFree: boolean; // Scroll: the cards move on with the reading
 }
 
 const MARKS_KEY = "chronos-grace:bible-marks";
 const SETTINGS_KEY = "chronos-grace:bible-settings";
-const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer" };
+const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer", scroll: false, handsFree: true };
 
 const read = <T,>(k: string, fallback: T): T => {
   try { const v = localStorage.getItem(k); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }

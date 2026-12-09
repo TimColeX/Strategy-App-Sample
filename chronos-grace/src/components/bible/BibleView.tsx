@@ -6,7 +6,7 @@ import { planWants, usePlan } from "../../lib/biblePlan";
 import { ChapterPlanCard, usePlanChapter } from "./PlanCards";
 import type { CircleMember } from "../../lib/storage";
 import { DayBadge } from "../DayBadge";
-import { HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
+import { getSettings, HIGHLIGHTS, setMarks, updateSettings, useMarks, useReaderSettings, verseKey, type HighlightKey } from "../../lib/bibleStore";
 import { readChapterHuman, setReadingRate } from "../../lib/bibleHumanAudio";
 import { ambient } from "../../lib/ambient";
 import { interrupt as interruptSong, onSongStart } from "../../lib/songs";
@@ -46,7 +46,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
   const scroller = useRef<HTMLDivElement>(null);
   const stopReading = useRef<(() => void) | null>(null);
   const pendingVerse = useRef<number | null>(null);
-  const autoplay = useRef(false);
+  const listening = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [heading, setHeading] = useState<string | null>(null);
   const [narrators, setNarrators] = useState<ChapterNarrators | null>(null);
@@ -76,7 +76,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
 
   // --- Navigation -------------------------------------------------------------
   const go = (b: number, c: number, verse?: number, vEnd?: number) => {
-    if (!autoplay.current) stop();
+    if (!listening.current) stop();
     setSelected([]);
     pendingVerse.current = verse ?? null;
     if (verse) setGlow({ from: verse, to: vEnd ?? verse });
@@ -107,10 +107,6 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
           const target = pendingVerse.current;
           pendingVerse.current = null;
           if (!(target && scrollToVerse(target))) scroller.current?.scrollTo({ top: 0 });
-          if (autoplay.current) {
-            autoplay.current = false;
-            void chapterNarrators(s.t, s.b, s.c).then((n) => { if (n) start(1, v, n); else { setReading(null); ambient.duck(false); } });
-          }
         });
       })
       .catch(() => alive && setError("This chapter couldn't load. Check your connection and try again."));
@@ -160,28 +156,63 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     setReading(null);
     ambient.duck(false);
   }
+  /** The next chapter's recording, looked up while this one plays, so it can start the moment this ends. */
+  const upNext = useRef<{ k: string; rec: ChapterNarrators | null | undefined }>({ k: "", rec: undefined });
+  /** The chapter after this one in the same book (listening stops at the end of a book). */
+  const nextInBook = (b: number, c: number) => (c < chapterCount(b) ? { b, c: c + 1 } : null);
   /** Plays the chapter's recording (WEB, BSB, and the recorded KJV chapters); there is no phone voice. */
   function start(from: number, list = verses, rec = narrators) {
     if (!list?.length) return;
     if (!rec) { flash("This chapter doesn't have a recording yet."); return; }
+    play({ b: s.b, c: s.c }, rec, from);
+  }
+  /** Reads one chapter aloud, then carries on through the book. Works with the screen locked:
+   *  nothing here waits for the page to draw, and the next chapter starts on the same player. */
+  function play(at: { b: number; c: number }, rec: ChapterNarrators, from = 1) {
+    const set = getSettings();
     stopReading.current?.();
     ambient.duck(true);
     interruptSong(); // a song pauses while the chapter is read aloud
-    const at = { b: s.b, c: s.c };
     const fromVerse = rec.timings ? from : 1; // without timings a recording starts at the top
+    const after = nextInBook(at.b, at.c);
+    const k = after ? `${set.t}:${after.b}:${after.c}` : "";
+    if (after && upNext.current.k !== k) {
+      upNext.current = { k, rec: undefined };
+      chapterNarrators(set.t, after.b, after.c).then((r) => { if (upNext.current.k === k) upNext.current.rec = r; }).catch(() => { if (upNext.current.k === k) upNext.current.rec = null; });
+    }
+    const jump = (to: { b: number; c: number } | null, r: ChapterNarrators | null | undefined) => {
+      if (!to || !r) return false;
+      listening.current = true; // keep the player going while the page moves to the chapter
+      go(to.b, to.c);
+      listening.current = false;
+      play(to, r);
+      return true;
+    };
     const finished = () => {
       stopReading.current = null;
       if (fromVerse === 1) markChapter(at.b, at.c, "listened"); // heard from the start to the end
-      if (s.continuous && next) { autoplay.current = true; go(next.b, next.c); }
-      else { setReading(null); ambient.duck(false); }
+      const nx = upNext.current;
+      if (getSettings().continuous && after && nx.k === k) {
+        if (jump(after, nx.rec)) return;
+        if (nx.rec === undefined) { // still looking it up: carry on as soon as it's known
+          void chapterNarrators(set.t, after.b, after.c).then((r) => { if (!jump(after, r)) end(); }).catch(end);
+          return;
+        }
+      }
+      end();
     };
-    const reader = rec.readers.includes(s.reader) ? s.reader : rec.readers[0];
-    stopReading.current = readChapterHuman({
-      bookId: rec.bookId, c: s.c, reader, verses: list, rate: s.rate, src: rec.src, timings: rec.timings, from: fromVerse,
+    const end = () => { release(); stopReading.current = null; setReading(null); ambient.duck(false); };
+    const reader = rec.readers.includes(set.reader) ? set.reader : rec.readers[0];
+    const release = readChapterHuman({
+      bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse,
+      title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
       onDone: finished,
       onFail: () => { stop(); flash("The recording couldn't play just now. Check your connection and try again."); },
+      onNext: after ? () => { const nx = upNext.current; if (nx.k === k) jump(after, nx.rec); } : undefined,
+      onPrev: () => play(at, rec), // back to the start of this chapter
     });
+    stopReading.current = release;
     setReading(0); // playing, with no verse highlighted until timings say so
     if (from > 1 && fromVerse === 1) flash("Playing from the start of the chapter");
   }

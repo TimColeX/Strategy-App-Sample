@@ -99,19 +99,26 @@ function el(): HTMLAudioElement {
   a.preload = "metadata";
   a.addEventListener("timeupdate", () => set({ time: a.currentTime }));
   a.addEventListener("loadedmetadata", () => set({ duration: a.duration }));
-  a.addEventListener("play", () => { set({ playing: true }); ambient.hush(true); startListeners.forEach((f) => f()); });
+  a.addEventListener("play", () => { claimMediaSession(a); set({ playing: true }); ambient.hush(true); startListeners.forEach((f) => f()); });
   a.addEventListener("pause", () => { set({ playing: false }); ambient.hush(false); });
   a.addEventListener("ended", () => { if (state.pos < state.order.length - 1) playPos(state.pos + 1); else { set({ playing: false, time: 0 }); ambient.hush(false); } });
-  if ("mediaSession" in navigator) {
-    const ms = navigator.mediaSession;
+  audio = a;
+  return a;
+}
+
+/** Lock-screen controls drive the songs (Bible listening takes them while it reads). */
+function claimMediaSession(a: HTMLAudioElement) {
+  if (!("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  try {
     ms.setActionHandler("play", () => void a.play());
     ms.setActionHandler("pause", () => a.pause());
     ms.setActionHandler("previoustrack", () => prev());
     ms.setActionHandler("nexttrack", () => next());
     try { ms.setActionHandler("seekto", (d) => { if (d.seekTime != null) a.currentTime = d.seekTime; }); } catch { /* older browsers */ }
-  }
-  audio = a;
-  return a;
+    const song = state.current;
+    if (song) ms.metadata = new MediaMetadata({ title: song.title, artist: "aSTARinUS", album: "Songs for your days", artwork: [{ src: coverUrl(song) ?? "/apple-touch-icon.png" }] });
+  } catch { /* not supported */ }
 }
 
 function playPos(pos: number) {

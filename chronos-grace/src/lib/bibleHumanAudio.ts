@@ -1,4 +1,3 @@
-import type { Verse } from "./bible";
 import { getVoiceGender } from "./voice";
 
 /**
@@ -16,8 +15,39 @@ let setLiveRate: ((r: number) => void) | null = null;
 /** Change the speed of the chapter that's playing now (the speed chips). */
 export const setReadingRate = (r: number) => setLiveRate?.(r);
 
+/**
+ * One audio element for every chapter. Phones only let a page start sound after a tap;
+ * reusing the element the first tap started lets the next chapter begin on its own,
+ * even with the screen locked or the app in the background.
+ */
+let player: HTMLAudioElement | null = null;
+let current = 0; // which reading owns the player (so a stale stop can't end the next chapter)
+const el = () => (player ??= new Audio());
+
+/** Lock-screen and headphone controls for the chapter being read. */
+function claimMediaSession(a: HTMLAudioElement, title: string, opts: { onNext?: () => void; onPrev?: () => void }) {
+  if (!("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  try {
+    ms.metadata = new MediaMetadata({ title, artist: "aSTARinUS", album: "The Bible", artwork: [{ src: "/apple-touch-icon.png" }] });
+    ms.setActionHandler("play", () => void a.play());
+    ms.setActionHandler("pause", () => a.pause());
+    ms.setActionHandler("nexttrack", opts.onNext ?? null);
+    ms.setActionHandler("previoustrack", opts.onPrev ?? null);
+    try { ms.setActionHandler("seekto", (d) => { if (d.seekTime != null) a.currentTime = d.seekTime; }); } catch { /* older browsers */ }
+  } catch { /* not supported */ }
+}
+function releaseMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  ms.metadata = null;
+  for (const k of ["play", "pause", "nexttrack", "previoustrack", "seekto"] as MediaSessionAction[]) { try { ms.setActionHandler(k, null); } catch { /* fine */ } }
+}
+
 export function readChapterHuman(opts: {
-  bookId: string; c: number; reader: string; verses: Verse[]; rate: number;
+  bookId: string; c: number; reader: string; rate: number;
+  /** Shown on the lock screen, e.g. "John 3". */
+  title: string;
   /** A recording at our own address (WEB, KJV); "{voice}" = the chosen narration voice. */
   src?: string;
   /** Its verse start times, if it has them ({ starts: [seconds] }). */
@@ -25,19 +55,25 @@ export function readChapterHuman(opts: {
   /** Start at this verse (needs timings; without them the chapter plays from the start). */
   from?: number;
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
+  /** Lock-screen next / previous chapter. */
+  onNext?: () => void; onPrev?: () => void;
 }): () => void {
+  const me = ++current;
   let stopped = false;
   const voice = getVoiceGender();
-  const audio = new Audio(opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`);
+  const audio = el();
   audio.preload = "auto";
+  audio.muted = false;
+  audio.src = opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`;
   // Loading resets playbackRate to defaultPlaybackRate (Safari does), so set both,
   // and again once it's playing.
   let rate = opts.rate;
   const applyRate = (r: number) => { audio.defaultPlaybackRate = r; audio.playbackRate = r; };
   applyRate(opts.rate);
-  audio.addEventListener("loadedmetadata", () => applyRate(rate));
-  audio.addEventListener("playing", () => { if (audio.playbackRate !== rate) applyRate(rate); });
+  audio.onloadedmetadata = () => applyRate(rate);
+  audio.onplaying = () => { if (audio.playbackRate !== rate) applyRate(rate); };
   setLiveRate = (r) => { rate = r; applyRate(r); };
+  claimMediaSession(audio, opts.title, opts);
   let starts: number[] = [];
   // Per-verse timings, where AO Lab has them for this reader.
   // Starting mid-chapter: play silently from the tap (so the phone allows it), then jump to the verse.
@@ -46,10 +82,11 @@ export function readChapterHuman(opts: {
   if (opts.timings) fetch(opts.timings.replace("{voice}", voice))
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
+      if (stopped) return;
       if (Array.isArray(j?.starts)) starts = j.starts;
-      if (seek && !stopped) { const at = starts[(opts.from ?? 1) - 1]; if (typeof at === "number") audio.currentTime = at; audio.muted = false; }
+      if (seek) { const at = starts[(opts.from ?? 1) - 1]; if (typeof at === "number") audio.currentTime = at; audio.muted = false; }
     })
-    .catch(() => { audio.muted = false; });
+    .catch(() => { if (!stopped) audio.muted = false; });
   else if (!opts.src) fetch(`${API_BASE}/${opts.bookId}/${opts.c}.${opts.reader}.audioTimings.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
@@ -59,13 +96,23 @@ export function readChapterHuman(opts: {
     .catch(() => {});
   let last = 0;
   audio.ontimeupdate = () => {
-    if (!starts.length) return;
+    if (stopped || !starts.length) return;
     let n = 0;
     while (n < starts.length && starts[n] <= audio.currentTime) n++;
     if (n && n !== last) { last = n; opts.onVerse(n); }
   };
-  audio.onended = () => { if (!stopped) opts.onDone(); };
+  // Called straight from "ended", so the next chapter starts in the same moment (the
+  // phone keeps letting a page play sound only while it is still playing).
+  audio.onended = () => { if (!stopped) { stopped = true; opts.onDone(); } };
   audio.onerror = () => { if (!stopped) { stopped = true; opts.onFail(); } };
-  audio.play().catch(() => { if (!stopped) { stopped = true; opts.onFail(); } });
-  return () => { stopped = true; setLiveRate = null; audio.pause(); audio.removeAttribute("src"); };
+  audio.play().catch(() => { if (!stopped && me === current) { stopped = true; opts.onFail(); } });
+  return () => {
+    stopped = true;
+    if (me !== current) return; // a newer chapter already owns the player
+    setLiveRate = null;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    releaseMediaSession();
+  };
 }

@@ -260,7 +260,7 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
-        <Row label="Keep listening" hint="Carry on into the next chapter automatically." on={s.continuous} onClick={() => updateSettings({ continuous: !s.continuous })} />
+        <Row label="Keep listening" hint="Carry on to the next chapter, to the end of the book, even with the screen locked." on={s.continuous} onClick={() => updateSettings({ continuous: !s.continuous })} />
         <div>
           <span className="label">Narrator</span>
           {s.t === "bsb" ? (

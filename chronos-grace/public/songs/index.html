@@ -150,7 +150,7 @@ ol{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
 // The song list lives in songs.json, shared with the app's Songs tab.
 let SONGS = [];
 try {
-  SONGS = (await (await fetch("/songs/songs.json", { cache: "no-cache" })).json()).songs.map((s) => ({ ...s, verse: s.verses.join(" · ") }));
+  SONGS = (await (await fetch("/songs/songs.json", { cache: "no-cache" })).json()).songs.map((s) => ({ ...s, verse: s.verses.slice(0, 2).join(" · ") }));
 } catch {
   document.getElementById("list").innerHTML = '<li style="padding:16px 0;color:var(--quiet)">The songs couldn’t load. Check your connection and refresh.</li>';
   return;

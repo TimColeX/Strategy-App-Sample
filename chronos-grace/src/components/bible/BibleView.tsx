@@ -12,7 +12,7 @@ import { ambient } from "../../lib/ambient";
 import { interrupt as interruptSong, onSongStart } from "../../lib/songs";
 import {
   IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconCopy, IconHeadphones,
-  IconCircle, IconPlay, IconSearch, IconShare, IconStop, IconText,
+  IconCircle, IconPause, IconPlay, IconSearch, IconShare, IconText,
 } from "../icons";
 import { BookPicker, SavedSheet, SearchSheet, SendSheet, TextSettingsSheet } from "./BibleSheets";
 
@@ -168,7 +168,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
   }
   /** Reads one chapter aloud, then carries on through the book. Works with the screen locked:
    *  nothing here waits for the page to draw, and the next chapter starts on the same player. */
-  function play(at: { b: number; c: number }, rec: ChapterNarrators, from = 1) {
+  function play(at: { b: number; c: number }, rec: ChapterNarrators, from = 1, fresh = false) {
     const set = getSettings();
     stopReading.current?.();
     ambient.duck(true);
@@ -204,13 +204,13 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
     const end = () => { release(); stopReading.current = null; setReading(null); ambient.duck(false); };
     const reader = rec.readers.includes(set.reader) ? set.reader : rec.readers[0];
     const release = readChapterHuman({
-      bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse,
+      bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse, fresh,
       title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => { setReading(n); scrollToVerse(n, true); },
       onDone: finished,
       onFail: () => { stop(); flash("The recording couldn't play just now. Check your connection and try again."); },
       onNext: after ? () => { const nx = upNext.current; if (nx.k === k) jump(after, nx.rec); } : undefined,
-      onPrev: () => play(at, rec), // back to the start of this chapter
+      onPrev: () => play(at, rec, 1, true), // back to the start of this chapter
     });
     stopReading.current = release;
     setReading(0); // playing, with no verse highlighted until timings say so
@@ -366,9 +366,9 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, flas
                 <IconChevronLeft />
               </button>
               {narrators || reading !== null ? (
-                <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Stop listening" : "Listen to this chapter"}
+                <button onClick={() => (reading !== null ? stop() : start(1))} aria-label={reading !== null ? "Pause listening" : "Listen to this chapter"}
                   className="glass-soft grid h-16 w-16 place-items-center rounded-full text-[#E8D5A8]">
-                  {reading !== null ? <IconStop width={22} height={22} /> : <IconPlay width={24} height={24} />}
+                  {reading !== null ? <IconPause width={22} height={22} /> : <IconPlay width={24} height={24} />}
                 </button>
               ) : <span aria-hidden className="h-16 w-16" />}
               <button disabled={!next} onClick={() => next && go(next.b, next.c)} aria-label="Next chapter"

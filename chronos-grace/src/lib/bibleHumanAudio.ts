@@ -23,6 +23,8 @@ export const setReadingRate = (r: number) => setLiveRate?.(r);
 let player: HTMLAudioElement | null = null;
 let current = 0; // which reading owns the player (so a stale stop can't end the next chapter)
 const el = () => (player ??= new Audio());
+/** Where listening was paused, so pressing play again carries on from there (not the top). */
+let resumePoint: { url: string; time: number } | null = null;
 
 const startListeners = new Set<() => void>();
 /** Called whenever a chapter starts being read aloud, so a blessing can stop. */
@@ -74,6 +76,8 @@ export function readChapterHuman(opts: {
   timings?: string;
   /** Start at this verse (needs timings; without them the chapter plays from the start). */
   from?: number;
+  /** Start from the top even if this chapter was paused part-way. */
+  fresh?: boolean;
   onVerse: (n: number) => void; onDone: () => void; onFail: () => void;
   /** Lock-screen next / previous chapter. */
   onNext?: () => void; onPrev?: () => void;
@@ -86,7 +90,15 @@ export function readChapterHuman(opts: {
   const audio = el();
   audio.preload = "auto";
   audio.muted = false;
-  audio.src = opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`;
+  const url = opts.src?.replace("{voice}", voice) ?? `${AUDIO_BASE}/${opts.bookId}/${opts.c}/audio/${opts.reader}.mp3`;
+  // Paused part-way through this same chapter: carry on a couple of seconds before that point.
+  const resumeAt = !opts.fresh && (opts.from ?? 1) <= 1 && resumePoint?.url === url ? Math.max(0, resumePoint.time - 2) : 0;
+  resumePoint = null;
+  if (audio.src === url && audio.readyState >= 1) audio.currentTime = resumeAt; // still loaded: no need to fetch again
+  else {
+    audio.src = url;
+    if (resumeAt) audio.addEventListener("loadedmetadata", () => { if (me === current) audio.currentTime = resumeAt; }, { once: true });
+  }
   // Loading resets playbackRate to defaultPlaybackRate (Safari does), so set both,
   // and again once it's playing.
   let rate = opts.rate;
@@ -125,16 +137,15 @@ export function readChapterHuman(opts: {
   };
   // Called straight from "ended", so the next chapter starts in the same moment (the
   // phone keeps letting a page play sound only while it is still playing).
-  audio.onended = () => { if (!stopped) { stopped = true; opts.onDone(); } };
+  audio.onended = () => { if (!stopped) { stopped = true; resumePoint = null; opts.onDone(); } };
   audio.onerror = () => { if (!stopped) { stopped = true; opts.onFail(); } };
   audio.play().catch(() => { if (!stopped && me === current) { stopped = true; opts.onFail(); } });
   return () => {
     stopped = true;
     if (me !== current) return; // a newer chapter already owns the player
     setLiveRate = null;
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
+    if (!audio.ended && audio.currentTime > 1) resumePoint = { url, time: audio.currentTime };
+    audio.pause(); // the recording stays loaded, so carrying on is instant
     releaseMediaSession();
   };
 }

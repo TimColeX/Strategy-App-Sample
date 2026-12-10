@@ -20,3 +20,14 @@ describe("listening speed", () => {
     expect((await settingsWith({ rate: 1.15 })).rate).toBe(1.15);
   });
 });
+
+describe("a first visit to the Bible", () => {
+  it("opens John 1 in the KJV, in Scroll", async () => {
+    const s = await settingsWith(undefined);
+    expect([s.t, s.b, s.c, s.scroll]).toEqual(["kjv", 43, 1, true]);
+  });
+  it("leaves people who were already reading in Read, where they were", async () => {
+    const s = await settingsWith({ t: "web", b: 19, c: 23 });
+    expect([s.t, s.b, s.c, s.scroll]).toEqual(["web", 19, 23, false]);
+  });
+});

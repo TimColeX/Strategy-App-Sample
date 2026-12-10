@@ -43,7 +43,9 @@ export const trackMedia = (el: HTMLMediaElement) => { media.add(el); };
 let kick: HTMLAudioElement | null = null;
 let wokenAt = -1;
 
-/** 0.2 s of silence as a WAV file (8 kHz, 8-bit mono). */
+let silent: string | null = null;
+/** 0.2 s of silence as a WAV file (8 kHz, 8-bit mono), as a blob URL. */
+export const silenceUrl = () => (silent ??= silence());
 function silence(): string {
   const n = 1600, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
   const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -63,7 +65,7 @@ export function wakeAudioSession() {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   try { if (nav.audioSession) { nav.audioSession.type = "auto"; nav.audioSession.type = "playback"; } } catch { /* older iOS */ }
   try {
-    if (!kick) { kick = new Audio(silence()); kick.setAttribute("playsinline", ""); }
+    if (!kick) { kick = new Audio(silenceUrl()); kick.setAttribute("playsinline", ""); }
     kick.currentTime = 0;
     void kick.play().catch(() => { wokenAt = -1; }); // refused: try again on the next tap
   } catch { wokenAt = -1; }

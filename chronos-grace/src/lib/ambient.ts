@@ -1,37 +1,37 @@
 /**
  * Ambient sound: a quiet background soundtrack.
  *
- * Built the way the Eventually app's music bed works, which has proved
- * reliable in Safari on iPhone:
- * - The track is an ordinary <audio> element (streamed, looping), routed
- *   through Web Audio (MediaElementSource → GainNode) so its level can fade
- *   and duck on every platform, including iPhone, where <audio>.volume is
- *   read-only.
- * - Inside the first tap, the real track is started UNMUTED at gain 0 (a
- *   muted play doesn't count as permission in Safari), then faded up. It is
- *   never paused just to "hold" the permission: on iPhone, pausing gives it
- *   back and a later play() can be refused.
- * - Because it streams, it can start inside the tap even before the file has
- *   finished downloading.
- * - iPhone plays it with the ring/silent switch on silent ("playback" audio
- *   session, like a music app).
- * - Ducks under a spoken blessing, fades out in the background, and any tap
- *   re-wakes it if iPhone has paused it.
- * - The track is ambient.mp3 in the R2 audio bucket (replaceable without an
- *   app update), or public/audio/ambient.mp3 as a fallback. While neither
- *   exists, the sound button stays hidden.
+ * Two ways of playing it:
+ * - Most phones and computers: an ordinary <audio> element (streamed,
+ *   looping), routed through Web Audio (MediaElementSource → GainNode) so its
+ *   level can fade and duck.
+ * - iPhone and iPad: a plain <audio> element, nothing routed through Web
+ *   Audio. After another app (Instagram, a call) has had the sound, iPhone can
+ *   leave Web Audio silent for the page however it's rebuilt, while plain media
+ *   elements (the Bible reading, songs) carry on working. iPhone ignores a
+ *   web page's volume setting, so it plays a quieter copy of the track
+ *   (ambient-quiet.mp3, the same music at 0.14) and, instead of fading, pauses
+ *   under a blessing, a song or a chapter read aloud, and in the background.
+ *
+ * - Inside the first tap the track is started unmuted (a muted play doesn't
+ *   count as permission in Safari). Any later tap re-wakes it if it stopped.
+ * - iPhone plays it with the ring/silent switch on silent ("playback" session).
+ * - The track is in the R2 audio bucket (replaceable without an app update),
+ *   or public/audio/ambient.mp3 as a fallback. While none exists, the sound
+ *   button stays hidden.
  * - On by default; the choice is remembered per device.
- * - Added to the iPhone Home Screen, WebKit can play a media element routed
- *   through Web Audio as silence. There the track is downloaded once and
- *   looped from memory (an AudioBuffer), the way the spoken blessings play.
  */
 import { AUDIO_BASE } from "./clips";
-import { awayCount, closeQuietly, isIOS, stale, wakeAudioSession } from "./audioWake";
+import { isIOS, trackMedia, wakeAudioSession } from "./audioWake";
+
+const plainMode = isIOS();
 
 export const AMBIENT = {
   /** Tried in order; the first that loads wins. */
-  sources: [`${AUDIO_BASE}/ambient.mp3`, "./audio/ambient.mp3"],
-  /** Overall loudness (0–1). Kept low: it should be felt more than heard. */
+  sources: plainMode
+    ? [`${AUDIO_BASE}/ambient-quiet.mp3`, `${AUDIO_BASE}/ambient.mp3`, "./audio/ambient.mp3"]
+    : [`${AUDIO_BASE}/ambient.mp3`, "./audio/ambient.mp3"],
+  /** Overall loudness (0–1). Kept low: it should be felt more than heard. (ambient-quiet.mp3 is made at this level.) */
   volume: 0.14,
   /** Loudness while a blessing is speaking, as a share of `volume`. */
   duckTo: 0.15,
@@ -49,22 +49,12 @@ class AmbientSound {
   private el: HTMLAudioElement | null = null;
   private sourceIndex = 0;
   private ctx: AudioContext | null = null;
-  private madeAt = 0;
   private gain: GainNode | null = null;
   private wired = false;
   private ducked = false;
   private hushed = false;
   private unlocked = false;
   private listeners = new Set<Listener>();
-  // iPhone and iPad: the track as a decoded buffer, looped from memory. Unlike an
-  // <audio> element routed through Web Audio, this can be rebuilt in any later tap.
-  private bufferMode = isIOS();
-  // iPhone can leave the sound "running" but silent after a song from the Songs tab
-  // or a trip out of the app. Then the next tap builds a fresh context.
-  private dirty = false;
-  private buffer: AudioBuffer | null = null;
-  private loading = false;
-  private node: AudioBufferSourceNode | null = null;
 
   constructor() {
     try { this.enabled = localStorage.getItem(PREF_KEY) !== "off"; } catch { /* default on */ }
@@ -77,10 +67,11 @@ class AmbientSound {
   probe() {
     if (this.el || typeof Audio === "undefined") return;
     const el = new Audio();
-    el.crossOrigin = "anonymous"; // needed to route a file from R2 through Web Audio
+    if (!plainMode) el.crossOrigin = "anonymous"; // needed to route a file from R2 through Web Audio
     el.loop = true;
-    el.preload = this.bufferMode ? "none" : "auto"; // Home Screen iPhone plays the downloaded copy instead
+    el.preload = "auto";
     el.setAttribute("playsinline", "");
+    if (plainMode) trackMedia(el);
     el.addEventListener("canplay", () => { if (!this.available) { this.available = true; this.emit(); } });
     el.addEventListener("error", () => {
       // Missing or blocked: try the next source; with none left, the sound button stays hidden.
@@ -114,14 +105,6 @@ class AmbientSound {
     this.wired = true;
     try {
       this.ctx = new AudioContext();
-      this.madeAt = awayCount();
-      if (this.bufferMode) {
-        this.gain = this.ctx.createGain();
-        this.gain.gain.value = 0;
-        this.gain.connect(this.ctx.destination);
-        void this.loadBuffer();
-        return true;
-      }
       const src = this.ctx.createMediaElementSource(this.el!);
       this.gain = this.ctx.createGain();
       this.gain.gain.value = 0;
@@ -133,69 +116,32 @@ class AmbientSound {
     }
   }
 
-  /** Home Screen iPhone: download and decode the track once, then start it. */
-  private async loadBuffer() {
-    if (this.buffer) { this.startBuffer(); return; }
-    if (this.loading || !this.ctx) return;
-    this.loading = true;
-    try {
-      const res = await fetch(AMBIENT.sources[this.sourceIndex]);
-      if (!res.ok) throw new Error(String(res.status));
-      const data = await res.arrayBuffer();
-      this.buffer = await new Promise<AudioBuffer>((ok, fail) => this.ctx!.decodeAudioData(data, ok, fail));
-      this.startBuffer();
-    } catch { /* stays quiet; a later tap tries again */ }
-    finally { this.loading = false; }
-  }
+  /** Should the track be playing right now? */
+  private wanted() { return this.enabled && this.unlocked && !document.hidden && !this.hushed && !this.ducked; }
 
-  private startBuffer() {
-    if (!this.ctx || !this.gain || !this.buffer || this.node || !this.enabled || !this.unlocked) return;
-    const node = this.ctx.createBufferSource();
-    node.buffer = this.buffer;
-    node.loop = true;
-    node.connect(this.gain);
-    node.start();
-    this.node = node;
-    this.ramp(AMBIENT.fadeInSeconds);
-  }
-
-  /** Drop the old context (the decoded track is kept and reused). */
-  private rebuild() {
-    this.stopBuffer();
-    this.gain?.disconnect();
-    closeQuietly(this.ctx);
-    this.ctx = null; this.gain = null; this.wired = false;
-  }
-
-  private stopBuffer() {
-    try { this.node?.stop(); } catch { /* already stopped */ }
-    this.node?.disconnect();
-    this.node = null;
+  /** iPhone: play or pause to match what's wanted. In a tap, play() is always allowed;
+   *  outside one iPhone usually allows it too, since this element has played before. */
+  private sync() {
+    const el = this.el;
+    if (!el) return;
+    if (this.wanted()) { if (el.paused) { el.muted = false; void el.play().catch(() => { /* the next tap tries again */ }); } }
+    else if (!el.paused) el.pause();
   }
 
   /**
    * Call from a tap's end (touchend/click): this is the permission to play.
    * Safe to call on every tap; it re-wakes audio iPhone has paused.
    */
-  unlock(force = false) {
+  unlock(_force = false) {
     this.unlocked = true;
     if (!this.el) this.probe();
     const nav = navigator as Navigator & { audioSession?: { type: string } };
     try { if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback"; } catch { /* older iOS */ }
     if (!this.enabled || !this.el) return;
-    wakeAudioSession(); // back from the background, iPhone may have switched the page's sound off
-    // Home Screen iPhone, back from the background: the old context often plays only
-    // silence. Build a new one inside this tap and restart the (already downloaded) track.
-    if (this.bufferMode && this.wired && !this.hushed && (force || this.dirty || stale(this.ctx, this.madeAt))) this.rebuild();
+    wakeAudioSession();
+    if (plainMode) { this.sync(); return; }
     this.wire();
-    if (!this.hushed) this.dirty = false;
     if (this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
-    if (this.bufferMode) {
-      if (!this.buffer) void this.loadBuffer();
-      else if (!this.node) this.startBuffer();
-      else this.ramp(AMBIENT.fadeInSeconds);
-      return;
-    }
     if (this.el.paused) {
       this.el.muted = false; // an unmuted play is what Safari counts as permission
       void this.el.play().then(() => this.ramp(AMBIENT.fadeInSeconds), () => { /* refused: the next tap tries again */ });
@@ -205,16 +151,19 @@ class AmbientSound {
   /** Playing for real (so the tap listener can rest). */
   get awake() {
     if (!this.enabled) return this.unlocked;
-    if (this.bufferMode && this.dirty && !this.hushed) return false;
-    if (this.bufferMode) return !!this.node && !!this.ctx && this.ctx.state === "running" && !stale(this.ctx, this.madeAt);
+    if (plainMode) return this.unlocked && (!this.wanted() || (!!this.el && !this.el.paused));
     return !!this.el && !this.el.paused && (!this.ctx || this.ctx.state === "running");
   }
+
+  /** The soundtrack is audible now (for the chime that follows it). */
+  get playing() { return this.enabled && !!this.el && !this.el.paused && !document.hidden; }
 
   private target() {
     return this.enabled && !document.hidden && !this.hushed ? AMBIENT.volume * (this.ducked ? AMBIENT.duckTo : 1) : 0;
   }
 
   private ramp(seconds: number) {
+    if (plainMode) { this.sync(); return; }
     if (!this.ctx || !this.gain) return;
     const g = this.gain.gain, now = this.ctx.currentTime;
     g.cancelScheduledValues(now);
@@ -224,12 +173,10 @@ class AmbientSound {
 
   private onVisibility = () => {
     if (!this.el || !this.unlocked || !this.enabled) return;
-    if (document.hidden) {
-      this.ramp(0.4);
-      if (this.bufferMode) this.dirty = true;
-    } else {
-      // Back in front: wake the context and the track. If iPhone refuses, the next tap does it.
-      if (this.bufferMode) return; // the next tap builds a fresh context and restarts the track
+    if (plainMode) { this.sync(); return; } // paused in the background, back on return (or on the next tap)
+    if (document.hidden) this.ramp(0.4);
+    else {
+      // Back in front: wake the context and the track. If refused, the next tap does it.
       void this.ctx?.resume().catch(() => {});
       if (this.el.paused) void this.el.play().then(() => this.ramp(AMBIENT.fadeInSeconds), () => {});
       else this.ramp(AMBIENT.fadeInSeconds);
@@ -241,24 +188,24 @@ class AmbientSound {
     this.enabled = on;
     try { localStorage.setItem(PREF_KEY, on ? "on" : "off"); } catch { /* ignore */ }
     if (on) this.unlock(true);
+    else if (plainMode) this.el?.pause();
     else {
       this.ramp(AMBIENT.fadeOutSeconds);
       const el = this.el;
-      setTimeout(() => { if (!this.enabled) { el?.pause(); this.stopBuffer(); } }, AMBIENT.fadeOutSeconds * 1000 + 100);
+      setTimeout(() => { if (!this.enabled) el?.pause(); }, AMBIENT.fadeOutSeconds * 1000 + 100);
     }
     this.emit();
   }
 
-  /** Lower the sound while a blessing speaks; restore it slowly afterwards. */
+  /** Lower the sound while a blessing or a chapter is read aloud (iPhone: pause); restore it afterwards. */
   duck(on: boolean) {
     if (this.ducked === on) return;
     this.ducked = on;
     this.ramp(on ? 0.6 : 2.5);
   }
 
-  /** Silent while a song from the Songs tab plays; fades back when it stops. */
+  /** Silent while a song from the Songs tab plays; back when it stops. */
   hush(on: boolean) {
-    if (on && this.bufferMode) this.dirty = true; // the song takes over iPhone's audio
     if (this.hushed === on) return;
     this.hushed = on;
     this.ramp(on ? 0.8 : 3);
@@ -270,7 +217,7 @@ class AmbientSound {
     if (this.unlocked && this.enabled) this.unlock();
   }
 
-  /** The running audio context, if the soundtrack has been unlocked (other sounds can share it). */
+  /** The running audio context, if the soundtrack has one (other sounds can share it). */
   get context(): AudioContext | null { return this.ctx && this.ctx.state === "running" ? this.ctx : null; }
 
   /** Current gain, for tests. */

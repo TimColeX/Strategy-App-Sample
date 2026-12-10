@@ -1,4 +1,5 @@
 import { ambient } from "./ambient";
+import { unlockAudio } from "./clipPlayer";
 
 /**
  * A soft bell as a star lands: two quiet sine partials that ring out over
@@ -6,7 +7,10 @@ import { ambient } from "./ambient";
  * so it follows the person's sound setting and the iPhone silent switch.
  */
 export function playChime() {
-  const ac = ambient.enabled ? ambient.context : null;
+  if (!ambient.playing) return;
+  // iPhone plays the soundtrack without Web Audio, so the bell uses the blessing's context there.
+  const own = ambient.context ?? unlockAudio(false);
+  const ac = own && own.state === "running" ? own : null;
   if (!ac) return;
   const t = ac.currentTime + 0.01;
   const out = ac.createGain();

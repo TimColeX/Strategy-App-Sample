@@ -1,6 +1,6 @@
 import { clipFingerprint, clipUrl, AUDIO_BASE, type VoiceConfig } from "./clips";
 import type { VoiceGender } from "./voice";
-import { awayCount, closeQuietly, stale, wakeAudioSession } from "./audioWake";
+import { awayCount, closeQuietly, isIOS, silenceUrl, stale, trackMedia, wakeAudioSession } from "./audioWake";
 
 /**
  * Plays a blessing from the recorded clip library: every piece is fetched
@@ -8,7 +8,19 @@ import { awayCount, closeQuietly, stale, wakeAudioSession } from "./audioWake";
  * scheduled back to back through one AnalyserNode so the stars pulse with
  * the voice. If any piece isn't recorded yet, returns null and the caller
  * says the blessing can't play. Listening never triggers a recording.
+ *
+ * iPhone and iPad: the pieces are joined into one file and played through a
+ * plain <audio> element instead. After another app (Instagram, a call) has had
+ * the sound, iPhone can keep Web Audio silent for the page however often it's
+ * rebuilt, while media elements (the Bible reading, songs) keep working. The
+ * stars still pulse with the voice, from its loudness measured beforehand.
  */
+const mediaMode = isIOS();
+let voice: HTMLAudioElement | null = null;
+function voiceEl() {
+  if (!voice) { voice = new Audio(); voice.setAttribute("playsinline", ""); voice.preload = "auto"; trackMedia(voice); }
+  return voice;
+}
 let ctx: AudioContext | null = null;
 let madeAt = 0;
 let voices: Promise<VoiceConfig | null> | null = null;
@@ -22,6 +34,8 @@ let voices: Promise<VoiceConfig | null> | null = null;
 export function unlockAudio(fromTap = true): AudioContext | null {
   try {
     if (fromTap) wakeAudioSession();
+    // iPhone: start the voice's player inside the tap (on silence) so it may play once the clips arrive.
+    if (fromTap && mediaMode) { const v = voiceEl(); if (v.paused) { v.src = silenceUrl(); void v.play().catch(() => {}); } }
     if (fromTap && stale(ctx, madeAt)) {
       closeQuietly(ctx);
       ctx = new AudioContext();
@@ -50,7 +64,7 @@ async function fetchWithTimeout(url: string, ms: number) {
 /** Decoded audio for every piece, or null if the library doesn't have them all. */
 export async function loadClips(texts: string[], gender: VoiceGender, timeoutMs = 8000): Promise<AudioBuffer[] | null> {
   const v = await loadVoices();
-  const ac = ctx;
+  const ac = mediaMode ? decoder() : ctx;
   if (!v || !ac) return null;
   const voice = gender === "male" ? v.male : v.female;
   if (!voice) return null;
@@ -58,7 +72,8 @@ export async function loadClips(texts: string[], gender: VoiceGender, timeoutMs 
     return await Promise.all(texts.map(async (t) => {
       const res = await fetchWithTimeout(clipUrl(await clipFingerprint(t, v.model, voice)), timeoutMs);
       if (!res.ok) throw new Error(`missing ${res.status}`);
-      return ac.decodeAudioData(await res.arrayBuffer());
+      const data = await res.arrayBuffer();
+      return new Promise<AudioBuffer>((ok, fail) => ac.decodeAudioData(data, ok, fail));
     }));
   } catch {
     return null;
@@ -67,8 +82,75 @@ export async function loadClips(texts: string[], gender: VoiceGender, timeoutMs 
 
 const GAP = 0.45; // seconds of quiet between pieces
 
+/** Decodes without touching the speaker (iPhone): an offline context. */
+let offline: BaseAudioContext | null = null;
+function decoder(): BaseAudioContext | null {
+  if (offline) return offline;
+  const W = window as unknown as { OfflineAudioContext?: typeof OfflineAudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
+  const Off = W.OfflineAudioContext ?? W.webkitOfflineAudioContext;
+  try { offline = Off ? new Off(1, 44100, 44100) : ctx; } catch { offline = ctx; }
+  return offline;
+}
+
+/** One mono 16-bit WAV of all the pieces with the same gaps, plus its loudness every `hop` samples. */
+export function joinClips(buffers: AudioBuffer[], gap = GAP, lead = 0.1) {
+  const sr = buffers[0].sampleRate;
+  const lens = buffers.map((b) => b.length);
+  const total = Math.round(lead * sr) + lens.reduce((a, b) => a + b, 0) + Math.round(gap * sr) * (buffers.length - 1);
+  const pcm = new Float32Array(total);
+  let at = Math.round(lead * sr);
+  buffers.forEach((b, i) => {
+    const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+    for (let j = 0; j < b.length; j++) { let x = 0; for (const ch of chans) x += ch[j]; pcm[at + j] = x / chans.length; }
+    at += b.length + (i < buffers.length - 1 ? Math.round(gap * sr) : 0);
+  });
+  const hop = Math.round(sr * 0.023);
+  const env = new Float32Array(Math.ceil(total / hop));
+  for (let k = 0; k < env.length; k++) {
+    let sum = 0, n = 0;
+    for (let j = k * hop; j < Math.min(total, (k + 1) * hop); j++) { sum += pcm[j] * pcm[j]; n++; }
+    env[k] = Math.min(1, Math.sqrt(sum / Math.max(1, n)) * 4);
+  }
+  const buf = new ArrayBuffer(44 + total * 2), v = new DataView(buf);
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + total * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, total * 2, true);
+  for (let j = 0; j < total; j++) v.setInt16(44 + j * 2, Math.max(-1, Math.min(1, pcm[j])) * 0x7fff, true);
+  return { wav: new Blob([buf], { type: "audio/wav" }), env, hop, sr };
+}
+
+/** iPhone: play the joined blessing through the voice's <audio> element. */
+function playThroughElement(buffers: AudioBuffer[], pulse: { current: number }, onEnd: () => void): () => void {
+  const { wav, env, hop, sr } = joinClips(buffers);
+  const url = URL.createObjectURL(wav);
+  const v = voiceEl();
+  let raf = 0, done = false;
+  const tick = () => { pulse.current = env[Math.floor((v.currentTime * sr) / hop)] ?? 0; raf = requestAnimationFrame(tick); };
+  const onHide = () => { if (document.hidden) finish(); };
+  const finish = () => {
+    if (done) return;
+    done = true;
+    document.removeEventListener("visibilitychange", onHide);
+    cancelAnimationFrame(raf);
+    pulse.current = 0;
+    v.onended = null;
+    v.pause();
+    URL.revokeObjectURL(url);
+    onEnd();
+  };
+  document.addEventListener("visibilitychange", onHide);
+  v.onended = finish;
+  v.src = url;
+  v.currentTime = 0;
+  void v.play().then(() => { raf = requestAnimationFrame(tick); }, finish);
+  return finish;
+}
+
 /** Plays decoded clips back to back. Returns a stop function. */
 export function playClips(buffers: AudioBuffer[], pulse: { current: number }, onEnd: () => void): () => void {
+  if (mediaMode) return playThroughElement(buffers, pulse, onEnd);
   const ac = ctx!;
   const analyser = ac.createAnalyser();
   analyser.fftSize = 512;

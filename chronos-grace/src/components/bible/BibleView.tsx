@@ -274,26 +274,30 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
   return (
     <section aria-label="Bible" className="tab-page absolute inset-0 z-20 flex flex-col overflow-hidden" style={{ display: active ? undefined : "none" }}>
       {/* Top bar */}
-      <header className="glass-soft z-10 mx-3 mt-[max(0.6rem,var(--sat))] flex items-center gap-1 rounded-[22px] px-2 py-1.5">
-        <div role="group" aria-label="Translation" className="flex shrink-0 rounded-full bg-white/[0.05] p-0.5 text-[11px] font-semibold tracking-[0.08em]">
+      <header className="glass-soft z-10 mx-3 mt-[max(0.6rem,var(--sat))] grid grid-cols-[1fr_auto_1fr] items-center gap-1 rounded-[22px] px-2 py-1.5">
+        <div className="flex">
+          <button className="icon-btn p-2" aria-label="Search the Bible" onClick={() => setSheet("search")}><IconSearch width={20} height={20} /></button>
+        </div>
+        <button onClick={() => setSheet("books")} className="flex min-w-0 items-center gap-1 rounded-full px-3 py-1.5 text-[16px] font-medium text-slate-100">
+          <span className="truncate">{bookName(s.b)} {s.c}</span>
+          <IconChevronDown width={16} height={16} className="shrink-0 text-gold" />
+        </button>
+        <div className="flex justify-end">
+          <button className="icon-btn p-2" aria-label="Highlights and bookmarks" onClick={() => setSheet("saved")}><IconBookmark width={20} height={20} /></button>
+          <button className="icon-btn p-2" aria-label="Text and listening settings" onClick={() => setSheet("text")}><IconText width={20} height={20} /></button>
+        </div>
+      </header>
+
+      {/* Translation on the left, Read the chapter as a page or Scroll it a passage at a time on the right */}
+      <div className="z-10 mx-3 mt-2 flex items-center justify-between gap-2">
+        <div role="group" aria-label="Translation" className="flex rounded-full bg-white/[0.05] p-0.5 text-[12px] font-semibold tracking-[0.08em]">
           {(Object.keys(TRANSLATIONS) as Translation[]).map((t) => (
             <button key={t} onClick={() => { stop(); updateSettings({ t }); }} aria-pressed={s.t === t}
-              className={`rounded-full px-2.5 py-1.5 transition ${s.t === t ? "bg-gold/20 text-gold" : "text-slate-400"}`}>
+              className={`rounded-full px-3 py-1.5 transition ${s.t === t ? "bg-gold/20 text-gold" : "text-slate-400"}`}>
               {TRANSLATIONS[t].short}
             </button>
           ))}
         </div>
-        <button onClick={() => setSheet("books")} className="mx-auto flex min-w-0 items-center gap-1 rounded-full px-3 py-1.5 text-[15px] font-medium text-slate-100">
-          <span className="truncate">{bookName(s.b)} {s.c}</span>
-          <IconChevronDown width={16} height={16} className="shrink-0 text-gold" />
-        </button>
-        <button className="icon-btn p-2" aria-label="Search the Bible" onClick={() => setSheet("search")}><IconSearch width={20} height={20} /></button>
-        <button className="icon-btn p-2" aria-label="Highlights and bookmarks" onClick={() => setSheet("saved")}><IconBookmark width={20} height={20} /></button>
-        <button className="icon-btn p-2" aria-label="Text and listening settings" onClick={() => setSheet("text")}><IconText width={20} height={20} /></button>
-      </header>
-
-      {/* Read the chapter as a page, or Scroll it a passage at a time */}
-      <div className="z-10 mx-3 mt-2 flex justify-center">
         <div role="group" aria-label="Reading style" className="flex rounded-full bg-white/[0.05] p-0.5 text-[12px] font-semibold tracking-[0.06em]">
           {([[false, "Read"], [true, "Scroll"]] as const).map(([on, label]) => (
             <button key={label} aria-pressed={s.scroll === on} onClick={() => { if (s.scroll !== on) { setSelected([]); updateSettings({ scroll: on }); } }}

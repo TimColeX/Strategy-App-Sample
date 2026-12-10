@@ -185,7 +185,9 @@ export function SupportAsk({ line, hasAccount, onLater, onGive }: {
   /** Called just before Stripe opens. */
   onGive: () => void;
 }) {
+  const [monthly, setMonthly] = useState(true);
   const go = (amount: TipAmount | "custom") => { onGive(); startTip(amount, "ask"); };
+  const goMonthly = (amount: MonthlyAmount) => { onGive(); startMonthly(amount, "ask"); };
   return (
     <Panel title={`Support ${APP_NAME}`} onClose={onLater}>
       <div className="pt-1 text-center">
@@ -193,24 +195,42 @@ export function SupportAsk({ line, hasAccount, onLater, onGive }: {
         <p className={`${line ? "mt-2" : ""} font-serif text-[19px] leading-snug text-star [text-wrap:balance]`}>If it has blessed you, a gift keeps it shining.</p>
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        {TIP_AMOUNTS.map((a) => (
-          <button key={a} disabled={!tipLink(a)} onClick={() => go(a)}
-            className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-3.5 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
-            <span className="block text-[24px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+      <div role="group" aria-label="How often" className="mx-auto mt-4 flex w-fit rounded-full border border-white/10 bg-white/[0.04] p-1 text-[13px]">
+        {([true, false] as const).map((m) => (
+          <button key={String(m)} aria-pressed={monthly === m} onClick={() => setMonthly(m)}
+            className={`rounded-full px-4 py-1 transition ${monthly === m ? "bg-gold/[0.16] text-[#E8D5A8]" : "text-slate-400"}`}>
+            {m ? "Monthly" : "Once"}
           </button>
         ))}
       </div>
-      <button disabled={!tipLink("custom")} onClick={() => go("custom")} className="mt-2 w-full py-2 text-sm text-slate-300 disabled:opacity-40">
-        Another amount
-      </button>
+
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {monthly
+          ? MONTHLY_AMOUNTS.map((a) => (
+            <button key={a} disabled={!monthlyLink(a)} onClick={() => goMonthly(a)}
+              className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-3.5 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
+              <span className="block text-[24px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+              <span className="mt-1 block text-[10.5px] tracking-wide text-slate-400">a month</span>
+            </button>
+          ))
+          : TIP_AMOUNTS.map((a) => (
+            <button key={a} disabled={!tipLink(a)} onClick={() => go(a)}
+              className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-3.5 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
+              <span className="block text-[24px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+              <span className="mt-1 block text-[10.5px] tracking-wide text-slate-400">once</span>
+            </button>
+          ))}
+      </div>
+      {monthly
+        ? <p className="mt-2 w-full py-2 text-center text-sm text-slate-400">Cancel any time</p>
+        : <button disabled={!tipLink("custom")} onClick={() => go("custom")} className="mt-2 w-full py-2 text-sm text-slate-300 disabled:opacity-40">Another amount</button>}
 
       <p className="mt-2 text-center text-[13px] text-[#D9C2FF]">
         {hasAccount ? "Givers receive the violet heart\u00a0♥" : "Add your email in Profile to receive the heart\u00a0♥"}
       </p>
 
       <button onClick={onLater} className="btn-ghost mt-5 w-full">Maybe later</button>
-      <p className="mt-3 text-center text-[11.5px] leading-relaxed text-slate-500">In Canadian dollars · one payment, never a subscription</p>
+      <p className="mt-3 text-center text-[11.5px] leading-relaxed text-slate-500">{monthly ? "In Canadian dollars · renews monthly until you cancel" : "In Canadian dollars · a single payment"}</p>
     </Panel>
   );
 }

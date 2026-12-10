@@ -31,7 +31,7 @@ function startMonthly(amount: MonthlyAmount, source: string) {
 /** "Support aSTARinUS": one-time or monthly gifts through Stripe Payment Links. */
 export function SupportView({ onClose, source }: { onClose: () => void; source: string }) {
   const ready = tipsReady();
-  const [monthly, setMonthly] = useState(false);
+  const [monthly, setMonthly] = useState(true);
   useEffect(() => { track("tip_modal_opened", { source, ready }); }, [source, ready]);
   const go = (amount: TipAmount | "custom") => startTip(amount, source);
   const portal = portalLink();
@@ -49,7 +49,7 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
       </div>
 
       <div role="group" aria-label="How often" className="mx-auto mt-6 flex w-fit rounded-full border border-white/10 bg-white/[0.04] p-1 text-[13.5px]">
-        {([false, true] as const).map((m) => (
+        {([true, false] as const).map((m) => (
           <button key={String(m)} aria-pressed={monthly === m} onClick={() => setMonthly(m)}
             className={`rounded-full px-5 py-1.5 transition ${monthly === m ? "bg-gold/[0.16] text-[#E8D5A8]" : "text-slate-400"}`}>
             {m ? "Monthly" : "Once"}

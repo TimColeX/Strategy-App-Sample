@@ -9,6 +9,10 @@
 | `install-poster-916.png` | 1080 × 1920 | The same for Stories, Reels and Status (clear space at the top and bottom for the app's own buttons) |
 | `install-poster.mp4` | 1080 × 1530, 15 s | The install poster with steps 1 to 4 lighting up in turn, then all together (WhatsApp Status, feed posts) |
 | `install-story-9x16.mp4` | 1080 × 1920, 15 s | The same for Stories, Reels and TikTok |
+| `scroll-poster.png` | 1080 × 1530 | Bible Scroll: "Scroll the Word, not the world." (print, or a picture post) |
+| `scroll-poster-916.png` | 1080 × 1920 | The same for Stories, Reels and Status |
+| `scroll-poster.mp4` | 1080 × 1530, 17 s | The Scroll poster with the middle phone playing a real recording of Psalm 23 (WhatsApp Status, feed posts) |
+| `scroll-story-9x16.mp4` | 1080 × 1920, 17 s | The same for Stories, Reels and TikTok |
 
 The QR code opens https://astarinus.com. The music is the app's own ambient track (`ambient.mp3`, first 18 seconds, faded in and out). The phone shows a screen recording of the app's Home sky for a sample person ("Grace").
 
@@ -26,4 +30,6 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 
 ## Bible Scroll poster
 
-`scroll-poster.png` (1080×1530): "Scroll the Word, not the world." Three real screens from the app (listening hands-free in John 1, a highlighted and loved Psalm 23 card, and the chapter-complete card), with the QR code to astarinus.com. Source: `source/scroll-poster.html` with `scroll-listen.jpg`, `scroll-like.jpg` and `scroll-done.jpg`; open it in a browser at 1080×1530 and screenshot to re-render.
+`scroll-poster.png` (1080×1530): "Scroll the Word, not the world." Three real screens from the app (listening hands-free in John 1, a highlighted and loved Psalm 23 card, and the chapter-complete card), with the QR code to astarinus.com. Source: `source/scroll-poster.html` with `scroll-listen.jpg`, `scroll-like.jpg` and `scroll-done.jpg`; render with `node source/scroll-render.cjs <page> <out.png> <1530|1920> [hide]` (it prints where the middle phone's screen sits; `hide` leaves out the star burst, for the video background). The 9:16 page is `source/scroll-poster-916.html`.
+
+The videos: the app's Bible → Scroll on Psalm 23 recorded with Playwright's `recordVideo` at 390 × 844 (double-tap highlight, like, swipe through the cards to the chapter-complete card; the recording sits in the top-left 390 × 844 of its 780 × 1688 frame, so crop it). ffmpeg scales it into the middle phone's screen through a rounded mask, holds the last frame 1.5 s, and adds 17.2 s of `ambient.mp3` from 0:04, faded in and out. The like counts and reading stats on screen are sample numbers.

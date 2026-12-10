@@ -9,6 +9,7 @@ import { restUrl, supabaseAnonKey } from "./supabase";
 export type EventName =
   | "tip_modal_opened"
   | "tip_checkout_started"
+  | "tip_portal_opened"
   | "tip_completed"
   | "tip_prompt_shown"
   | "tip_prompt_dismissed"

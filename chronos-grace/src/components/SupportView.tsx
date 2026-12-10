@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { TIP_AMOUNTS, tipLink, tipsReady, TipAmount } from "../lib/monetization";
+import { MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink, tipsReady, TipAmount, type MonthlyAmount } from "../lib/monetization";
 import { APP_NAME } from "../lib/brand";
 import { track } from "../lib/events";
 import { giftReceiptEmail, linkWithGiver, refreshGift, waitForGift } from "../lib/gifts";
@@ -20,11 +20,21 @@ function startTip(amount: TipAmount | "custom", source: string) {
   void linkWithGiver(url).then((u) => { window.location.href = u; });
 }
 
-/** "Support aSTARinUS": one-time tips through Stripe Payment Links. */
+/** Opens Stripe for a monthly gift (a subscription the giver can cancel in the portal). */
+function startMonthly(amount: MonthlyAmount, source: string) {
+  const url = monthlyLink(amount);
+  if (!url) return;
+  track("tip_checkout_started", { amount: `${amount}/month`, source });
+  void linkWithGiver(url).then((u) => { window.location.href = u; });
+}
+
+/** "Support aSTARinUS": one-time or monthly gifts through Stripe Payment Links. */
 export function SupportView({ onClose, source }: { onClose: () => void; source: string }) {
   const ready = tipsReady();
+  const [monthly, setMonthly] = useState(false);
   useEffect(() => { track("tip_modal_opened", { source, ready }); }, [source, ready]);
   const go = (amount: TipAmount | "custom") => startTip(amount, source);
+  const portal = portalLink();
 
   return (
     <Panel title={`Support ${APP_NAME}`} onClose={onClose}>
@@ -38,17 +48,43 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
         </p>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-2">
-        {TIP_AMOUNTS.map((a) => (
-          <button key={a} disabled={!tipLink(a)} onClick={() => go(a)}
-            className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-4 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
-            <span className="block text-[26px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+      <div role="group" aria-label="How often" className="mx-auto mt-6 flex w-fit rounded-full border border-white/10 bg-white/[0.04] p-1 text-[13.5px]">
+        {([false, true] as const).map((m) => (
+          <button key={String(m)} aria-pressed={monthly === m} onClick={() => setMonthly(m)}
+            className={`rounded-full px-5 py-1.5 transition ${monthly === m ? "bg-gold/[0.16] text-[#E8D5A8]" : "text-slate-400"}`}>
+            {m ? "Monthly" : "Once"}
           </button>
         ))}
       </div>
-      <button disabled={!tipLink("custom")} onClick={() => go("custom")} className="btn-ghost mt-2 w-full disabled:opacity-40">
-        Choose your own amount
-      </button>
+
+      {monthly ? (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {MONTHLY_AMOUNTS.map((a) => (
+              <button key={a} disabled={!monthlyLink(a)} onClick={() => startMonthly(a, source)}
+                className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-4 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
+                <span className="block text-[26px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+                <span className="mt-1.5 block text-[11px] tracking-wide text-slate-400">a month</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-center text-[13px] text-slate-400">Cancel any time with “Manage my monthly gift” below.</p>
+        </>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {TIP_AMOUNTS.map((a) => (
+              <button key={a} disabled={!tipLink(a)} onClick={() => go(a)}
+                className="rounded-2xl border border-gold/25 bg-gold/[0.06] py-4 text-center transition enabled:active:scale-[0.98] disabled:opacity-40">
+                <span className="block text-[26px] font-light leading-none text-[#E8D5A8] tabular-nums">${a}</span>
+              </button>
+            ))}
+          </div>
+          <button disabled={!tipLink("custom")} onClick={() => go("custom")} className="btn-ghost mt-2 w-full disabled:opacity-40">
+            Choose your own amount
+          </button>
+        </>
+      )}
 
       {!ready && (
         <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-center text-sm text-slate-400">
@@ -57,8 +93,14 @@ export function SupportView({ onClose, source }: { onClose: () => void; source: 
       )}
 
       <p className="mt-6 text-center text-xs leading-relaxed text-slate-500">
-        Amounts are in Canadian dollars. Each gift is a single payment, never a subscription. Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Tips support <CompanyLink />, the company behind {APP_NAME}, and aren't tax-deductible.
+        Amounts are in Canadian dollars. {monthly ? "A monthly gift renews each month until you cancel; Stripe emails a receipt each time." : "A one-time gift is a single payment, nothing more."} Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Gifts support <CompanyLink />, the company behind {APP_NAME}, and aren't tax-deductible.
       </p>
+      {portal && (
+        <a href={portal} target="_blank" rel="noopener noreferrer" onClick={() => track("tip_portal_opened", { source })}
+          className="mt-3 block text-center text-[13px] text-slate-300 underline decoration-white/20 underline-offset-4">
+          Manage my monthly gift
+        </a>
+      )}
     </Panel>
   );
 }

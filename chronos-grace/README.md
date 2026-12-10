@@ -132,6 +132,7 @@ One-time tips through **Stripe Payment Links**, with no backend. aSTARinUS is ow
 1. In the Stripe dashboard, create four Payment Links: **$5**, **$10**, **$25**, and one with **"Let customers choose what to pay"**.
 2. For each link, under **After payment**, choose **Don't show confirmation page** and redirect to `https://<your-domain>/#thank-you`.
 3. Add the URLs as Cloudflare Pages variables `VITE_STRIPE_TIP_5`, `VITE_STRIPE_TIP_10`, `VITE_STRIPE_TIP_25` and `VITE_STRIPE_TIP_CUSTOM`, then redeploy.
+   Monthly gifts: three recurring Payment Links (CAD 3/5/10 a month, `VITE_STRIPE_MONTHLY_3/5/10`) and the Stripe customer portal login link (`VITE_STRIPE_PORTAL`, shown as "Manage my monthly gift"). The first monthly payment comes through the same `checkout.session.completed` webhook, so monthly givers get the violet heart too.
 
 Until those are set, Settings → Support aSTARinUS says payments aren't connected yet, and the gentle prompt never appears.
 

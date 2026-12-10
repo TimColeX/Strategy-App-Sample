@@ -17,6 +17,10 @@ export const COMPANY_URL = "https://radarlade.com";
 export const TIP_AMOUNTS = [5, 10, 25] as const;
 export type TipAmount = (typeof TIP_AMOUNTS)[number];
 
+/** Monthly gifts (Stripe subscriptions), each cancellable any time in the portal. */
+export const MONTHLY_AMOUNTS = [3, 5, 10] as const;
+export type MonthlyAmount = (typeof MONTHLY_AMOUNTS)[number];
+
 export const MONETIZATION = {
   tips: {
     enabled: true,
@@ -30,6 +34,15 @@ export const MONETIZATION = {
       custom: (env.VITE_STRIPE_TIP_CUSTOM as string | undefined) || "https://buy.stripe.com/dRm7sD53F12h1sr1Fv2sM07",
     },
   },
+  monthly: {
+    links: {
+      3: (env.VITE_STRIPE_MONTHLY_3 as string | undefined) || "https://buy.stripe.com/dRm14f53FdP30on4RH2sM0a",
+      5: (env.VITE_STRIPE_MONTHLY_5 as string | undefined) || "https://buy.stripe.com/bJe00b8fRaCR3Azfwl2sM0b",
+      10: (env.VITE_STRIPE_MONTHLY_10 as string | undefined) || "https://buy.stripe.com/9B600b9jVcKZgnl6ZP2sM0c",
+    } as Record<MonthlyAmount, string>,
+    /** Stripe's customer portal: supporters sign in with their email to change or cancel. */
+    portal: (env.VITE_STRIPE_PORTAL as string | undefined) || "https://billing.stripe.com/p/login/8x214ffIj5ix8UT5VL2sM00",
+  },
   /** The gentle "Support aSTARinUS" card; its timing rules are in supportAsk.ts. */
   tipPrompt: { enabled: true },
 };
@@ -41,6 +54,10 @@ export const tipLink = (amount: TipAmount | "custom") => {
   const u = MONETIZATION.tips.links[amount];
   return u && /^https:\/\//.test(u) ? u : null;
 };
+
+const https = (u: string | undefined) => (u && /^https:\/\//.test(u) ? u : null);
+export const monthlyLink = (amount: MonthlyAmount) => https(MONETIZATION.monthly.links[amount]);
+export const portalLink = () => https(MONETIZATION.monthly.portal);
 
 // --- Gentle prompt pacing (per device) ---------------------------------------
 

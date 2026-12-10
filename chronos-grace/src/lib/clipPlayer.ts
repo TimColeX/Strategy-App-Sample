@@ -1,6 +1,7 @@
 import { clipFingerprint, clipUrl, AUDIO_BASE, type VoiceConfig } from "./clips";
 import type { VoiceGender } from "./voice";
 import { awayCount, closeQuietly, isIOS, silenceUrl, stale, trackMedia, wakeAudioSession } from "./audioWake";
+import { ambient, AMBIENT } from "./ambient";
 
 /**
  * Plays a blessing from the recorded clip library: every piece is fetched
@@ -14,6 +15,10 @@ import { awayCount, closeQuietly, isIOS, silenceUrl, stale, trackMedia, wakeAudi
  * the sound, iPhone can keep Web Audio silent for the page however often it's
  * rebuilt, while media elements (the Bible reading, songs) keep working. The
  * stars still pulse with the voice, from its loudness measured beforehand.
+ * iPhone won't let a page turn the music down, so the music pauses under the
+ * blessing; to keep it softly underneath (as on other phones), a short copy of
+ * the soundtrack (ambient-bed.mp3) is mixed into the joined file at the same
+ * low level. If that copy can't load, the blessing plays as before, voice only.
  */
 const mediaMode = isIOS();
 let voice: HTMLAudioElement | null = null;
@@ -61,20 +66,39 @@ async function fetchWithTimeout(url: string, ms: number) {
   try { return await fetch(url, { signal: ac.signal }); } finally { clearTimeout(t); }
 }
 
+/** iPhone: the soundtrack bed mixed under a blessing, once loaded (null until then, or if it can't load). */
+let bed: AudioBuffer | null = null;
+let bedLoading: Promise<AudioBuffer | null> | null = null;
+function loadBed(): Promise<AudioBuffer | null> {
+  if (bed) return Promise.resolve(bed);
+  const ac = decoder();
+  if (!ac) return Promise.resolve(null);
+  bedLoading ??= fetchWithTimeout(`${AUDIO_BASE}/ambient-bed.mp3`, 10000)
+    .then((r) => { if (!r.ok) throw new Error(`bed ${r.status}`); return r.arrayBuffer(); })
+    .then((d) => new Promise<AudioBuffer>((ok, fail) => ac.decodeAudioData(d, ok, fail)))
+    .then((b) => (bed = b), () => null)
+    .finally(() => { bedLoading = null; }); // a failed load is tried again next time
+  return bedLoading;
+}
+
 /** Decoded audio for every piece, or null if the library doesn't have them all. */
 export async function loadClips(texts: string[], gender: VoiceGender, timeoutMs = 8000): Promise<AudioBuffer[] | null> {
+  // iPhone with the music on: fetch the soundtrack bed alongside the voice (never holding it up for long).
+  const bedReady = mediaMode && ambient.enabled ? loadBed() : null;
   const v = await loadVoices();
   const ac = mediaMode ? decoder() : ctx;
   if (!v || !ac) return null;
   const voice = gender === "male" ? v.male : v.female;
   if (!voice) return null;
   try {
-    return await Promise.all(texts.map(async (t) => {
+    const clips = await Promise.all(texts.map(async (t) => {
       const res = await fetchWithTimeout(clipUrl(await clipFingerprint(t, v.model, voice)), timeoutMs);
       if (!res.ok) throw new Error(`missing ${res.status}`);
       const data = await res.arrayBuffer();
       return new Promise<AudioBuffer>((ok, fail) => ac.decodeAudioData(data, ok, fail));
     }));
+    if (bedReady) await Promise.race([bedReady, new Promise((r) => setTimeout(r, 1500))]);
+    return clips;
   } catch {
     return null;
   }
@@ -92,8 +116,12 @@ function decoder(): BaseAudioContext | null {
   return offline;
 }
 
-/** One mono 16-bit WAV of all the pieces with the same gaps, plus its loudness every `hop` samples. */
-export function joinClips(buffers: AudioBuffer[], gap = GAP, lead = 0.1) {
+/**
+ * One mono 16-bit WAV of all the pieces with the same gaps, plus the voice's loudness every
+ * `hop` samples. With `music`, that track is mixed in underneath at `level`, fading in over
+ * the first second and out over the last 1.5 (the stars still follow the voice alone).
+ */
+export function joinClips(buffers: AudioBuffer[], gap = GAP, lead = 0.1, music?: { buf: AudioBuffer; level: number } | null) {
   const sr = buffers[0].sampleRate;
   const lens = buffers.map((b) => b.length);
   const total = Math.round(lead * sr) + lens.reduce((a, b) => a + b, 0) + Math.round(gap * sr) * (buffers.length - 1);
@@ -111,6 +139,15 @@ export function joinClips(buffers: AudioBuffer[], gap = GAP, lead = 0.1) {
     for (let j = k * hop; j < Math.min(total, (k + 1) * hop); j++) { sum += pcm[j] * pcm[j]; n++; }
     env[k] = Math.min(1, Math.sqrt(sum / Math.max(1, n)) * 4);
   }
+  if (music && music.buf.sampleRate === sr && music.buf.length >= sr) {
+    const m = music.buf.getChannelData(0), fadeIn = sr, fadeOut = Math.round(sr * 1.5);
+    for (let j = 0; j < total; j++) {
+      let g = music.level;
+      if (j < fadeIn) g *= j / fadeIn;
+      if (total - j < fadeOut) g *= (total - j) / fadeOut;
+      pcm[j] += m[j % m.length] * g;
+    }
+  }
   const buf = new ArrayBuffer(44 + total * 2), v = new DataView(buf);
   const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
   str(0, "RIFF"); v.setUint32(4, 36 + total * 2, true); str(8, "WAVE"); str(12, "fmt ");
@@ -123,7 +160,8 @@ export function joinClips(buffers: AudioBuffer[], gap = GAP, lead = 0.1) {
 
 /** iPhone: play the joined blessing through the voice's <audio> element. */
 function playThroughElement(buffers: AudioBuffer[], pulse: { current: number }, onEnd: () => void): () => void {
-  const { wav, env, hop, sr } = joinClips(buffers);
+  const music = bed && ambient.enabled ? { buf: bed, level: AMBIENT.volume * AMBIENT.duckTo } : null; // the same level as other phones
+  const { wav, env, hop, sr } = joinClips(buffers, GAP, 0.1, music);
   const url = URL.createObjectURL(wav);
   const v = voiceEl();
   let raf = 0, done = false;

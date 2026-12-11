@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ambient } from "./ambient";
 import { primeChime } from "./chime";
+import { primeBibleMusic } from "./bibleMusic";
 
 /** Ambient sound state for React; also wires the first-tap unlock once. */
 export function useAmbient() {
@@ -9,7 +10,7 @@ export function useAmbient() {
     // iPhone grants sound on a touch's end (touchend/click), not its start. Keep
     // listening: iPhone can suspend web audio (a call, another app), and a tap wakes it.
     const events = ["touchend", "click", "keydown"] as const;
-    const unlock = () => { if (!ambient.awake) ambient.unlock(); primeChime(); }; // primeChime: iPhone only, once
+    const unlock = () => { if (!ambient.awake) ambient.unlock(); primeChime(); primeBibleMusic(); }; // iPhone only, once each
     events.forEach((e) => window.addEventListener(e, unlock, true));
     return () => events.forEach((e) => window.removeEventListener(e, unlock, true));
   }, []);

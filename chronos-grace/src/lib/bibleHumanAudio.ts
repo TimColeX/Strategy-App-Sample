@@ -1,6 +1,7 @@
 import { getVoiceGender } from "./voice";
 import { keepChapterAudio, prepareChapterAudio } from "./bibleAudioCache";
 import { trackMedia } from "./audioWake";
+import { bibleReading } from "./bibleMusic";
 
 /**
  * Human narration of a whole chapter (BSB, from openbible.com via AO Lab's
@@ -24,7 +25,16 @@ export const setReadingRate = (r: number) => setLiveRate?.(r);
  */
 let player: HTMLAudioElement | null = null;
 let current = 0; // which reading owns the player (so a stale stop can't end the next chapter)
-const el = () => { if (!player) { player = new Audio(); trackMedia(player); } return player; };
+const el = () => {
+  if (!player) {
+    player = new Audio(); trackMedia(player);
+    // TEST, iPhone only and off unless switched on (lib/bibleMusic.ts): soft music under the reading.
+    player.addEventListener("playing", () => bibleReading(true));
+    player.addEventListener("pause", () => bibleReading(false));
+    player.addEventListener("ended", () => bibleReading(false));
+  }
+  return player;
+};
 /** Where listening was paused, so pressing play again carries on from there (not the top). */
 let resumePoint: { url: string; time: number } | null = null;
 

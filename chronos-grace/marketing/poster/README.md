@@ -23,7 +23,7 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 
 ## Bless, Read, Worship (A4)
 
-`print/bless-read-worship-A4.pdf` (and a 2480 × 3508 PNG): night sky over cream, three phones (Home with a shooting star, Bible Scroll, Songs playing), three numbered steps each with a short KJV verse (Numbers 6:24, Psalm 119:105, Psalm 96:1), and Psalm 90:12 with the wordmark and QR code at the bottom. Source: `source/bless-read-worship-A4.html` (1240 × 1754; render at twice the size for print).
+`print/bless-read-worship-A4.pdf` (and a 2480 × 3508 PNG): night sky over cream, three phones (Home with a shooting star, Bible Scroll, Songs playing), three numbered steps each with a short KJV verse (Numbers 6:24, Psalm 119:105, Psalm 96:1), and Psalm 90:12 with the wordmark and QR code at the bottom. Source: `source/bless-read-worship-A4.html` (1240 × 1754; render at twice the size for print). The Story version is `bless-read-worship-916.png` (1080 × 1920, from `source/bless-read-worship-916.html`): the same poster with clear space at the top and bottom for the app's own buttons.
 
 ## All-in-one A4 poster
 

@@ -5,6 +5,7 @@
 | `astarinus-poster.mp4` | 1080 × 1530, 18 s | WhatsApp Status, Instagram and Facebook feed posts |
 | `astarinus-story-9x16.mp4` | 1080 × 1920, 18 s | Instagram Stories and Reels, TikTok |
 | `astarinus-poster.png` | 1080 × 1530 | The still poster (print, or a picture post) |
+| `astarinus-poster-916.png` | 1080 × 1920 | The same still for Stories, Reels and Status |
 | `install-poster.png` | 1080 × 1530 | How to add aSTARinUS to the Home Screen, step by step for iPhone and Android (print, or a picture post) |
 | `install-poster-916.png` | 1080 × 1920 | The same for Stories, Reels and Status (clear space at the top and bottom for the app's own buttons) |
 | `install-poster.mp4` | 1080 × 1530, 15 s | The install poster with steps 1 to 4 lighting up in turn, then all together (WhatsApp Status, feed posts) |
@@ -15,6 +16,10 @@
 | `scroll-story-9x16.mp4` | 1080 × 1920, 17 s | The same for Stories, Reels and TikTok |
 
 The QR code opens https://astarinus.com. The music is the app's own ambient track (`ambient.mp3`, first 18 seconds, faded in and out). The phone shows a screen recording of the app's Home sky for a sample person ("Grace").
+
+## The gold band (since 11 December 2026)
+
+Every still poster opens with a gold band: the app icon and **A BIBLE AND PRAYER WEB APP**. In the pages it is `.bp-band`; the rest of the poster sits in `.stage`, scaled down slightly (about 94% on the 1530 pages, 91% on the 9:16 pages) so nothing overlaps. On the 9:16 pages the band sits below the clear space kept for the app's own buttons. The Home screenshot (`source/home.png`) was retaken with the Songs tab. The videos (`.mp4`) were made before the band and the new screenshot, so they don't have them yet.
 
 ## Remaking them
 

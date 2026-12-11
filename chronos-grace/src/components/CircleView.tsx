@@ -329,9 +329,10 @@ export function CircleView({
   };
   const resend = async (m: CircleMember) => {
     try {
-      const inv = await createCircleInvite(inviterName, m.name);
-      onChange(members.map((x) => (x.id === m.id ? { ...x, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } } : x)));
-      await shareInvite(inviterName, m.name, inv.id);
+      const shareMine = m.invite?.shareMine !== false && !!myBirthDate; // a new link keeps the both-ways choice
+      const inv = await createCircleInvite(inviterName, m.name, { inviterBirth: shareMine ? myBirthDate : null });
+      onChange(members.map((x) => (x.id === m.id ? { ...x, invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at, shareMine } } : x)));
+      await shareInvite(inviterName, m.name, inv.id, shareMine);
     } catch { flash("Couldn't create the invite. Please try again online."); }
   };
 
@@ -571,7 +572,7 @@ export function CircleView({
         )}
         {sheet?.kind === "invite" && (
           <Panel key="invite" title="Invite to your Circle" onClose={() => setSheet(null)}>
-            <InviteForm inviterName={inviterName} flash={flash}
+            <InviteForm inviterName={inviterName} myBirthDate={myBirthDate} flash={flash}
               already={(name) => { const m = members.find((x) => norm(x.name) === norm(name) && x.invite?.state === "shared"); return m?.name ?? null; }} initialName={sheet.name} initialGroup={sheet.group} onCancel={() => setSheet(null)}
               onCreated={(added) => {
                 onChange([...members, ...added]); setSheet(null);
@@ -878,12 +879,14 @@ function RowAction({ row, onBless, onResend }: { row: Row; onBless: (m: CircleMe
   );
 }
 
-async function shareInvite(inviterName: string, friendName: string, id: string) {
+async function shareInvite(inviterName: string, friendName: string, id: string, both = false) {
   const link = circleInviteLink(id);
   const who = inviterName || "A friend";
-  const text =
-    `${friendName}, ${who} would love to add you to their Circle on ${APP_NAME} ✨ so they can celebrate your special days. ` +
-    `It's just between you two: only your birthday's day and month are shared, never the year. Leave any time.\n${link}`;
+  const text = both
+    ? `${friendName}, ${who} would love to connect with you on ${APP_NAME} ✨ so you can celebrate each other's special days. ` +
+      `It's just between you two: only your birthdays' day and month are shared, never the year. Leave any time.\n${link}`
+    : `${friendName}, ${who} would love to add you to their Circle on ${APP_NAME} ✨ so they can celebrate your special days. ` +
+      `It's just between you two: only your birthday's day and month are shared, never the year. Leave any time.\n${link}`;
   if ("share" in navigator) {
     try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
   }
@@ -892,13 +895,15 @@ async function shareInvite(inviterName: string, friendName: string, id: string) 
 
 interface Draft { key: number; name: string; relation: string; group?: CircleGroup }
 
-function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCancel, flash, already }: {
-  inviterName: string; initialName?: string; initialGroup?: CircleGroup; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
+function InviteForm({ inviterName, myBirthDate, initialName, initialGroup, onCreated, onCancel, flash, already }: {
+  inviterName: string; myBirthDate?: string; initialName?: string; initialGroup?: CircleGroup; onCreated: (m: CircleMember[]) => void; onCancel: () => void; flash: (msg: string) => void;
   /** The name of someone with this name who already joined your Circle, if any. */
   already?: (name: string) => string | null;
 }) {
   const [people, setPeople] = useState<Draft[]>([{ key: 0, name: initialName ?? "", relation: "", group: initialGroup }]);
   const [busy, setBusy] = useState(false);
+  // Both ways in one step: they see your birthday too (day and month), so they needn't invite you back.
+  const [shareMine, setShareMine] = useState(!!myBirthDate);
   const set = (key: number, patch: Partial<Draft>) => setPeople((p) => p.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -908,10 +913,11 @@ function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCance
     setBusy(true);
     try {
       // One link per person, so each one agrees to share for themselves.
-      const made = await Promise.all(list.map(async (d) => ({ d, inv: await createCircleInvite(inviterName, d.name) })));
-      onCreated(made.map(({ d, inv }) => ({ id: crypto.randomUUID?.() ?? `${Date.now()}-${d.key}`, name: d.name, relation: d.relation, group: d.group ?? guessGroup(d.relation) ?? "other", invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at } })));
-      if (made.length === 1) await shareInvite(inviterName, made[0].d.name, made[0].inv.id);
-      else await shareGroupInvite(inviterName, made.map(({ d, inv }) => ({ name: d.name, id: inv.id })));
+      const mine = shareMine && myBirthDate ? myBirthDate : null;
+      const made = await Promise.all(list.map(async (d) => ({ d, inv: await createCircleInvite(inviterName, d.name, { inviterBirth: mine }) })));
+      onCreated(made.map(({ d, inv }) => ({ id: crypto.randomUUID?.() ?? `${Date.now()}-${d.key}`, name: d.name, relation: d.relation, group: d.group ?? guessGroup(d.relation) ?? "other", invite: { id: inv.id, state: "pending", expiresAt: inv.expires_at, shareMine: !!mine } })));
+      if (made.length === 1) await shareInvite(inviterName, made[0].d.name, made[0].inv.id, !!mine);
+      else await shareGroupInvite(inviterName, made.map(({ d, inv }) => ({ name: d.name, id: inv.id })), !!mine);
     } catch {
       flash("Couldn't create the invites. Please try again online.");
     } finally {
@@ -920,7 +926,7 @@ function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCance
   };
   return (
     <form onSubmit={submit} className="min-w-0 space-y-5">
-      <p className="text-sm text-slate-300">Each person gets their own private link to join your Circle, just between you and them. You'll see only their birthday's day and month, and you'll be told on their milestone days.</p>
+      <p className="text-sm text-slate-300">Each person gets their own private link, just between you and them. {shareMine ? "When they join, you can see each other's birthdays (day and month only) and be told on each other's milestone days." : "You'll see only their birthday's day and month, and you'll be told on their milestone days."}</p>
       {people.map((d, i) => (
         <div key={d.key} className={`space-y-3 ${i ? "border-t border-white/5 pt-4" : ""}`}>
           <div className="flex items-end gap-2">
@@ -952,6 +958,12 @@ function InviteForm({ inviterName, initialName, initialGroup, onCreated, onCance
           + Add another person
         </button>
       )}
+      {myBirthDate && (
+        <label className="flex items-start gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-3.5 py-3 text-[13.5px] text-slate-200">
+          <input type="checkbox" checked={shareMine} onChange={(e) => setShareMine(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#F5B041]" />
+          <span><b className="font-semibold text-star">Let them see my birthday too</b><span className="block text-[12px] leading-snug text-slate-400">So you can connect both ways in one step. Day and month only, never the year.</span></span>
+        </label>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} className={twinGhost}>Cancel</button>
         <button className={twinPrimary} disabled={busy}>{busy ? "Creating…" : people.filter((d) => d.name.trim()).length > 1 ? "Create & send links" : "Create & send link"}</button>
@@ -968,11 +980,13 @@ async function shareText(text: string) {
 }
 
 /** One message for a family group, with a separate private link for each person. */
-async function shareGroupInvite(inviterName: string, people: { name: string; id: string }[]) {
+async function shareGroupInvite(inviterName: string, people: { name: string; id: string }[], both = false) {
   const who = inviterName || "A friend";
   const text =
     `${who} would love to celebrate each of you on ${APP_NAME}. ` +
-    `Please tap your own link to add your birthday privately: ${who} will only see the month and day, never the year, ` +
+    (both
+      ? `Please tap your own link to connect: you'll see each other's birthdays, the month and day only, never the year, `
+      : `Please tap your own link to add your birthday privately: ${who} will only see the month and day, never the year, `) +
     `and you can remove it at any time.\n\n` +
     people.map((p) => `${p.name}: ${circleInviteLink(p.id)}`).join("\n");
   await shareText(text);

@@ -31,6 +31,70 @@ function rememberInviteBack(name: string) {
   try { localStorage.setItem(INVITE_BACK_KEY, name); } catch { /* private mode: they can invite by hand */ }
 }
 
+type BackResult = { token: string; back_invite: string | null; back_month: number | null; back_day: number | null; already?: boolean };
+
+/**
+ * After a both-ways join: put the person who invited you in this phone's Circle (or link the
+ * entry already there by name), never adding anyone twice. Returns the name they're listed as,
+ * if they were already in your Circle.
+ */
+function addInviterToCircle(who: string, r: BackResult): { added: boolean; already?: string } {
+  if (!r.back_invite || !r.back_month || !r.back_day) return { added: false };
+  const circle = loadCircle();
+  const invite = { id: r.back_invite, state: "shared" as const, month: r.back_month, day: r.back_day, connect: true };
+  const norm = (x: string) => x.trim().toLowerCase();
+  const linked = circle.find((m) => m.invite?.id === r.back_invite);
+  const same = linked ?? circle.find((m) => !m.invite && norm(m.name) === norm(who));
+  if (!linked) {
+    const next: CircleMember[] = same ? circle.map((m) => (m === same ? { ...m, invite } : m))
+      : [...circle, { id: crypto.randomUUID?.() ?? `c-${Date.now()}`, name: who, relation: "", group: "other", invite }];
+    saveCircle(next);
+    try { localStorage.setItem(CIRCLE_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+  }
+  return { added: true, already: r.already ? (linked?.name ?? same?.name ?? who) : undefined };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Why a join didn't go through, in plain words. */
+function joinError(e: unknown) {
+  const m = String((e as { message?: string })?.message ?? e);
+  if (/own_invite/.test(m)) return "This is your own invitation link. Send it to the person you invited.";
+  return "That didn't go through. The link may have expired or already been used.";
+}
+
+/**
+ * For people who already use aSTARinUS. iPhone opens links in the browser, which can't see
+ * the Home Screen app, so signing in is how the invite reaches the app they actually use.
+ */
+function SignInBox({ who, onSignIn }: { who: string; onSignIn: () => void }) {
+  const [help, setHelp] = useState(false);
+  return (
+    <div className="rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-200"><b className="font-semibold text-star">Use {APP_NAME} from your Home Screen?</b><span className="block text-[12px] text-slate-400">Sign in with your email so {who} appears there.</span></p>
+        <button type="button" onClick={onSignIn} className="h-10 shrink-0 rounded-full bg-gold px-4 text-[13.5px] font-semibold text-[#0B0F1C]">Sign in</button>
+      </div>
+      <button type="button" onClick={() => setHelp((h) => !h)} className="mt-2 text-[12px] text-slate-400 underline underline-offset-2" aria-expanded={help}>No email on your account?</button>
+      {help && (
+        <p className="mt-1.5 text-[12px] leading-relaxed text-slate-400">
+          Open {APP_NAME} from your Home Screen, go to <b className="font-medium text-slate-200">Profile</b> and add your email, then come back to this link and sign in. Or simply join below: {who} will see your birthday, and you can add {who} in your app later.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** "You'll see Tim's birthday too": shown when the invite connects both ways. */
+function BothWaysLine({ who }: { who: string }) {
+  return (
+    <p className="flex gap-2.5 rounded-2xl border border-gold/30 bg-gold/[0.07] px-3.5 py-3 text-[13.5px] leading-relaxed text-slate-200">
+      <span aria-hidden className="text-gold">✦</span>
+      <span><b className="font-semibold text-star">You'll see {who}'s birthday too</b> (day and month), so you'll be in each other's Circle. You can remove {who} any time.</span>
+    </p>
+  );
+}
+
 /** Page a friend opens from a Circle invite: add their birthday privately. No app or sign-in needed. */
 export function GuestCircleInvite({ id }: { id: string }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof getCircleInvite>> | "loading" | "error">("loading");
@@ -45,6 +109,8 @@ export function GuestCircleInvite({ id }: { id: string }) {
   const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
   const [sharedAsMe, setSharedAsMe] = useState(false);
+  /** Joined both ways: what to show next. */
+  const [both, setBoth] = useState<{ token: string; month: number | null; day: number | null; already?: string; newApp: boolean } | null>(null);
 
   useEffect(() => {
     if (!cloudEnabled) { setInfo("error"); return; }
@@ -53,6 +119,41 @@ export function GuestCircleInvite({ id }: { id: string }) {
 
   if (info === "loading") return <Shell><p className="text-center text-slate-400">Opening invitation…</p></Shell>;
   if (info === "error" || info === null) return <Shell><p className="text-center text-slate-400">This invitation link isn't valid.</p></Shell>;
+
+  if (both) {
+    const who = info.inviter_name;
+    const link = removalLink(both.token);
+    const me2 = (() => { try { return loadProfile(); } catch { return null; } })();
+    const born = me2 ? parseISODate(me2.birthDate) : null;
+    return (
+      <Shell>
+        <div className="text-center">
+          <p className="text-[13px] text-gold">✦ Connected</p>
+          <h1 className="mt-2 font-serif text-[32px] leading-tight text-star">You and {who} are connected</h1>
+          <p className="mt-3 text-slate-400">{both.already ? `${both.already} was already in your Circle, so nobody was added twice. Now you're in ${who}'s too.` : "You're in each other's Circle: you'll both see each other's birthdays and milestone days, and can read the Bible together."}</p>
+        </div>
+        {both.month && both.day && (
+          <div className="mt-7 flex items-center gap-3 rounded-3xl border border-gold/25 bg-gold/[0.06] p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#6EA8FF]/[0.18] font-semibold text-[#BFD5FF]">{who.trim().charAt(0).toUpperCase()}</span>
+            <div className="min-w-0"><p className="truncate text-[15px] font-semibold text-slate-100">{both.already ?? who}</p><p className="text-[12.5px] text-slate-400">Birthday · {both.day} {MONTHS[both.month - 1]} · in your Circle</p></div>
+          </div>
+        )}
+        {both.newApp && me2 && born && (
+          <div className="mt-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4 text-center">
+            <p className="text-[11px] tracking-[0.24em] text-gold">YOUR {APP_NAME} IS READY</p>
+            <p className="mt-1 font-serif text-[22px] text-star">{me2.name} · born {born.d} {MONTHS[born.m - 1]} {born.y}</p>
+            <p className="mt-1 text-[12.5px] text-slate-400">Every day you've lived is a star. You can change your details any time in Profile.</p>
+          </div>
+        )}
+        <a href={both.newApp ? location.pathname : `${location.pathname}#/circle`} className="btn-primary mt-6 flex w-full items-center justify-center">{both.newApp ? `Open my ${APP_NAME}` : "Open my Circle"}</a>
+        <p className="mt-5 text-center text-[12px] leading-relaxed text-slate-500">
+          Changed your mind later? Keep{" "}
+          <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* ignore */ } }} className="text-slate-300 underline underline-offset-2">{copied ? "the link (copied)" : "your private link"}</button>{" "}
+          to remove your birthday.
+        </p>
+      </Shell>
+    );
+  }
 
   if (token) {
     const link = removalLink(token);
@@ -104,9 +205,23 @@ export function GuestCircleInvite({ id }: { id: string }) {
     );
   }
 
+  // The person who invited shared their birthday too: joining connects both ways in one step.
+  const bothWays = !!info.can_add_back;
+  const joinBoth = async (birth: string, myName: string, newApp: boolean) => {
+    const r = await acceptConnect(id, birth, true, myName);
+    if (newApp) saveProfile({ name: myName, birthDate: birth, inclusiveCount: false }); // their aSTARinUS, ready to open
+    const { already } = addInviterToCircle(info.inviter_name, r);
+    setBoth({ token: r.token, month: r.back_month, day: r.back_day, already, newApp });
+  };
   const share = async (birth: string, asMe: boolean) => {
     if (!agree) return setErr("Please tick the box to agree to share.");
     setErr(""); setBusy(true);
+    if (bothWays && asMe && me) {
+      try { await joinBoth(birth, me.name || info.invitee_name, false); }
+      catch (e) { setErr(joinError(e)); }
+      finally { setBusy(false); }
+      return;
+    }
     try {
       const t = await acceptCircleInvite(id, birth, asMe);
       // Already uses the app: put the inviter in their Circle (it syncs to the Home Screen app).
@@ -120,7 +235,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
       }
       setToken(t);
     }
-    catch { setErr("That didn't go through. The link may have expired or already been used."); }
+    catch (e) { setErr(joinError(e)); }
     finally { setBusy(false); }
   };
   const signedIn = async () => {
@@ -135,8 +250,9 @@ export function GuestCircleInvite({ id }: { id: string }) {
     if (!b || toUTCDay(b) > toUTCDay(localToday())) return setErr("Please choose a valid birth date.");
     if (!agree) return setErr("Please tick the box to agree to share.");
     setErr(""); setBusy(true);
-    try { setToken(await acceptCircleInvite(id, date)); }
-    catch { setErr("That didn't go through. The link may have expired or already been used."); }
+    // Someone new to aSTARinUS (nobody on this phone yet): both ways, and their app set up with this birthday.
+    try { if (bothWays && !me) await joinBoth(date, info.invitee_name, true); else setToken(await acceptCircleInvite(id, date)); }
+    catch (e) { setErr(joinError(e)); }
     finally { setBusy(false); }
   };
 
@@ -168,6 +284,7 @@ export function GuestCircleInvite({ id }: { id: string }) {
             <p className="mt-1 font-serif text-[26px] text-star">Birthday · {pretty}</p>
           </div>
           {promise}
+          {bothWays && <BothWaysLine who={info.inviter_name} />}
           {agreeBox}
           {err && <p className="text-sm text-amber">{err}</p>}
           <button onClick={() => void share(me.birthDate, true)} className="btn-primary w-full" disabled={busy}>{busy ? "Joining…" : `Join ${info.inviter_name}'s Circle`}</button>
@@ -206,17 +323,22 @@ export function GuestCircleInvite({ id }: { id: string }) {
         <h1 className="mt-2 text-center font-serif text-[36px] leading-tight text-star">Join {info.inviter_name}'s Circle</h1>
         <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">Just between you two. No one else sees you.</p>
         <div className="glass mt-8 space-y-4 rounded-3xl p-5">
-          {accountsAvailable() && !me && (
-          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
-            <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-200"><b className="font-semibold text-star">Already use {APP_NAME}?</b><span className="block text-[12px] text-slate-400">Sign in so it's linked to your app</span></p>
-            <button type="button" onClick={() => { setMode("email"); setErr(""); }} className="h-10 shrink-0 rounded-full bg-gold px-4 text-[13.5px] font-semibold text-[#0B0F1C]">Sign in</button>
-          </div>)}
-          <ul className="space-y-2 text-sm leading-relaxed text-slate-300">
-            <li>✦ {info.inviter_name} will see only your birthday's <b className="font-medium text-star">month and day</b>, never the year.</li>
-            <li>✦ They'll be told when you reach a <b className="font-medium text-star">milestone day</b> in your life, so they can send you wishes. Your age and day count stay private.</li>
-            <li>✦ You can remove it at any time.</li>
-          </ul>
+          {accountsAvailable() && !me && <SignInBox who={info.inviter_name} onSignIn={() => { setMode("email"); setErr(""); }} />}
+          {bothWays && !me ? (
+            <ul className="space-y-2 text-sm leading-relaxed text-slate-300">
+              <li>✦ Day and month only, <b className="font-medium text-star">never the year</b>. Your age and day count stay private.</li>
+              <li>✦ You'll each be told on the other's <b className="font-medium text-star">milestone days</b>, so you can send wishes.</li>
+              <li>✦ You can stop sharing at any time.</li>
+            </ul>
+          ) : (
+            <ul className="space-y-2 text-sm leading-relaxed text-slate-300">
+              <li>✦ {info.inviter_name} will see only your birthday's <b className="font-medium text-star">month and day</b>, never the year.</li>
+              <li>✦ They'll be told when you reach a <b className="font-medium text-star">milestone day</b> in your life, so they can send you wishes. Your age and day count stay private.</li>
+              <li>✦ You can remove it at any time.</li>
+            </ul>
+          )}
           <DateField blank value={date} onChange={(v) => { setDate(v); setErr(""); }} label="Your birth date" />
+          {bothWays && !me && <BothWaysLine who={info.inviter_name} />}
           <label className="flex items-start gap-3 text-sm text-slate-300">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#F5B041]" />
             <span>I agree to share this with {info.inviter_name} as described (<a href="/privacy/" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>).</span>
@@ -447,11 +569,7 @@ function ConnectInvite({ id, info, me: meAtStart }: { id: string; info: InviteIn
       <h1 className="mt-2 text-center font-serif text-[34px] leading-tight text-star">Connect with {who}</h1>
       <p className="mt-3 text-center text-sm leading-relaxed text-slate-400">Just the two of you: celebrate each other's special days and read the Bible together.</p>
       <div className="glass mt-7 space-y-4 rounded-3xl p-5">
-        {!me && accountsAvailable() && (
-          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] px-4 py-3">
-            <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-200"><b className="font-semibold text-star">Already use {APP_NAME}?</b><span className="block text-[12px] text-slate-400">Sign in so it's linked to your app</span></p>
-            <button type="button" onClick={() => { setSignIn("email"); setErr(""); }} className="h-10 shrink-0 rounded-full bg-gold px-4 text-[13.5px] font-semibold text-[#0B0F1C]">Sign in</button>
-          </div>)}
+        {!me && accountsAvailable() && <SignInBox who={who} onSignIn={() => { setSignIn("email"); setErr(""); }} />}
         {useMine && me ? (
           <div>
             <p className="label">Your birthday <span className="normal-case tracking-normal text-slate-500">(to join)</span></p>

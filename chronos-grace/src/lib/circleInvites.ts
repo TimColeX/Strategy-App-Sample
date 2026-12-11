@@ -18,16 +18,18 @@ export function circleInviteLink(id: string) {
 
 /**
  * A one-use link. With `connect`, it's for someone you added yourself: `yearHint` is the
- * year you typed (never shown to them; the server only says whether it matches theirs),
- * and `inviterBirth`, when given, lets them add you to their Circle too.
+ * year you typed (never shown to them; the server only says whether it matches theirs).
+ * `inviterBirth`, when given (any invite), lets them add you to their Circle in the same
+ * step, so you're connected both ways (they only ever see its month and day).
  */
-export async function createCircleInvite(inviterName: string, inviteeName: string, opts?: { connect: true; yearHint?: number; inviterBirth?: string | null }) {
+export async function createCircleInvite(inviterName: string, inviteeName: string, opts?: { connect?: boolean; yearHint?: number; inviterBirth?: string | null }) {
   const sb = need();
   await ensureSession();
   const { data, error } = await sb
     .from("circle_invites")
     .insert({ inviter_name: inviterName || "A friend", invitee_name: inviteeName,
-      ...(opts ? { connect: true, year_hint: opts.yearHint ?? null, inviter_birth: opts.inviterBirth ?? null } : {}) })
+      ...(opts?.connect ? { connect: true, year_hint: opts.yearHint ?? null } : {}),
+      ...(opts?.inviterBirth ? { inviter_birth: opts.inviterBirth } : {}) })
     .select("id, expires_at")
     .single();
   if (error) throw error;

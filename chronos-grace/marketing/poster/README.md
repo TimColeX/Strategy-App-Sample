@@ -21,6 +21,10 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 
 `print/` has each poster on its own, ready to print: `*-A4.pdf` (A4, one poster per page) and `*-print.png` (2160 × 3060, twice the normal size, for print shops).
 
+## Bless, Read, Worship (A4)
+
+`print/bless-read-worship-A4.pdf` (and a 2480 × 3508 PNG): night sky over cream, three phones (Home with a shooting star, Bible Scroll, Songs playing), three numbered steps each with a short KJV verse (Numbers 6:24, Psalm 119:105, Psalm 96:1), and Psalm 90:12 with the wordmark and QR code at the bottom. Source: `source/bless-read-worship-A4.html` (1240 × 1754; render at twice the size for print).
+
 ## All-in-one A4 poster
 
 `print/all-in-one-A4.pdf` puts the three posters on one A4 page: "Every day you've lived" with the Home phone, "Scroll the Word" with its three phones, and one panel with the QR code, astarinus.com and the iPhone and Android Home Screen steps (said once, not three times). Source: `source/all-in-one-A4.html` (1240 × 1754, rendered at twice the size). The Scroll phone screenshots (`scroll-*.jpg`) were retaken on 11 December 2026 with the current Bible top bar, and the Scroll posters and videos rebuilt with them.

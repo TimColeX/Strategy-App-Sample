@@ -21,9 +21,9 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 
 `print/` has each poster on its own, ready to print: `*-A4.pdf` (A4, one poster per page) and `*-print.png` (2160 × 3060, twice the normal size, for print shops).
 
-## Bless, Read, Worship (A4)
+## Pray, Read, Worship (A4 and Story)
 
-`print/bless-read-worship-A4.pdf` (and a 2480 × 3508 PNG): night sky over cream, three phones (Home with a shooting star, Bible Scroll, Songs playing), three numbered steps each with a short KJV verse (Numbers 6:24, Psalm 119:105, Psalm 96:1), and Psalm 90:12 with the wordmark and QR code at the bottom. Source: `source/bless-read-worship-A4.html` (1240 × 1754; render at twice the size for print). The Story version is `bless-read-worship-916.png` (1080 × 1920, from `source/bless-read-worship-916.html`): the same poster with clear space at the top and bottom for the app's own buttons.
+`print/pray-read-worship-A4.pdf` (and a 2480 × 3508 PNG for print shops), plus `pray-read-worship-916.png` (1080 × 1920) for Stories, Reels and Status. Night sky over cream, three phones (Home with a shooting star, Bible Scroll, Songs playing) and three numbered steps, each with a short KJV verse: Pray (Psalm 5:3), Read (Psalm 119:105), Worship (Psalm 96:1). Psalm 90:12, the wordmark and the QR code sit at the bottom. Sources: `source/pray-read-worship-A4.html` (1240 × 1754, render at twice the size for print) and `source/pray-read-worship-916.html`. The earlier "Bless, Read, Worship" pages are kept in `source/` for reference.
 
 ## All-in-one A4 poster
 

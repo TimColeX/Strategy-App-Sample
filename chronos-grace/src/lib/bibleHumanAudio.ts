@@ -28,7 +28,7 @@ let current = 0; // which reading owns the player (so a stale stop can't end the
 const el = () => {
   if (!player) {
     player = new Audio(); trackMedia(player);
-    // TEST, iPhone only and off unless switched on (lib/bibleMusic.ts): soft music under the reading.
+    // iPhone: soft music under the reading (lib/bibleMusic.ts).
     player.addEventListener("playing", () => bibleReading(true));
     player.addEventListener("pause", () => bibleReading(false));
     player.addEventListener("ended", () => bibleReading(false));

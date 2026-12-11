@@ -3,28 +3,30 @@ import { ambient } from "./ambient";
 import { isIOS, silenceUrl, trackMedia } from "./audioWake";
 
 /**
- * TEST (iPhone only, off for everyone): the soundtrack softly under a chapter read aloud.
+ * iPhone and iPad: the soundtrack softly under a chapter read aloud.
  *
  * Other phones and computers already keep the music low under the reading. iPhone pauses
  * it, because there the music is a plain <audio> element whose volume a page can't change.
- * This test plays a second, quieter copy (ambient-under.mp3) on its own element while the
- * chapter plays, to find out how iPhone handles two players at once (lock-screen controls,
- * listening with the screen locked, chapter to chapter).
+ * So a second, quieter copy (ambient-under.mp3, the track at 0.03) plays on its own element
+ * while the chapter plays. Tested on a real iPhone (Safari and Chrome) on 11 December 2026:
+ * screen locked, chapter to chapter, lock-screen pause and play, and another app (Instagram)
+ * playing meanwhile all kept working. It follows the sound button.
  *
- * Switched on per phone (per browser) with astarinus.com/#test-bible-music, and off again
- * with #test-bible-music-off. Without that, nothing here does anything.
+ * On for every iPhone. To turn it off on one phone (to rule it out if listening misbehaves):
+ * astarinus.com/#test-bible-music-off; #test-bible-music turns it back on. To turn it off
+ * for everyone, make `active` return false.
  */
 const KEY = "astarinus:test-bible-music";
 
-function readFlag() { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } }
+function readFlag() { try { return localStorage.getItem(KEY) !== "0"; } catch { return true; } }
 let on = readFlag();
 
 if (typeof location !== "undefined" && /^#test-bible-music(-off)?$/.test(location.hash)) {
   const off = location.hash.endsWith("-off");
-  try { if (off) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "1"); } catch { /* private mode */ }
+  try { localStorage.setItem(KEY, off ? "0" : "1"); } catch { /* private mode */ }
   on = readFlag();
   history.replaceState(null, "", location.pathname + location.search);
-  setTimeout(() => alert(on ? "Bible music test is ON for this phone." : "Bible music test is OFF for this phone."), 1200);
+  setTimeout(() => alert(on ? "Music under the Bible reading is ON for this phone." : "Music under the Bible reading is OFF for this phone."), 1200);
 }
 
 const active = () => on && isIOS();

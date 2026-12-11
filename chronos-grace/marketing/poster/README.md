@@ -21,6 +21,10 @@ The QR code opens https://astarinus.com. The music is the app's own ambient trac
 
 `print/` has each poster on its own, ready to print: `*-A4.pdf` (A4, one poster per page) and `*-print.png` (2160 × 3060, twice the normal size, for print shops).
 
+## All-in-one A4 poster
+
+`print/all-in-one-A4.pdf` puts the three posters on one A4 page: "Every day you've lived" with the Home phone, "Scroll the Word" with its three phones, and one panel with the QR code, astarinus.com and the iPhone and Android Home Screen steps (said once, not three times). Source: `source/all-in-one-A4.html` (1240 × 1754, rendered at twice the size). The Scroll phone screenshots (`scroll-*.jpg`) were retaken on 11 December 2026 with the current Bible top bar, and the Scroll posters and videos rebuilt with them.
+
 ## The gold band (since 11 December 2026)
 
 Every still poster opens with a gold band: the app icon and **A BIBLE AND PRAYER WEB APP**. In the pages it is `.bp-band`; the rest of the poster sits in `.stage`, scaled down slightly (about 94% on the 1530 pages, 91% on the 9:16 pages) so nothing overlaps. On the 9:16 pages the band sits below the clear space kept for the app's own buttons. The Home screenshot (`source/home.png`) was retaken with the Songs tab. The videos were remade with the band on 11 December 2026: the Home sky recorded again with the Songs tab (ending on the zoom to today's star), the Scroll recording retaken with the current Bible top bar, and the install videos rendered again from the pages.

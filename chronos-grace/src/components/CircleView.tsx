@@ -195,11 +195,19 @@ export function CircleView({
     fetchSharedBirthdays(todayISO, !invited.length).then((rows) => {
       if (!alive) return;
       const byId = new Map(rows.map((r) => [r.invite_id, r]));
+      const known0 = new Set(members.flatMap((m) => (m.invite ? [m.invite.id] : [])));
+      const claimed = new Set<string>();
       let changed = false;
       const next = members.map((m) => {
         if (!m.invite) return m;
-        const r = byId.get(m.invite.id);
+        let r = byId.get(m.invite.id);
         let invite = m.invite;
+        // Their share on this link is gone, but they still share through another link of yours
+        // to the same name (they accepted two, then removed one as a duplicate): use that one.
+        if (!r) {
+          const alt = rows.find((x) => !known0.has(x.invite_id) && !claimed.has(x.invite_id) && !!x.name && norm(x.name) === norm(m.name));
+          if (alt) { r = alt; claimed.add(alt.invite_id); invite = { ...invite, id: alt.invite_id, everShared: invite.everShared || invite.state === "shared" }; }
+        }
         if (r) invite = { ...invite, state: "shared", month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today, everShared: true, ...(invite.state !== "shared" && !invite.everShared ? { joinedNotice: true } : {}) };
         else if (invite.state === "shared") invite = { ...invite, state: "pending", month: undefined, day: undefined, milestoneToday: undefined }; // they removed it
         else if (invite.state === "pending" && invite.expiresAt && new Date(invite.expiresAt) < new Date()) invite = { ...invite, state: "expired" };
@@ -214,7 +222,7 @@ export function CircleView({
         return m;
       });
       // Connections accepted in another browser (Safari rather than the Home Screen app): add them.
-      const known = new Set(members.flatMap((m) => (m.invite ? [m.invite.id] : [])));
+      const known = new Set([...known0, ...claimed]);
       for (const r of rows) {
         if (!r.connect || known.has(r.invite_id) || !r.name) continue;
         const invite = { id: r.invite_id, state: "shared" as const, month: r.birth_month, day: r.birth_day, milestoneToday: r.milestone_today, connect: true };

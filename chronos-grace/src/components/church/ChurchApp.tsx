@@ -539,7 +539,7 @@ function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: 
   const save = async () => {
     if (f.name.trim().length < 2) return flash("Add your church's name.");
     const web = f.website.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "");
-    if (web && !/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(web)) return flash("The website doesn't look right, e.g. gracechapel.org");
+    if (web && !/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(web)) return flash("The website doesn’t look right, e.g. radarlade.com");
     const clean = { name: f.name.trim(), city: f.city.trim(), sign_as: f.sign_as.trim(), address: f.address.trim(), website: web, service_times: f.service_times.trim() };
     try { await updateChurch(church.id, clean); setF(clean); flash("Saved"); await onChurchChange(); }
     catch { flash("Couldn't save. Check your connection."); }
@@ -564,12 +564,12 @@ function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: 
       <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <label className="block"><span className="label">Church name</span><input className="field" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="block"><span className="label">City</span><input className="field" maxLength={40} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
-        <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder={`e.g. Pastor Ade · ${church.name}`} value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
+        <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder={`e.g. Pastor David · ${church.name}`} value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
         <div className="border-t border-white/[0.06] pt-3">
           <p className="mb-2 text-[12px] leading-relaxed text-slate-500">Optional. Shown to people deciding to follow, and to followers on your church's page in the app.</p>
           <div className="space-y-3">
-            <label className="block"><span className="label">Address</span><input className="field" maxLength={120} autoComplete="street-address" placeholder="e.g. 12 Allen Avenue, Ikeja" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
-            <label className="block"><span className="label">Website</span><input className="field" maxLength={120} inputMode="url" autoCapitalize="none" placeholder="e.g. gracechapel.org" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
+            <label className="block"><span className="label">Address</span><input className="field" maxLength={120} autoComplete="street-address" placeholder="e.g. #123, ABC Street, Regina, SK, Canada" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
+            <label className="block"><span className="label">Website</span><input className="field" maxLength={120} inputMode="url" autoCapitalize="none" placeholder="e.g. https://radarlade.com" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
               {church.website && !changed && <a href={siteUrl(church.website)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[12px] text-gold">Open {church.website} ↗</a>}
             </label>
             <label className="block"><span className="label">Service times</span><input className="field" maxLength={80} placeholder="e.g. Sundays 9am & 11am · Wed 6pm" value={f.service_times} onChange={(e) => setF({ ...f, service_times: e.target.value })} /></label>

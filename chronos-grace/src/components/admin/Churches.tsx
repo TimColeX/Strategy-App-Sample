@@ -106,7 +106,7 @@ function AddChurch({ onDone, flash }: { onDone: (id?: string) => Promise<void>; 
         <label className="block"><span className="label">Church</span><input className="field" maxLength={60} placeholder="Grace Chapel" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="block"><span className="label">City</span><input className="field" maxLength={40} placeholder="Lagos" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
       </div>
-      <label className="block"><span className="label">Pastor or leader</span><input className="field" maxLength={60} placeholder="Pastor Ade Okon" value={f.leader} onChange={(e) => setF({ ...f, leader: e.target.value })} /></label>
+      <label className="block"><span className="label">Pastor or leader</span><input className="field" maxLength={60} placeholder="Pastor David" value={f.leader} onChange={(e) => setF({ ...f, leader: e.target.value })} /></label>
       <label className="block"><span className="label">Their email</span><input className="field" type="email" placeholder="ade@example.org" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
       <div className="flex gap-2"><button type="button" onClick={() => void onDone()} className="btn-ghost flex-1">Cancel</button><button disabled={busy} className="btn-primary flex-1">{busy ? "Adding…" : "Add church"}</button></div>
       <p className="text-[12px] leading-relaxed text-slate-500">We email them an invite straight away. They sign in at astarinus.com/church with this email and never see this admin. You can also copy the invite from the church’s page.</p>

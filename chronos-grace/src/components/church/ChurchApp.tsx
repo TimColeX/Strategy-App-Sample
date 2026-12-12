@@ -564,7 +564,7 @@ function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: 
       <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <label className="block"><span className="label">Church name</span><input className="field" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="block"><span className="label">City</span><input className="field" maxLength={40} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
-        <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder={`e.g. Pastor David · ${church.name}`} value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
+        <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder="e.g. Pastor David · ABC Church" value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
         <div className="border-t border-white/[0.06] pt-3">
           <p className="mb-2 text-[12px] leading-relaxed text-slate-500">Optional. Shown to people deciding to follow, and to followers on your church's page in the app.</p>
           <div className="space-y-3">

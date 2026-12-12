@@ -1,0 +1,403 @@
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  addLeader, churchDb, churchEmail, churchSignOut, churchStats, followLink, inviteMessage, listLeaders, listPosts, myChurches, postState,
+  removeLeader, savePost, sendChurchCode, shortDay, dayRange, updateChurch, verifyChurchCode, type Church, type ChurchPost, type Leader,
+} from "../../lib/church";
+import { parseRef } from "../../lib/bible";
+import { addDays as addYMD, localToday, parseISODate, toISO } from "../../lib/dates";
+import { Wordmark } from "../Wordmark";
+import { Mark } from "../icons";
+import { DateField } from "../DateField";
+import { CodeSignIn } from "../CodeSignIn";
+import { BottomBar, I, Pill, Qr, copyOrShare } from "../portal";
+
+type Tab = "home" | "posts" | "invite" | "church";
+const fmtDay = shortDay;
+const todayISO = () => toISO(localToday());
+const addDays = (iso: string, n: number) => toISO(addYMD(parseISODate(iso)!, n));
+const STATE = {
+  showing: { tone: "green", label: "Showing" }, scheduled: { tone: "blue", label: "Scheduled" },
+  ended: { tone: "grey", label: "Ended" }, taken_down: { tone: "red", label: "Taken down" },
+} as const;
+
+// =============================================================================
+export function ChurchApp() {
+  const [state, setState] = useState<"loading" | "signed-out" | "no-church" | "ready">("loading");
+  const [email, setEmail] = useState<string | null>(null);
+  const [churches, setChurches] = useState<Church[]>([]);
+  const [current, setCurrent] = useState<string | null>(() => { try { return localStorage.getItem("astarinus:church:current"); } catch { return null; } });
+
+  const refresh = useCallback(async () => {
+    if (!churchDb) { setState("signed-out"); return; }
+    const e = await churchEmail();
+    setEmail(e);
+    if (!e) { setState("signed-out"); return; }
+    try {
+      const list = await myChurches();
+      setChurches(list);
+      setState(list.length ? "ready" : "no-church");
+    } catch { setState("no-church"); }
+  }, []);
+  useEffect(() => {
+    void refresh();
+    const sub = churchDb?.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") void refresh(); });
+    return () => sub?.data.subscription.unsubscribe();
+  }, [refresh]);
+
+  const church = churches.find((c) => c.id === current) ?? churches[0] ?? null;
+  const pick = (id: string) => { setCurrent(id); try { localStorage.setItem("astarinus:church:current", id); } catch { /* ignore */ } };
+
+  return (
+    <main className="min-h-[100dvh] bg-[#0a0e19] text-slate-100">
+      <div className="mx-auto max-w-xl px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))]">
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Mark />
+            <span className="truncate text-[12px] font-medium tracking-[0.3em]"><Wordmark /><span className="text-gold/80"> · Church</span></span>
+          </div>
+          {state === "ready" && churches.length > 1 && church && (
+            <select aria-label="Church" value={church.id} onChange={(e) => pick(e.target.value)}
+              className="max-w-[46%] truncate rounded-full border border-white/10 bg-transparent px-3 py-1.5 text-xs text-slate-300">
+              {churches.map((c) => <option key={c.id} value={c.id} className="bg-[#0a0e19]">{c.name}</option>)}
+            </select>
+          )}
+        </header>
+        {state === "loading" && <p className="text-slate-400">Loading…</p>}
+        {state === "signed-out" && (churchDb
+          ? <CodeSignIn title="Church sign in" intro="For pastors and church leaders on aSTARinUS. We'll email you a 6-digit code."
+              footer="Not set up yet? Ask aSTARinUS to add your church." send={sendChurchCode} verify={verifyChurchCode} />
+          : <p className="text-slate-400">The church site works once the aSTARinUS cloud is connected.</p>)}
+        {state === "no-church" && (
+          <div className="mx-auto mt-12 max-w-sm rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+            <h1 className="font-serif text-2xl text-star">No church yet</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">{email} isn't a leader of a church on aSTARinUS yet. Ask aSTARinUS, or a leader of your church, to add this email address.</p>
+            <button onClick={() => void churchSignOut()} className="btn-ghost mt-4 w-full">Use a different email</button>
+          </div>
+        )}
+        {state === "ready" && church && email && <Console key={church.id} church={church} me={email} onChurchChange={refresh} />}
+      </div>
+    </main>
+  );
+}
+
+// =============================================================================
+function Console({ church, me, onChurchChange }: { church: Church; me: string; onChurchChange: () => Promise<void> }) {
+  const [tab, setTab] = useState<Tab>("home");
+  const [posts, setPosts] = useState<ChurchPost[] | null>(null);
+  const [stats, setStats] = useState<{ followers: number; new_7: number } | null>(null);
+  const [editing, setEditing] = useState<Partial<ChurchPost> | null>(null);
+  const [toast, setToast] = useState("");
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2800); };
+
+  const reload = useCallback(async () => {
+    try { setPosts(await listPosts(church.id)); } catch { setPosts([]); flash("Couldn't load posts. Check your connection."); }
+    churchStats(church.id).then(setStats).catch(() => setStats(null));
+  }, [church.id]);
+  useEffect(() => { void reload(); }, [reload]);
+
+  const today = todayISO();
+  const paused = church.status === "paused";
+  const startNew = () => { setEditing({ church_id: church.id, title: "", body: "", ref: "", starts_on: today, ends_on: addDays(today, 6) }); setTab("posts"); };
+
+  return (
+    <>
+      {paused && (
+        <p className="mb-4 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-[13px] leading-relaxed text-amber">
+          {church.name} is paused by aSTARinUS. Its posts aren't showing and new ones can't be added. Contact aSTARinUS if you have questions.
+        </p>
+      )}
+      {editing
+        ? <Editor post={editing} church={church} followers={stats?.followers ?? null} flash={flash} onDone={async (msg) => { setEditing(null); if (msg) flash(msg); await reload(); }} />
+        : <>
+          {tab === "home" && <HomeTab church={church} posts={posts} stats={stats} today={today} paused={paused} onNew={startNew} onOpen={(p) => { setEditing(p); setTab("posts"); }} onChurchChange={onChurchChange} flash={flash} />}
+          {tab === "posts" && <PostsTab posts={posts} today={today} paused={paused} onNew={startNew} onOpen={setEditing} />}
+          {tab === "invite" && <InviteTab church={church} stats={stats} flash={flash} />}
+          {tab === "church" && <ChurchTab church={church} me={me} flash={flash} onChurchChange={onChurchChange} />}
+        </>}
+      <BottomBar<Tab> value={tab} onChange={(k) => { setEditing(null); setTab(k); }} items={[
+        { key: "home", label: "Home", icon: I.home }, { key: "posts", label: "Posts", icon: I.pen },
+        { key: "invite", label: "Invite", icon: I.qr }, { key: "church", label: "Church", icon: I.gear },
+      ]} />
+      {toast && <div role="status" className="glass fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full px-4 py-2 text-center text-sm text-slate-200">{toast}</div>}
+    </>
+  );
+}
+
+const Avatar = ({ name, size = 44 }: { name: string; size?: number }) => (
+  <span aria-hidden className="grid shrink-0 place-items-center rounded-full bg-[#2b2340] font-serif text-[#d8b4fe]" style={{ width: size, height: size, fontSize: size * 0.42 }}>
+    {(name.trim()[0] ?? "?").toUpperCase()}
+  </span>
+);
+
+// --- Home ----------------------------------------------------------------------
+function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchChange, flash }: {
+  church: Church; posts: ChurchPost[] | null; stats: { followers: number; new_7: number } | null; today: string; paused: boolean;
+  onNew: () => void; onOpen: (p: ChurchPost) => void; onChurchChange: () => Promise<void>; flash: (m: string) => void;
+}) {
+  const showing = (posts ?? []).filter((p) => postState(p, today) === "showing");
+  const next = (posts ?? []).filter((p) => postState(p, today) === "scheduled").sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0];
+  const [word, setWord] = useState(church.word);
+  const [editingWord, setEditingWord] = useState(false);
+  const saveWord = async () => {
+    try { await updateChurch(church.id, { word: word.trim() }); setEditingWord(false); flash("Saved"); await onChurchChange(); }
+    catch { flash("Couldn't save. Check your connection."); }
+  };
+  return (
+    <div className="space-y-3">
+      <div className="mb-1 flex items-center gap-3">
+        <Avatar name={church.name} size={48} />
+        <div className="min-w-0">
+          <h1 className="truncate font-serif text-[26px] leading-tight text-star">{church.name}</h1>
+          <p className="text-[12.5px] text-slate-400">{church.city || " "}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Stat n={stats?.followers} label="following" />
+        <Stat n={stats?.new_7} label="new this week" plus />
+      </div>
+      <p className="text-[12px] leading-relaxed text-slate-500">Following from the app opens soon. Until then, these stay at 0, and posts are saved and ready.</p>
+
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold">Showing now</p>
+        {posts === null && <div className="mt-2 h-12 animate-pulse rounded-xl bg-white/[0.04]" />}
+        {posts && showing.length === 0 && <p className="mt-1.5 text-[13.5px] text-slate-400">Nothing is showing today.{next ? ` Next: “${next.title}” from ${fmtDay(next.starts_on)}.` : ""}</p>}
+        {showing.map((p) => (
+          <button key={p.id} onClick={() => onOpen(p)} className="mt-2 block w-full text-left">
+            <span className="block text-[14.5px] font-semibold text-star">{p.title}</span>
+            <span className="block text-[12px] text-slate-400">Until {fmtDay(p.ends_on)}</span>
+          </button>
+        ))}
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold">A word from your pastor</p>
+        {editingWord ? (
+          <>
+            <textarea className="field mt-2 min-h-[84px]" maxLength={200} value={word} onChange={(e) => setWord(e.target.value)} placeholder="A sentence or two for your church this week." autoFocus />
+            <div className="mt-2 flex items-center justify-between text-[12px] text-slate-500">
+              <span>{word.length}/200 · shown under the daily blessing, to your followers</span>
+            </div>
+            <div className="mt-3 flex gap-2"><button onClick={() => { setWord(church.word); setEditingWord(false); }} className="btn-ghost flex-1">Cancel</button><button onClick={() => void saveWord()} className="btn-primary flex-1">Save</button></div>
+          </>
+        ) : (
+          <>
+            <p className={`mt-1.5 font-reading text-[15px] leading-relaxed ${church.word ? "italic text-slate-200" : "text-slate-500"}`}>{church.word ? `“${church.word}”` : "Nothing yet."}</p>
+            <button onClick={() => setEditingWord(true)} disabled={paused} className="mt-2 text-[13px] text-gold disabled:text-slate-600">{church.word ? "Change this week's word →" : "Write this week's word →"}</button>
+          </>
+        )}
+      </section>
+
+      {!paused && (
+        <button onClick={onNew} className="btn-primary fixed bottom-[92px] right-4 z-30 shadow-[0_8px_30px_rgba(245,176,65,.35)] sm:right-[calc(50%-15rem)]">+ New announcement</button>
+      )}
+    </div>
+  );
+}
+
+function Stat({ n, label, plus }: { n?: number; label: string; plus?: boolean }) {
+  return (
+    <div className="rounded-2xl bg-white/[0.04] px-3.5 py-3">
+      <span className="block font-serif text-[26px] leading-none text-star">{n === undefined ? "–" : `${plus && n > 0 ? "+" : ""}${n.toLocaleString()}`}</span>
+      <span className="mt-1 block text-[11.5px] text-slate-400">{label}</span>
+    </div>
+  );
+}
+
+// --- Posts ---------------------------------------------------------------------
+function PostsTab({ posts, today, paused, onNew, onOpen }: { posts: ChurchPost[] | null; today: string; paused: boolean; onNew: () => void; onOpen: (p: ChurchPost) => void }) {
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between">
+        <h1 className="font-serif text-[26px] text-star">Posts</h1>
+        {!paused && <button onClick={onNew} className="rounded-full bg-gold px-3.5 py-1.5 text-[13px] font-semibold text-[#14110a]">+ New</button>}
+      </div>
+      {posts === null && <div className="h-40 animate-pulse rounded-2xl bg-white/[0.03]" />}
+      {posts && posts.length === 0 && <p className="rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-8 text-center text-sm text-slate-500">No posts yet. Your first announcement goes to everyone who follows your church.</p>}
+      {posts && posts.length > 0 && (
+        <ul className="divide-y divide-white/[0.06] rounded-2xl border border-white/10 bg-white/[0.03] px-4">
+          {posts.map((p) => {
+            const s = STATE[postState(p, today)];
+            return (
+              <li key={p.id}>
+                <button onClick={() => onOpen(p)} className="block w-full py-3 text-left">
+                  <span className="block text-[14px] font-semibold text-star">{p.title}</span>
+                  <span className="mt-1 flex items-center justify-between gap-3 text-[12px] text-slate-400">
+                    <span>{dayRange(p.starts_on, p.ends_on)}</span>
+                    <Pill tone={s.tone}>{s.label}</Pill>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-2 text-[12px] text-slate-500">Tap a post to edit it, end it early or post it again.</p>
+    </div>
+  );
+}
+
+function Editor({ post, church, followers, flash, onDone }: {
+  post: Partial<ChurchPost>; church: Church; followers: number | null; flash: (m: string) => void; onDone: (msg?: string) => Promise<void>;
+}) {
+  const [d, setD] = useState(post);
+  const [busy, setBusy] = useState(false);
+  const today = todayISO();
+  const isNew = !post.id;
+  const st = post.id ? postState(post as ChurchPost, today) : null;
+  const locked = st === "taken_down" || st === "ended" || church.status === "paused";
+  const problem = useMemo(() => {
+    if (!d.title?.trim()) return "Add a title.";
+    if (d.ref && d.ref.trim() && !parseRef(d.ref)) return "The passage isn't a Bible reference, e.g. James 5 or Luke 2:1–14.";
+    if ((d.ends_on ?? "") < (d.starts_on ?? "")) return "The last day is before the first day.";
+    const span = (Date.parse(d.ends_on!) - Date.parse(d.starts_on!)) / 86400000;
+    if (span > 60) return "A post can show for up to 60 days.";
+    if (isNew && (d.ends_on ?? "") < today) return "The last day has already passed.";
+    return null;
+  }, [d, isNew, today]);
+
+  const save = async (change: Partial<ChurchPost> = {}, msg?: string) => {
+    if (problem && !change.status) return flash(problem);
+    setBusy(true);
+    try { await savePost({ ...d, ...change, church_id: church.id }); await onDone(msg ?? (isNew ? "Published to your followers" : "Saved")); }
+    catch (e) { flash(String((e as Error).message).includes("church_paused") ? "Your church is paused, so posts can't be changed." : "That didn't save. Check your connection and try again."); setBusy(false); }
+  };
+  const again = () => setD({ church_id: church.id, title: d.title, body: d.body, ref: d.ref, starts_on: today, ends_on: addDays(today, 6) });
+
+  return (
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }} className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="font-serif text-[24px] text-star">{d.id ? (locked ? (st === "ended" ? "Ended post" : "Post") : "Edit post") : "New announcement"}</h1>
+        <button type="button" onClick={() => void onDone()} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-slate-300">Cancel</button>
+      </div>
+      {st === "taken_down" && <p className="rounded-xl bg-red-500/10 px-4 py-3 text-[13px] text-red-300">aSTARinUS took this post down, so it isn't showing and can't be edited.</p>}
+      <div className="flex items-center gap-3 rounded-xl border border-gold/35 bg-gold/[0.07] px-3.5 py-3">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-gold/15 text-gold">{I.church}</span>
+        <span className="text-[13px] leading-snug"><b className="font-semibold text-star">Goes to {church.name}'s followers</b><br /><span className="text-slate-400">{followers === null ? "Only people who follow your church" : `${followers.toLocaleString()} ${followers === 1 ? "person" : "people"}`} · nobody else</span></span>
+      </div>
+      <fieldset disabled={locked || busy} className="space-y-4 disabled:opacity-60">
+        <label className="block"><span className="label">Title</span>
+          <input className="field" maxLength={60} placeholder="e.g. Prayer night this Friday" value={d.title ?? ""} onChange={(e) => setD({ ...d, title: e.target.value })} />
+        </label>
+        <label className="block"><span className="label">Message <span className="normal-case tracking-normal text-slate-500">(optional, up to 160 characters)</span></span>
+          <textarea className="field min-h-[72px]" maxLength={160} value={d.body ?? ""} onChange={(e) => setD({ ...d, body: e.target.value })} />
+        </label>
+        <label className="block"><span className="label">Opens a passage <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
+          <input className="field" maxLength={40} placeholder="e.g. James 5" value={d.ref ?? ""} onChange={(e) => setD({ ...d, ref: e.target.value })} />
+        </label>
+        <DateField schedule label="First day" value={d.starts_on ?? today} onChange={(v) => setD({ ...d, starts_on: v })} />
+        <DateField schedule label="Last day" value={d.ends_on ?? today} onChange={(v) => setD({ ...d, ends_on: v })} />
+      </fieldset>
+      {problem && !locked && <p className="text-sm text-amber">{problem}</p>}
+      {!locked && (
+        <>
+          <button disabled={busy || !!problem} className="btn-primary w-full">{busy ? "Saving…" : isNew ? "Publish" : "Save changes"}</button>
+          <p className="text-center text-[12px] text-slate-500">{isNew ? "Appears on your followers' Home on the first day. " : ""}Signed “{church.sign_as || church.name}”.</p>
+        </>
+      )}
+      {d.id && !locked && (st === "showing" || st === "scheduled") && (
+        <button type="button" disabled={busy} onClick={() => void save({ status: "ended" }, "Ended. It's no longer showing.")} className="btn-ghost w-full">End it now</button>
+      )}
+      {d.id && st !== "taken_down" && church.status !== "paused" && (
+        <button type="button" onClick={again} className="w-full py-1 text-[13px] text-gold">Post it again with new dates</button>
+      )}
+    </form>
+  );
+}
+
+// --- Invite --------------------------------------------------------------------
+function InviteTab({ church, stats, flash }: { church: Church; stats: { followers: number } | null; flash: (m: string) => void }) {
+  const link = followLink(church.slug);
+  const message = `Follow ${church.name} on aSTARinUS to see our announcements on your Home screen: ${link}`;
+  return (
+    <div className="space-y-3">
+      <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 text-center">
+        <h1 className="font-serif text-[24px] text-star">Invite your church</h1>
+        <p className="mt-1 text-[13px] text-slate-400">Put it on a slide, in the bulletin or on WhatsApp.</p>
+        <div className="mt-4 flex justify-center"><Qr text={link} size={184} label={`QR code for ${link}`} /></div>
+        <p className="mt-3 break-all rounded-xl border border-white/10 bg-[#1a1f2b] px-3 py-2.5 text-[13px] text-slate-200">{link.replace(/^https?:\/\//, "")}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button onClick={async () => { const r = await copyOrShare(link); flash(r === "copied" ? "Link copied" : r === "shared" ? "Shared" : "Couldn't copy. Press and hold the link to copy it."); }} className="btn-ghost">Copy link</button>
+          <button onClick={async () => {
+            try { if (navigator.share) { await navigator.share({ title: church.name, text: message }); return; } } catch { return; }
+            const r = await copyOrShare(message); flash(r === "copied" ? "Message copied, ready to paste" : "Couldn't share.");
+          }} className="btn-primary">Share</button>
+        </div>
+      </section>
+      <p className="rounded-2xl border border-amber/25 bg-amber/[0.06] px-4 py-3 text-[12.5px] leading-relaxed text-amber/90">
+        Following opens in the app soon. Until then this link opens aSTARinUS without following your church, so you may want to wait before sharing it widely.
+      </p>
+      <p className="text-center text-[12px] text-slate-500">{stats ? `${stats.followers.toLocaleString()} following. ` : ""}You see how many people follow, never who.</p>
+    </div>
+  );
+}
+
+// --- Church settings -------------------------------------------------------------
+function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: string; flash: (m: string) => void; onChurchChange: () => Promise<void> }) {
+  const [f, setF] = useState({ name: church.name, city: church.city, sign_as: church.sign_as });
+  const [leaders, setLeaders] = useState<Leader[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [nl, setNl] = useState({ email: "", name: "" });
+  const changed = f.name !== church.name || f.city !== church.city || f.sign_as !== church.sign_as;
+  const loadLeaders = useCallback(() => listLeaders(church.id).then(setLeaders).catch(() => setLeaders([])), [church.id]);
+  useEffect(() => { void loadLeaders(); }, [loadLeaders]);
+
+  const save = async () => {
+    if (f.name.trim().length < 2) return flash("Add your church's name.");
+    try { await updateChurch(church.id, { name: f.name.trim(), city: f.city.trim(), sign_as: f.sign_as.trim() }); flash("Saved"); await onChurchChange(); }
+    catch { flash("Couldn't save. Check your connection."); }
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nl.email.trim())) return flash("Enter their email address.");
+    try {
+      await addLeader(church.id, nl.email, nl.name);
+      const r = await copyOrShare(inviteMessage(church.name, nl.name, nl.email), `${church.name} on aSTARinUS`);
+      flash(r === "copied" ? "Added. An invite message is copied: paste it to them." : "Added. Ask them to sign in at astarinus.com/church.");
+      setNl({ email: "", name: "" }); setAdding(false); await loadLeaders();
+    } catch { flash("Couldn't add them. They may already be a leader here."); }
+  };
+
+  return (
+    <div className="space-y-3">
+      <h1 className="font-serif text-[26px] text-star">Church</h1>
+      <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <label className="block"><span className="label">Church name</span><input className="field" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+        <label className="block"><span className="label">City</span><input className="field" maxLength={40} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
+        <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder={`e.g. Pastor Ade · ${church.name}`} value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
+        {changed && <button onClick={() => void save()} className="btn-primary w-full">Save</button>}
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+        <p className="text-[12.5px] text-slate-400">Leaders who can post</p>
+        <ul className="divide-y divide-white/[0.06]">
+          {leaders === null && <li className="py-3 text-sm text-slate-500">Loading…</li>}
+          {leaders?.map((l) => (
+            <li key={l.email} className="flex items-center gap-3 py-2.5">
+              <Avatar name={l.name || l.email} size={34} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] text-slate-100">{l.name || l.email}{l.email === me ? " (you)" : ""}</span>
+                <span className="block truncate text-[11.5px] text-slate-500">{l.last_seen_at ? l.email : `${l.email} · invited`}</span>
+              </span>
+              {l.email !== me && (
+                <button onClick={async () => { if (!confirm(`Remove ${l.name || l.email} as a leader of ${church.name}?`)) return; try { await removeLeader(church.id, l.email); await loadLeaders(); } catch { flash("Couldn't remove them."); } }}
+                  className="shrink-0 text-[12px] text-slate-500">Remove</button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {adding ? (
+          <form onSubmit={add} className="space-y-2 pb-1 pt-2">
+            <input className="field" placeholder="Their name, e.g. Funmi (media team)" maxLength={60} value={nl.name} onChange={(e) => setNl({ ...nl, name: e.target.value })} />
+            <input className="field" type="email" placeholder="Their email" value={nl.email} onChange={(e) => setNl({ ...nl, email: e.target.value })} />
+            <div className="flex gap-2"><button type="button" onClick={() => setAdding(false)} className="btn-ghost flex-1">Cancel</button><button className="btn-primary flex-1">Add leader</button></div>
+            <p className="text-[11.5px] text-slate-500">They can post for {church.name} and add or remove other leaders.</p>
+          </form>
+        ) : (
+          <button onClick={() => setAdding(true)} className="py-2 text-[13px] text-gold">+ Invite a leader</button>
+        )}
+      </section>
+      <button onClick={() => void churchSignOut()} className="btn-ghost w-full">Sign out</button>
+      <p className="text-center text-[11.5px] text-slate-500">Signed in as {me}</p>
+    </div>
+  );
+}

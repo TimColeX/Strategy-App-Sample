@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadCountries, loadDashboard, loadInstall, loadSongStats, type Dashboard as Data, type InstallStats, type SongStats } from "../../lib/admin";
+import { loadCountries, loadDashboard, loadInstall, loadSongStats, type Dashboard as Data, type InstallStats, type SongStats, type AdminChurch, loadChurches } from "../../lib/admin";
 
 /**
  * Admin dashboard: eight headline measures and their charts, plus a health
@@ -26,7 +26,10 @@ const bar = (x: number, top: number, w: number, base: number) => {
   return `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + w - r} Q${x + w},${top} ${x + w},${top + r} V${base} Z`;
 };
 
-export function Dashboard() {
+export function Dashboard({ onChurches }: { onChurches?: () => void }) {
+  const [churches, setChurches] = useState<AdminChurch[] | null>(null);
+  // Phones get the headline numbers first; the charts are one tap away.
+  const [charts, setCharts] = useState(() => typeof window !== "undefined" && window.innerWidth >= 768);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [period, setPeriod] = useState<7 | 30>(7);
@@ -40,6 +43,7 @@ export function Dashboard() {
     void Promise.all([7, 30].map((n) => loadInstall(n).then((r) => [n, r] as const))).then((all) => { setInstall(Object.fromEntries(all)); setInstallErr(false); }).catch(() => setInstallErr(true));
     void Promise.all([7, 30].map((n) => loadSongStats(n).then((r) => [n, r] as const))).then((all) => { setSongs(Object.fromEntries(all)); setSongsErr(false); }).catch(() => setSongsErr(true));
     void Promise.all([7, 30].map((n) => loadCountries(n).then((r) => [n, r] as const))).then((all) => setCountries(Object.fromEntries(all))).catch(() => setCountries({}));
+    loadChurches().then(setChurches).catch(() => setChurches([]));
     return loadDashboard().then((d) => { setData(d); setLoadedAt(new Date()); setError(""); }).catch(() => setError("Couldn't load the dashboard. Check your connection and try again."));
   };
   useEffect(() => { void load(); }, []);
@@ -85,7 +89,15 @@ export function Dashboard() {
         <Tile label={`Shares · ${period} days`} value={fmt(sharesTotal)} delta={change(sharesTotal, sharesPrev)} note={`vs ${fmt(sharesPrev)} before`} />
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <ChurchesCard churches={churches} onOpen={onChurches} />
+
+      <button onClick={() => setCharts(!charts)} aria-expanded={charts}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left">
+        <span className="text-[14px] text-slate-100">{charts ? "Hide charts" : "More charts"}</span>
+        <span className="min-w-0 truncate text-[12px] text-slate-500">{charts ? "▴" : "Active per day, songs, shares, countries, installs, invites, health ▾"}</span>
+      </button>
+
+      {charts && <div className="grid gap-4 md:grid-cols-2">
         <Card title="Active people per day" what="People who opened aSTARinUS each day, last 30 days" wide>
           <LineChart points={d.active_by_day} unit="active" />
         </Card>
@@ -119,7 +131,7 @@ export function Dashboard() {
         <Card title="Health check" what="Things that could stop the app working or start costing money">
           <Health h={d.health} />
         </Card>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -227,6 +239,37 @@ function LineChart({ points, unit }: { points: [string, number][]; unit: string 
       {t.view}
       <TableView head={["Day", `People ${unit}`]} rows={points.map((p) => [day(p[0]), p[1]])} />
     </div>
+  );
+}
+
+// --- Churches: how many, how many follow, and the biggest -----------------------------
+function ChurchesCard({ churches, onOpen }: { churches: AdminChurch[] | null; onOpen?: () => void }) {
+  const followers = (churches ?? []).reduce((a, c) => a + c.followers, 0);
+  const posts = (churches ?? []).reduce((a, c) => a + c.posts_7, 0);
+  const top = [...(churches ?? [])].filter((c) => c.status === "active").sort((a, b) => b.followers - a.followers).slice(0, 3);
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-slate-100">Churches</h2>
+        {onOpen && <button onClick={onOpen} className="text-[12.5px] text-gold">See all ›</button>}
+      </div>
+      {churches === null ? <div className="mt-3 h-16 animate-pulse rounded-xl bg-white/[0.03]" /> : (
+        <>
+          <div className="mt-2 flex gap-6">
+            {[[churches.length, churches.length === 1 ? "church" : "churches"], [followers, "following"], [posts, "posts this week"]].map(([n, l]) => (
+              <div key={String(l)}><span className="block font-serif text-[26px] leading-none text-star">{fmt(Number(n))}</span><span className="mt-1 block text-[11.5px] text-slate-400">{l}</span></div>
+            ))}
+          </div>
+          {top.length > 0 && (
+            <ul className="mt-3 divide-y divide-white/[0.06] text-[13px]">
+              {top.map((c) => <li key={c.id} className="flex justify-between gap-3 py-2"><span className="truncate text-slate-200">{c.name}{c.city ? `, ${c.city}` : ""}</span><span className="shrink-0 text-slate-500">{fmt(c.followers)} following</span></li>)}
+            </ul>
+          )}
+          {churches.length === 0 && <p className="mt-2 text-[12.5px] text-slate-500">No churches yet. Add one under Churches.</p>}
+          <p className="mt-2 text-[11.5px] text-slate-500">Following from the app isn't switched on yet, so these show 0 for now.</p>
+        </>
+      )}
+    </section>
   );
 }
 

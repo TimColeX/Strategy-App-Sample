@@ -1,5 +1,5 @@
 import { Dashboard } from "./Dashboard";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminDb, currentStaff, recordGift, deleteContent, listContent, listLog, listStaff, requestRecording, saveContent, sendSignInLink, signOut, signedInEmail, upsertStaff, verifySignInCode,
   type BlessingSlot, type ContentItem, type Kind, type LogEntry, type Staff, type Status,
@@ -11,8 +11,9 @@ import { APP_NAME } from "../../lib/brand";
 import { Wordmark } from "../Wordmark";
 import { DateField } from "../DateField";
 import { Mark } from "../icons";
-
-type Section = "dashboard" | "review" | "verse_pick" | "announcement" | "blessing_line" | "team" | "gifts" | "log";
+import { CodeSignIn } from "../CodeSignIn";
+import { BottomBar, I } from "../portal";
+import { Churches } from "./Churches";
 
 const SLOT_LABEL: Record<BlessingSlot, string> = {
   greeting: "Greeting", day: "Day line", prayer: "Prayer", milestone_prayer: "Milestone prayer", closing: "Closing",
@@ -21,7 +22,7 @@ const STATUS_STYLE: Record<Status, string> = {
   draft: "bg-white/10 text-slate-300", submitted: "bg-amber/20 text-amber", approved: "bg-emerald-500/15 text-emerald-300",
   rejected: "bg-red-500/15 text-red-300", retired: "bg-white/5 text-slate-500",
 };
-const STATUS_LABEL: Record<Status, string> = { draft: "Draft", submitted: "Awaiting approval", approved: "Approved", rejected: "Sent back", retired: "Retired" };
+const STATUS_LABEL: Record<Status, string> = { draft: "Draft", submitted: "Awaiting approval", approved: "Published", rejected: "Sent back", retired: "Retired" };
 
 /** Read text aloud with the phone's own voice: a free preview before approving. */
 function preview(text: string) {
@@ -38,7 +39,7 @@ const fmtDay = (iso: string | null) => (iso ? formatDate(parseISODate(iso)!, tru
 
 // =============================================================================
 export function AdminApp() {
-  const [state, setState] = useState<"loading" | "signed-out" | "not-staff" | "ready">("loading");
+  const [state, setState] = useState<"loading" | "signed-out" | "not-staff" | "pastor" | "ready">("loading");
   const [me, setMe] = useState<Staff | null>(null);
   const [email, setEmail] = useState<string | null>(null);
 
@@ -49,7 +50,8 @@ export function AdminApp() {
     if (!e) { setState("signed-out"); return; }
     const s = await currentStaff();
     setMe(s);
-    setState(s ? "ready" : "not-staff");
+    // Pastors now use the church site; this admin is for the aSTARinUS team only.
+    setState(!s ? "not-staff" : s.role === "admin" ? "ready" : "pastor");
   }, []);
   useEffect(() => {
     void refresh();
@@ -59,26 +61,25 @@ export function AdminApp() {
 
   return (
     <main className="min-h-[100dvh] bg-[#0a0e19] text-slate-100">
-      <div className="mx-auto max-w-6xl px-4 pb-16 pt-[max(1rem,var(--sat))]">
-        <header className="mb-6 flex items-center justify-between gap-3">
+      <div className="mx-auto max-w-6xl px-4 pb-28 pt-[max(1rem,var(--sat))]">
+        <header className="mb-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Mark />
             <span className="text-[12px] font-medium tracking-[0.3em]"><Wordmark /><span className="text-gold/80"> · Admin</span></span>
           </div>
-          {state === "ready" && me && (
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <span className="hidden sm:inline">{me.display_name || me.email} · {me.role === "admin" ? "Admin" : "Pastor"}</span>
-              <button onClick={() => void signOut()} className="rounded-full border border-white/10 px-3 py-1.5">Sign out</button>
-            </div>
-          )}
+          {state === "ready" && me && <span className="hidden text-xs text-slate-500 sm:inline">{me.display_name || me.email}</span>}
         </header>
         {state === "loading" && <p className="text-slate-400">Loading…</p>}
-        {state === "signed-out" && <SignIn />}
-        {state === "not-staff" && (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <p className="text-slate-200">{email} isn't on the {APP_NAME} team yet.</p>
-            <p className="mt-1 text-sm text-slate-400">Ask the admin to invite this email address, then sign in again.</p>
-            <button onClick={() => void signOut()} className="btn-ghost mt-4">Use a different email</button>
+        {state === "signed-out" && (adminDb
+          ? <CodeSignIn title="Sign in" intro={`For the ${APP_NAME} team. We'll email you a 6-digit sign-in code.`}
+              footer="Pastors and church leaders: please use astarinus.com/church." send={sendSignInLink} verify={verifySignInCode} />
+          : <p className="text-slate-400">The admin works once the {APP_NAME} cloud (Supabase) is connected.</p>)}
+        {(state === "not-staff" || state === "pastor") && (
+          <div className="mx-auto mt-12 max-w-sm rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+            {state === "pastor"
+              ? <><p className="text-slate-200">Pastors now post on the church site.</p><p className="mt-1 text-sm text-slate-400">This admin is for the {APP_NAME} team. <a href="/church/" className="text-gold">Open the church site</a>.</p></>
+              : <><p className="text-slate-200">{email} isn't on the {APP_NAME} team.</p><p className="mt-1 text-sm text-slate-400">Pastors and church leaders: please use <a href="/church/" className="text-gold">astarinus.com/church</a>.</p></>}
+            <button onClick={() => void signOut()} className="btn-ghost mt-4 w-full">Use a different email</button>
           </div>
         )}
         {state === "ready" && me && <Console me={me} />}
@@ -87,63 +88,19 @@ export function AdminApp() {
   );
 }
 
-function SignIn() {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  const [err, setErr] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const codeBox = useRef<HTMLInputElement>(null);
-  if (!adminDb) return <p className="text-slate-400">The admin works once the {APP_NAME} cloud (Supabase) is connected.</p>;
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setErr("");
-    try { await sendSignInLink(email); setSent(true); setTimeout(() => codeBox.current?.focus(), 50); } catch { setErr("Couldn't send the code. Check the address and try again."); }
-  };
-  const check = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!/^\d{6}$/.test(code)) return setErr("Enter the 6-digit code from the email.");
-    setBusy(true); setErr("");
-    // On success the auth listener above loads the console.
-    try { await verifySignInCode(email, code); }
-    catch { setErr("That code didn't work. Check the newest email; each code works for 15 minutes."); setBusy(false); }
-  };
-  return (
-    <form onSubmit={sent ? check : submit} className="mx-auto mt-16 max-w-sm rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-      <h1 className="font-serif text-3xl text-star">{sent ? "Check your email" : "Sign in"}</h1>
-      {sent ? (
-        <>
-          <p className="mt-1 text-sm text-slate-400">We sent a 6-digit code to <b className="font-medium text-slate-200">{email}</b>. Type or paste it here.</p>
-          <input ref={codeBox} value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-label="6-digit code" placeholder="••••••"
-            onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setCode(v); setErr(""); if (v.length === 6) setTimeout(() => codeBox.current?.form?.requestSubmit(), 0); }}
-            className="field mt-5 text-center text-[26px] tracking-[0.5em] tabular-nums" />
-          {err && <p className="mt-2 text-sm text-amber">{err}</p>}
-          <button className="btn-primary mt-4 w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
-          <p className="mt-3 text-[12px] leading-relaxed text-slate-500">The link in the email signs in the browser it opens. On a phone, use the code to sign in to the app on your Home Screen.</p>
-        </>
-      ) : (
-        <>
-          <p className="mt-1 text-sm text-slate-400">For the {APP_NAME} admin and invited pastors. We'll email you a 6-digit sign-in code.</p>
-          <label className="mt-5 block"><span className="label">Email</span>
-            <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          </label>
-          {err && <p className="mt-2 text-sm text-amber">{err}</p>}
-          <button className="btn-primary mt-4 w-full">Email me a code</button>
-        </>
-      )}
-    </form>
-  );
-}
-
 // =============================================================================
+type Tab = "dashboard" | "churches" | "content" | "gifts" | "more";
+type More = "menu" | "team" | "log";
+
 function Console({ me }: { me: Staff }) {
-  const isAdmin = me.role === "admin";
-  const [section, setSection] = useState<Section>(isAdmin ? "dashboard" : "verse_pick");
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [kind, setKind] = useState<Kind>("announcement");
+  const [more, setMore] = useState<More>("menu");
   const [items, setItems] = useState<ContentItem[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [editing, setEditing] = useState<Partial<ContentItem> & { kind: Kind } | null>(null);
   const [toast, setToast] = useState("");
-  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2800); };
 
   const reload = useCallback(async () => {
     try {
@@ -152,20 +109,9 @@ function Console({ me }: { me: Staff }) {
     } catch { flash("Couldn't load. Check your connection."); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { window.scrollTo(0, 0); }, [tab, more, kind]);
 
   const nameOf = (email: string) => staff.find((s) => s.email === email)?.display_name || email;
-  const queue = items.filter((i) => i.status === "submitted");
-  const sections: { key: Section; label: string; adminOnly?: boolean; badge?: number }[] = [
-    { key: "dashboard", label: "Dashboard", adminOnly: true },
-    { key: "review", label: "Review", adminOnly: true, badge: queue.length },
-    { key: "verse_pick", label: "Verse picks" },
-    { key: "announcement", label: "Announcements" },
-    { key: "blessing_line", label: "Blessings", adminOnly: true },
-    { key: "team", label: "Team", adminOnly: true },
-    { key: "gifts", label: "Gifts", adminOnly: true },
-    { key: "log", label: "Activity" },
-  ];
-
   const act = async (item: ContentItem, change: Partial<ContentItem>, msg: string) => {
     try {
       const saved = await saveContent({ ...item, ...change });
@@ -174,57 +120,91 @@ function Console({ me }: { me: Staff }) {
       }
       flash(msg);
       await reload();
-    } catch { flash("That didn't save. You may not have permission for this change."); }
+    } catch { flash("That didn't save. Check your connection and try again."); }
   };
-
-  const list = section === "review" ? queue : items.filter((i) => i.kind === section);
+  const list = items.filter((i) => i.kind === kind);
+  const go = (t: Tab) => { setTab(t); setEditing(null); if (t === "more") setMore("menu"); };
 
   return (
     <>
-      <nav className="-mx-1 mb-5 flex gap-1 overflow-x-auto pb-1">
-        {sections.filter((s) => isAdmin || !s.adminOnly).map((s) => (
-          <button key={s.key} onClick={() => { setSection(s.key); setEditing(null); }}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm ${section === s.key ? "bg-gold/15 text-gold" : "text-slate-400 hover:bg-white/5"}`}>
-            {s.label}{s.badge ? <span className="ml-1.5 rounded-full bg-amber/25 px-1.5 text-[11px] text-amber">{s.badge}</span> : null}
-          </button>
-        ))}
-      </nav>
+      <div className={tab === "dashboard" ? "" : "mx-auto max-w-3xl"}>
+        {tab === "dashboard" && <Dashboard onChurches={() => go("churches")} />}
+        {tab === "churches" && <Churches flash={flash} />}
+        {tab === "gifts" && <><h1 className="mb-4 font-serif text-[28px] text-star">Gifts</h1><Gifts flash={flash} /></>}
+        {tab === "more" && more === "menu" && <MoreMenu me={me} onPick={setMore} />}
+        {tab === "more" && more !== "menu" && (
+          <>
+            <button onClick={() => setMore("menu")} className="mb-3 text-[13px] text-gold">‹ More</button>
+            {more === "team" && <Team staff={staff} me={me} onChange={reload} flash={flash} />}
+            {more === "log" && <><h1 className="mb-4 font-serif text-[28px] text-star">Activity</h1><Activity nameOf={nameOf} /></>}
+          </>
+        )}
 
-      <div className={section === "dashboard" ? "" : "mx-auto max-w-3xl"}>
-      {section === "dashboard" && isAdmin && <Dashboard />}
-      {section === "team" && <Team staff={staff} me={me} onChange={reload} flash={flash} />}
-      {section === "gifts" && isAdmin && <Gifts flash={flash} />}
-      {section === "log" && <Activity nameOf={nameOf} />}
-
-      {(section === "verse_pick" || section === "announcement" || section === "blessing_line") && !editing && (
-        <button onClick={() => setEditing(newItem(section))} className="btn-primary mb-4 w-full sm:w-auto">
-          {section === "verse_pick" ? "Schedule a verse" : section === "announcement" ? "New announcement" : "New blessing line"}
-        </button>
-      )}
-      {editing && (
-        <Editor item={editing} isAdmin={isAdmin} onCancel={() => setEditing(null)} flash={flash}
-          onSaved={async () => { setEditing(null); await reload(); }} />
-      )}
-
-      {section !== "team" && section !== "gifts" && section !== "log" && section !== "dashboard" && !editing && (
-        <ul className="space-y-3">
-          {list.length === 0 && (
-            <li className="rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-8 text-center text-sm text-slate-500">
-              {section === "review" ? "Nothing is waiting for approval." : "Nothing here yet."}
-            </li>
-          )}
-          {list.map((item) => (
-            <Card key={item.id} item={item} author={nameOf(item.author_email)} isAdmin={isAdmin} mine={item.author_email === me.email}
-              onEdit={() => setEditing(item)} onAct={act}
-              onDelete={async () => { try { await deleteContent(item.id); flash("Deleted"); await reload(); } catch { flash("Couldn't delete."); } }} />
-          ))}
-        </ul>
-      )}
-
+        {tab === "content" && (
+          <>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h1 className="font-serif text-[28px] text-star">Content</h1>
+              {!editing && <button onClick={() => setEditing(newItem(kind))} className="rounded-full bg-gold px-3.5 py-1.5 text-[13px] font-semibold text-[#14110a]">+ New</button>}
+            </div>
+            <div role="tablist" className="mb-2 flex rounded-xl bg-white/[0.04] p-[3px]">
+              {(["verse_pick", "announcement", "blessing_line"] as Kind[]).map((k) => (
+                <button key={k} role="tab" aria-selected={kind === k} onClick={() => { setKind(k); setEditing(null); }}
+                  className={`flex-1 rounded-[10px] px-2 py-2 text-[12.5px] ${kind === k ? "bg-[#1e2436] text-star" : "text-slate-400"}`}>{KIND_LABEL[k]}</button>
+              ))}
+            </div>
+            <p className="mb-4 text-[12px] text-slate-500">For everyone using {APP_NAME}. Only the admin team posts these; churches post to their own followers on the church site.</p>
+            {editing && (
+              <Editor item={editing} onCancel={() => setEditing(null)} flash={flash}
+                onSaved={async () => { setEditing(null); await reload(); }} />
+            )}
+            {!editing && (
+              <ul className="space-y-3">
+                {list.length === 0 && <li className="rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-8 text-center text-sm text-slate-500">Nothing here yet.</li>}
+                {list.map((item) => (
+                  <Card key={item.id} item={item} author={nameOf(item.author_email)} onEdit={() => setEditing(item)} onAct={act}
+                    onDelete={async () => { if (!confirm("Delete this for good?")) return; try { await deleteContent(item.id); flash("Deleted"); await reload(); } catch { flash("Couldn't delete."); } }} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </div>
 
-      {toast && <div className="glass fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-slate-200">{toast}</div>}
+      <BottomBar<Tab> value={tab} onChange={go} items={[
+        { key: "dashboard", label: "Dashboard", icon: I.chart }, { key: "churches", label: "Churches", icon: I.church },
+        { key: "content", label: "Content", icon: I.pen }, { key: "gifts", label: "Gifts", icon: I.heart }, { key: "more", label: "More", icon: I.more },
+      ]} />
+      {toast && <div role="status" className="glass fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full px-4 py-2 text-center text-sm text-slate-200">{toast}</div>}
     </>
+  );
+}
+
+const KIND_LABEL: Record<Kind, string> = { verse_pick: "Verse picks", announcement: "Announcements", blessing_line: "Blessings" };
+
+function MoreMenu({ me, onPick }: { me: Staff; onPick: (m: More) => void }) {
+  const Row = ({ icon, title, sub, onClick, href }: { icon: ReactNode; title: string; sub: string; onClick?: () => void; href?: string }) => {
+    const body = (
+      <>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/[0.12] text-gold">{icon}</span>
+        <span className="min-w-0 flex-1"><span className="block text-[14.5px] text-slate-100">{title}</span><span className="block text-[12px] text-slate-500">{sub}</span></span>
+        <span aria-hidden className="text-gold">›</span>
+      </>
+    );
+    return href
+      ? <a href={href} className="flex items-center gap-3 px-4 py-3.5">{body}</a>
+      : <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">{body}</button>;
+  };
+  return (
+    <div>
+      <h1 className="mb-4 font-serif text-[28px] text-star">More</h1>
+      <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+        <Row icon={I.gear} title="Team" sub="Who can open this admin" onClick={() => onPick("team")} />
+        <Row icon={I.pen} title="Activity" sub="Every change, who made it and when" onClick={() => onPick("log")} />
+        <Row icon={I.church} title="Open the church site" sub="astarinus.com/church, as church leaders see it" href="/church/" />
+      </div>
+      <button onClick={() => void signOut()} className="btn-ghost mt-4 w-full">Sign out</button>
+      <p className="mt-2 text-center text-[11.5px] text-slate-500">Signed in as {me.email}</p>
+    </div>
   );
 }
 
@@ -261,28 +241,23 @@ function useVerseText(ref?: string, t: Translation = "kjv") {
 }
 
 // --- A content card --------------------------------------------------------------
-function Card({ item, author, isAdmin, mine, onEdit, onAct, onDelete }: {
-  item: ContentItem; author: string; isAdmin: boolean; mine: boolean;
-  onEdit: () => void; onAct: (i: ContentItem, c: Partial<ContentItem>, msg: string) => void; onDelete: () => void;
+function Card({ item, author, onEdit, onAct, onDelete }: {
+  item: ContentItem; author: string; onEdit: () => void; onAct: (i: ContentItem, c: Partial<ContentItem>, msg: string) => void; onDelete: () => void;
 }) {
   const verse = useVerseText(item.kind === "verse_pick" ? item.payload.ref : undefined, item.payload.translation ?? "kjv");
-  const [note, setNote] = useState("");
-  const [sendingBack, setSendingBack] = useState(false);
   const p = item.payload;
-  const editable = isAdmin || (mine && item.status !== "approved");
+  const live = item.status === "approved";
   return (
     <li className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className={`rounded-full px-2 py-0.5 font-medium ${STATUS_STYLE[item.status]}`}>{STATUS_LABEL[item.status]}</span>
+        <span className={`rounded-full px-2 py-0.5 font-medium ${live ? STATUS_STYLE.approved : STATUS_STYLE.draft}`}>{live ? "Published" : "Draft"}</span>
         <span className="text-slate-500">
           {item.kind === "verse_pick" && `Verse for ${fmtDay(item.starts_on)}`}
           {item.kind === "announcement" && `Shows ${fmtDay(item.starts_on)} – ${fmtDay(item.ends_on)}`}
           {item.kind === "blessing_line" && SLOT_LABEL[p.slot ?? "prayer"]}
           {" · "}{author}{item.show_credit ? " · credited" : ""}
         </span>
-        {item.status === "approved" && (item.kind !== "announcement") && (
-          <span className="text-slate-500">{item.recorded_at ? "· recorded" : "· recording queued"}</span>
-        )}
+        {live && item.kind !== "announcement" && <span className="text-slate-500">{item.recorded_at ? "· recorded" : "· recording queued"}</span>}
       </div>
       <div className="mt-2">
         {item.kind === "verse_pick" && (
@@ -300,40 +275,20 @@ function Card({ item, author, isAdmin, mine, onEdit, onAct, onDelete }: {
         )}
         {item.kind === "blessing_line" && <p className="font-serif text-lg italic text-star/90">“{p.text}”</p>}
       </div>
-      {item.review_note && <p className="mt-2 rounded-lg bg-white/[0.04] px-3 py-2 text-xs text-slate-400">Note from the admin: {item.review_note}</p>}
-
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         <button onClick={() => preview(spokenText(item, verse ?? undefined))} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">▶ Listen</button>
-        {editable && <button onClick={onEdit} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">Edit</button>}
-        {!isAdmin && mine && (item.status === "draft" || item.status === "rejected") && (
-          <button onClick={() => onAct(item, { status: "submitted" }, "Submitted for approval")} className="rounded-full bg-gold/15 px-3 py-1.5 text-gold">Submit for approval</button>
-        )}
-        {isAdmin && item.status !== "approved" && (
-          <button onClick={() => onAct(item, { status: "approved", review_note: null }, "Approved")} className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-emerald-300">Approve</button>
-        )}
-        {isAdmin && item.status === "submitted" && !sendingBack && (
-          <button onClick={() => setSendingBack(true)} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">Send back</button>
-        )}
-        {isAdmin && item.status === "approved" && (
-          <button onClick={() => onAct(item, { status: "retired" }, "Retired")} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-400">Retire</button>
-        )}
-        {(isAdmin || (mine && (item.status === "draft" || item.status === "rejected"))) && (
-          <button onClick={onDelete} className="rounded-full px-3 py-1.5 text-slate-500">Delete</button>
-        )}
+        <button onClick={onEdit} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">Edit</button>
+        {!live && <button onClick={() => onAct(item, { status: "approved", review_note: null }, "Published")} className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-emerald-300">Publish</button>}
+        {live && <button onClick={() => onAct(item, { status: "retired" }, "Retired")} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-400">Retire</button>}
+        <button onClick={onDelete} className="rounded-full px-3 py-1.5 text-slate-500">Delete</button>
       </div>
-      {sendingBack && (
-        <div className="mt-3 flex gap-2">
-          <input className="field py-2 text-sm" placeholder="What should change?" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-          <button onClick={() => { onAct(item, { status: "rejected", review_note: note || null }, "Sent back"); setSendingBack(false); }} className="btn-ghost shrink-0 py-2">Send</button>
-        </div>
-      )}
     </li>
   );
 }
 
 // --- Editor ------------------------------------------------------------------------
-function Editor({ item, isAdmin, onCancel, onSaved, flash }: {
-  item: Partial<ContentItem> & { kind: Kind }; isAdmin: boolean; onCancel: () => void; onSaved: () => void; flash: (m: string) => void;
+function Editor({ item, onCancel, onSaved, flash }: {
+  item: Partial<ContentItem> & { kind: Kind }; onCancel: () => void; onSaved: () => void; flash: (m: string) => void;
 }) {
   const [d, setD] = useState(item);
   const p = d.payload ?? {};
@@ -363,7 +318,7 @@ function Editor({ item, isAdmin, onCancel, onSaved, flash }: {
       const normalized = d.kind === "verse_pick" && ref ? { ...d, payload: { ...p, ref: refLabel(ref.b, ref.c, ref.v, ref.vEnd) } } : d;
       const saved = await saveContent({ ...normalized, status });
       if (status === "approved" && saved.kind !== "announcement") requestRecording(saved).catch(() => {});
-      flash(status === "approved" ? "Approved" : status === "submitted" ? "Submitted for approval" : "Saved as draft");
+      flash(status === "approved" ? "Published" : "Saved as draft");
       onSaved();
     } catch {
       flash("That didn't save. You may not have permission for this change.");
@@ -430,46 +385,42 @@ function Editor({ item, isAdmin, onCancel, onSaved, flash }: {
         <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
         <span className="flex-1" />
         <button type="button" disabled={busy} onClick={() => save("draft")} className="btn-ghost">Save draft</button>
-        {isAdmin
-          ? <button type="button" disabled={busy || !!problem} onClick={() => save("approved")} className="btn-primary">Approve & publish</button>
-          : <button type="button" disabled={busy || !!problem} onClick={() => save("submitted")} className="btn-primary">Submit for approval</button>}
+        <button type="button" disabled={busy || !!problem} onClick={() => save("approved")} className="btn-primary">Publish</button>
       </div>
     </div>
   );
 }
 
-// --- Team ---------------------------------------------------------------------------
+// --- Team: who can open this admin ---------------------------------------------------
 function Team({ staff, me, onChange, flash }: { staff: Staff[]; me: Staff; onChange: () => void; flash: (m: string) => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [credit, setCredit] = useState("");
-  const invite = async (e: FormEvent) => {
+  const [open, setOpen] = useState(false);
+  const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!email.includes("@")) return flash("Enter their email address.");
+    if (!confirm(`${name || email} will be able to do everything in this admin, including pausing churches and recording gifts. Add them?`)) return;
     try {
-      await upsertStaff({ email, role: "pastor", display_name: name.trim(), credit_name: credit.trim() || null, active: true });
-      flash(`Invited. Ask ${name || "them"} to sign in at this admin address with ${email}.`);
-      setEmail(""); setName(""); setCredit("");
+      await upsertStaff({ email, role: "admin", display_name: name.trim(), active: true });
+      flash(`Added. Ask ${name || "them"} to sign in at astarinus.com/admin with ${email}.`);
+      setEmail(""); setName(""); setOpen(false);
       onChange();
     } catch { flash("Couldn't add them."); }
   };
+  const team = staff.filter((s) => s.role === "admin");
+  const old = staff.filter((s) => s.role !== "admin" && s.active);
   return (
     <div className="space-y-4">
-      <form onSubmit={invite} className="space-y-3 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
-        <p className="text-sm text-slate-300">Invite a pastor. They sign in at this page with their email and can schedule verse picks and announcements for your approval.</p>
-        <input className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="field" placeholder="Name, e.g. Ade Okafor" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-        <input className="field" placeholder="Name shown in the app when credited, e.g. Pastor Ade, Lagos" value={credit} onChange={(e) => setCredit(e.target.value)} maxLength={60} />
-        <button className="btn-primary w-full sm:w-auto">Invite pastor</button>
-      </form>
+      <h1 className="font-serif text-[28px] text-star">Team</h1>
+      <p className="text-[13px] text-slate-400">People who can open this admin. Pastors and church leaders use the church site instead and are added under Churches.</p>
       <ul className="divide-y divide-white/5 rounded-2xl border border-white/10 bg-white/[0.02]">
-        {staff.map((s) => (
+        {team.map((s) => (
           <li key={s.email} className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="min-w-0">
-              <span className="block truncate text-slate-100">{s.display_name || s.email} <span className="text-xs text-slate-500">· {s.role === "admin" ? "Admin" : "Pastor"}{s.active ? "" : " · removed"}</span></span>
-              <span className="block truncate text-xs text-slate-500">{s.email}{s.credit_name ? ` · credited as “${s.credit_name}”` : ""}</span>
+              <span className="block truncate text-slate-100">{s.display_name || s.email}{s.email === me.email ? " (you)" : ""}{s.active ? "" : <span className="text-xs text-slate-500"> · removed</span>}</span>
+              <span className="block truncate text-xs text-slate-500">{s.email}</span>
             </span>
-            {s.email !== me.email && s.role === "pastor" && (
+            {s.email !== me.email && (
               <button onClick={async () => { await upsertStaff({ ...s, active: !s.active }); onChange(); }} className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs text-slate-300">
                 {s.active ? "Remove access" : "Restore access"}
               </button>
@@ -477,6 +428,27 @@ function Team({ staff, me, onChange, flash }: { staff: Staff[]; me: Staff; onCha
           </li>
         ))}
       </ul>
+      {open ? (
+        <form onSubmit={add} className="space-y-3 rounded-2xl border border-gold/20 bg-gold/[0.03] p-4">
+          <input className="field" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+          <input className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="btn-ghost flex-1">Cancel</button><button className="btn-primary flex-1">Add to the team</button></div>
+        </form>
+      ) : <button onClick={() => setOpen(true)} className="text-[13px] text-gold">+ Add someone to the team</button>}
+      {old.length > 0 && (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <p className="text-[13px] text-slate-300">Old pastor access</p>
+          <p className="mt-0.5 text-[12px] text-slate-500">From before the church site. They can no longer use this admin; add their church under Churches instead.</p>
+          <ul className="mt-2 space-y-2">
+            {old.map((s) => (
+              <li key={s.email} className="flex items-center justify-between gap-3 text-[13px]">
+                <span className="min-w-0 truncate text-slate-300">{s.display_name || s.email} <span className="text-slate-500">· {s.email}</span></span>
+                <button onClick={async () => { await upsertStaff({ ...s, active: false }); onChange(); }} className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-400">Remove</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -491,6 +463,21 @@ function Activity({ nameOf }: { nameOf: (email: string) => string }) {
       {log.length === 0 && <li className="px-4 py-6 text-center text-slate-500">No activity yet.</li>}
       {log.map((l) => {
         const [op, status] = l.action.split(":");
+        const d = l.detail as LogEntry["detail"] & { church?: string };
+        if (op === "church" || op === "church_post") {
+          const verb = op === "church"
+            ? { added: "added the church", paused: "paused", resumed: "resumed" }[status] ?? status
+            : { posted: "posted", edited: "edited", ended: "ended", taken_down: "took down", restored: "put back" }[status] ?? status;
+          return (
+            <li key={l.id} className="flex gap-3 px-4 py-2.5">
+              <span className="w-28 shrink-0 text-xs text-slate-500">{new Date(l.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+              <span className="min-w-0 text-slate-300">
+                <b className="font-medium text-slate-100">{nameOf(l.actor)}</b> {verb}{" "}
+                <span className="text-slate-400">{op === "church_post" ? `“${String(d?.payload?.title ?? "").slice(0, 60)}” · ${d?.church ?? ""}` : d?.church ?? ""}</span>
+              </span>
+            </li>
+          );
+        }
         const what = l.detail?.payload?.ref || l.detail?.payload?.title || l.detail?.payload?.text || l.detail?.kind || "";
         return (
           <li key={l.id} className="flex gap-3 px-4 py-2.5">

@@ -22,7 +22,7 @@ function songsPageConfig(): Plugin {
 export default defineConfig({
   base: "./",
   // Two pages: the app, and the admin portal at /admin/ (its own Home Screen app).
-  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), admin: resolve(__dirname, "admin/index.html") } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), admin: resolve(__dirname, "admin/index.html"), church: resolve(__dirname, "church/index.html") } } },
   plugins: [
     react(),
     songsPageConfig(),
@@ -36,7 +36,7 @@ export default defineConfig({
         // Day-before reminders and "joined your Circle" notices.
         importScripts: ["push-sw.js"],
         // /admin/ is its own page; never answer it with the app's index.html.
-        navigateFallbackDenylist: [/^\/admin/, /^\/(privacy|terms|delete-account)\//, /^\/songs(\/|$)/],
+        navigateFallbackDenylist: [/^\/admin/, /^\/church/, /^\/(privacy|terms|delete-account)\//, /^\/songs(\/|$)/],
         // The Songs page is its own site; its music is streamed, never downloaded with the app.
         globIgnores: ["songs/**"],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,mp3,m4a}"],

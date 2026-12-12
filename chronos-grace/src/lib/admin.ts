@@ -182,3 +182,47 @@ export async function recordGift(email: string, note: string): Promise<"ok" | "n
   if (error) throw error;
   return data === "ok" ? "ok" : "not_found";
 }
+
+// --- Churches (admin side of the church site) ------------------------------------
+export interface AdminChurch {
+  id: string; slug: string; name: string; city: string; status: "active" | "paused"; created_at: string; sign_as: string;
+  followers: number; posts_7: number; leaders: { email: string; name: string; last_seen_at: string | null }[];
+}
+export async function loadChurches(): Promise<AdminChurch[]> {
+  const { data, error } = await db().rpc("admin_churches");
+  if (error) throw error;
+  return ((data ?? []) as AdminChurch[]).map((c) => ({ ...c, followers: Number(c.followers), posts_7: Number(c.posts_7), leaders: c.leaders ?? [] }));
+}
+/** Add a church and its first leader; returns the church's address name. */
+export async function addChurch(name: string, city: string, leaderName: string, leaderEmail: string): Promise<{ id: string; slug: string }> {
+  const { data, error } = await db().rpc("admin_add_church", { p_name: name.trim(), p_city: city.trim(), p_leader_name: leaderName.trim(), p_leader_email: leaderEmail.trim() });
+  if (error) throw error;
+  return data as { id: string; slug: string };
+}
+export async function setChurchStatus(id: string, status: "active" | "paused") {
+  const { error } = await db().from("churches").update({ status }).eq("id", id);
+  if (error) throw error;
+}
+export async function addChurchLeader(churchId: string, email: string, name: string) {
+  const { error } = await db().from("church_leaders").insert({ church_id: churchId, email: email.trim().toLowerCase(), name: name.trim() });
+  if (error) throw error;
+}
+export async function removeChurchLeader(churchId: string, email: string) {
+  const { error } = await db().from("church_leaders").delete().eq("church_id", churchId).eq("email", email);
+  if (error) throw error;
+}
+export interface AdminChurchPost {
+  id: string; church_id: string; title: string; body: string; ref: string | null; starts_on: string; ends_on: string;
+  status: "live" | "ended" | "taken_down"; author_email: string; taken_down_at: string | null; created_at: string;
+  churches: { name: string; city: string } | null;
+}
+export async function listChurchPosts(): Promise<AdminChurchPost[]> {
+  const { data, error } = await db().from("church_posts").select("*, churches(name, city)").order("created_at", { ascending: false }).limit(150);
+  if (error) throw error;
+  return data as unknown as AdminChurchPost[];
+}
+/** Take a church post down (or put it back). */
+export async function setPostTakenDown(id: string, down: boolean) {
+  const { error } = await db().from("church_posts").update({ status: down ? "taken_down" : "live" }).eq("id", id);
+  if (error) throw error;
+}

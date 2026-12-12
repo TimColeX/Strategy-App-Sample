@@ -1,0 +1,30 @@
+{
+  "id": "/church/",
+  "name": "aSTARinUS Church",
+  "short_name": "Church",
+  "description": "Post announcements to the people who follow your church on aSTARinUS.",
+  "start_url": "/church/",
+  "scope": "/church/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#07090F",
+  "background_color": "#07090F",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

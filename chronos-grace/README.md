@@ -101,16 +101,27 @@ More Circle features (migration `20261204000000_circle_more.sql`):
 - **Both ways in one step** (no database change; uses `circle_connect_accept`): the invite form has "Let them see my birthday too", ticked by default (day and month only). The friend's page then says they'll see the inviter's birthday too, and one tap puts each of them in the other's Circle, so nobody sends a second invite. A new person's aSTARinUS is set up from the same form (name and birth date saved as their profile). Someone already using the app on that phone is recognised and doesn't need to sign in; the sign-in box only appears for people who opened the link outside the Home Screen app, with help if their account has no email. "Not you?" (someone else's phone) stays one-way. Untick the box, or old invites, and it works one-way as before.
 - **Group blessing for someone in your Circle**: within 30 days of their birthday or milestone day, "Gather a group blessing" creates a Group Audio Mosaic. The organiser shares one link with family and friends. On the morning of the day, the person being celebrated opens a private gift link (`#/gift/<token>`) to hear every blessing. Before then the gift page only says when it opens.
 
-### Admin (you and invited pastors)
+### Admin (the aSTARinUS team)
 
 Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). Sign-in is by a 6-digit email code, with no passwords: type or paste it on the admin screen (the iPhone keyboard offers it from Mail). The email also has a link, but a link opens the browser, which keeps a separate sign-in from an app on the Home Screen, so on a phone use the code.
 
-- **Roles**: the **admin** approves everything, edits blessing lines and manages the team. **Pastors** schedule *verse picks* (a verse for everyone on a chosen date; milestone days keep their milestone verse) and *announcements* (a dismissible Home banner between two dates, optionally opening a passage), and submit them for approval.
-- **Workflow**: draft → submitted → approved (or sent back with a note) → retired. Nothing reaches users until the admin approves it; edits to approved items can only be made by the admin. Every change is logged under **Activity**.
+- **Layout**: a bottom bar with **Dashboard · Churches · Content · Gifts · More**. Content holds Verse picks, Announcements and Blessings, all for everyone; More holds Team (who can open the admin), Activity, a link to the church site, and Sign out. Pastors no longer use this admin (an old pastor sign-in is sent to the church site).
+- **Publishing**: draft → published → retired. Every change is logged under **Activity**, including church changes (added, paused, posts taken down).
+- **Churches**: add a church with its city and first leader (you get a ready-made invite message to send them; no email is sent automatically). Each church shows Active (a leader has signed in), Invited or Paused. Pausing hides its posts and stops its leaders posting. **Church posts** lists every church post with **Take down** / **Put it back**.
 - **Listen** previews any item with the device voice (free) before approving.
-- **Credit**: pastors can tick "Show my name"; the app then shows e.g. "Chosen by Pastor Ade, Lagos".
+- **Credit**: tick "Show my name" and the app shows the credit line saved for you on Team.
 - **Songs on the Dashboard**: *Song listeners per day* (14 days) and *Songs · last 7/30 days* (plays and different people per song). A play counts once a song has actually played for 30 seconds (seeking doesn't count), in the app's Songs tab or on the `/songs` page; each sends one `song_listened` event (`where: "app"` or `"page"`). People are counted by phone/browser. The Songs page gets the Supabase address and public key filled in at build time (`songsPageConfig` in `vite.config.ts`). Song details are kept for 60 days, so the card has no all-time total.
 - **Recording**: approving a blessing line or verse pick asks the `record-content` function to record it with Fish (not deployed yet; items show "recording queued").
+
+### Church site (pastors and church leaders)
+
+**astarinus.com/church** is its own page and Home Screen app ("Church"), with its own sign-in (6-digit email code). Only emails added as leaders of a church get in; they never see the admin.
+
+- **Home**: followers and new this week, what is showing now, and **A word from your pastor** (text, up to 200 characters).
+- **Posts**: announcements go straight out to that church's followers only (title, message, optional passage, first and last day, up to 60 days). Edit, end early or post again. A post the admin took down can't be edited.
+- **Invite**: the church's follow link (`/c/<church>`) and QR code, made on the device. **Following is not switched on in the app yet**: Profile shows a greyed-out "Follow your church · Coming soon" card, and church posts and words don't appear in the app until it is.
+- **Church**: name, city, how posts are signed, and other leaders who may post (any leader can add or remove others, but not themselves).
+- Tables `churches`, `church_leaders`, `church_posts`, `church_follows` (migration `20261231000000_churches.sql`): leaders can only read and write their own church; the admin reads all, pauses churches and takes posts down. Text only, so no recording costs.
 
 **One-time setup** (migration `20261203000000_admin_content.sql`):
 1. In Supabase, enable the **Email** sign-in provider and add `https://<your-domain>/?admin` to the allowed redirect URLs.

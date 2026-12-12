@@ -120,6 +120,19 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
         )}
         {myDays}
         <BibleJourney onOpen={onOpenBible} onDays={onWordDays} />
+        {/* Following a church: shown but not switched on yet (the church site is being tried first). */}
+        <div aria-disabled="true" className="flex w-full cursor-default select-none items-center justify-between gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.015] px-4 py-3.5 text-left opacity-50 grayscale">
+          <span className="flex items-center gap-3">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400" aria-hidden>
+              <path d="M12 2v4M10 4h4M6 21V11l6-5 6 5v10M3 21h18M10 21v-4a2 2 0 0 1 4 0v4" />
+            </svg>
+            <span>
+              <span className="block text-slate-300">Follow your church</span>
+              <span className="block text-xs text-slate-500">See your church's news on Home</span>
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 text-[10.5px] text-slate-400">Coming soon</span>
+        </div>
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
             <IconList width={20} height={20} className="text-gold" />

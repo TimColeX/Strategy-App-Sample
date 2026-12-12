@@ -130,6 +130,16 @@ Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). 
 2. Add yourself as admin in the SQL editor: `insert into public.staff (email, role, display_name) values ('<your email>', 'admin', '<your name>');`
 3. Invite pastors from **Team** in the admin.
 
+### Following a church (in the app)
+Built, but **switched off for everyone** (step 1). To try it on one phone, open `astarinus.com/?churches=on` there (and `?churches=off` to switch it off again). Step 2 sets `FOLLOWING_FOR_EVERYONE = true` in `src/lib/churchFollow.ts`.
+- **Finding a church:** the church's link or QR code (`astarinus.com/c/<church>`, forwarded by `public/c/index.html` and `public/_redirects` to `#/c/<church>`), or Profile → Your churches → Add a church (search by name or city; only churches added in the admin, and active). Following is always confirmed in a sheet that says the church only sees how many follow.
+- **Up to 3 churches** per person (checked in the database too).
+- **Home:** one church card at a time ("1 of 2"; swipe or › for the next, × to hide); tap for the post with up to 3 passages, each opening the Bible tab. While a church card shows, the admin announcement waits.
+- **Today's details:** the most recently updated word from a pastor, under the verse.
+- **Your churches:** "1 new" badges, Posts on Home on/off (muted posts wait there), About (address with directions, service times, website, the word), Recent posts, Unfollow (the church isn't told).
+- No email needed; follows belong to the device's account (an email account keeps them on a new phone), and erasing the account removes them.
+- Database: migration `20270102000000_church_following.sql` (`church_public`, `church_search`, `my_church_feed`, the follow limit and guard).
+
 ### Ambient sound
 
 A very quiet background loop. Drop the track in as **`public/audio/ambient.mp3`** (see `public/audio/README.md`); volume and fades are set in `src/lib/ambient.ts`. Until the file exists, the sound controls stay hidden.

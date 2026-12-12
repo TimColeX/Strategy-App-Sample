@@ -69,6 +69,8 @@ import { playChime } from "./lib/chime";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
+import { ChurchHomeCard, ChurchPostSheet, ChurchProfileCard, ChurchesPanel, FollowSheet, PastorWord } from "./components/ChurchFollow";
+import { cachedFeed, churchBySlug, followingOn, homePosts, loadFeed, pastorWord, pendingFollow, setPendingFollow, type ChurchInfo, type FeedPost, type FollowedChurch } from "./lib/churchFollow";
 
 
 type Overlay = { kind: "milestone"; m: MilestoneDetail } | { kind: "list" } | { kind: "support"; source: string } | { kind: "ask"; source: string; line: string | null; test?: boolean } | { kind: "thanks" } | null;
@@ -482,6 +484,40 @@ export default function App() {
   }, [dayNumber, justOnboarded]);
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 2600); };
+
+  // --- Churches you follow (switched on per phone until following opens for everyone) ---
+  const churchesOn = followingOn();
+  const [churchFeed, setChurchFeed] = useState<FollowedChurch[]>(() => (churchesOn ? cachedFeed() : []));
+  const [churchTick, setChurchTick] = useState(0);
+  const [churchPost, setChurchPost] = useState<{ church: FollowedChurch; post: FeedPost; about?: boolean } | null>(null);
+  const [churchesOpen, setChurchesOpen] = useState(false);
+  const [followAsk, setFollowAsk] = useState<ChurchInfo | null>(null);
+  const reloadChurches = useCallback(async () => {
+    if (!churchesOn) return;
+    try { setChurchFeed(await loadFeed()); } catch { /* keep what we had */ }
+    setChurchTick((t) => t + 1);
+  }, [churchesOn]);
+  useEffect(() => {
+    if (!churchesOn || !profile) return;
+    void reloadChurches();
+    const onVis = () => { if (document.visibilityState === "visible") void reloadChurches(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [churchesOn, !!profile, reloadChurches]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Arrived from a church's link: once set up, ask to follow it.
+  useEffect(() => {
+    const slug = churchesOn && profile ? pendingFollow() : null;
+    if (!slug) return;
+    setPendingFollow(null);
+    churchBySlug(slug).then((c) => {
+      if (!c) return flash("That church link isn't working. Ask your church for the new one.");
+      if (churchFeed.some((f) => f.id === c.id)) return flash(`You already follow ${c.name}`);
+      setFollowAsk(c);
+    }).catch(() => flash("Couldn't open that church just now. Check your connection."));
+  }, [churchesOn, !!profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayIso = toISO(today);
+  const churchItems = useMemo(() => (churchesOn ? homePosts(churchFeed, todayIso) : []), [churchesOn, churchFeed, todayIso, churchTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const churchWord = churchesOn ? pastorWord(churchFeed) : null;
   // Just arrived from the old address with everything carried across.
   useEffect(() => {
     if (!takeJustMoved()) return;
@@ -1114,8 +1150,9 @@ export default function App() {
                       <button onClick={moveNow} className="mt-2 rounded-full bg-gold/15 px-4 py-1.5 text-[13px] font-medium text-gold">Move to astarinus.com</button>
                     </div>
                   )}
+                  {churchItems.length > 0 && <ChurchHomeCard items={churchItems} onOpen={(it) => setChurchPost(it)} onChange={() => setChurchTick((t) => t + 1)} />}
                   <AnimatePresence>
-                    {announcement && (
+                    {announcement && churchItems.length === 0 && (
                       <motion.div key={announcement.id} className="glass-soft mb-2 flex items-start gap-3 rounded-2xl py-3 pl-4 pr-2"
                         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>
                         <button className="min-w-0 flex-1 text-left" onClick={() => { if (announcement.ref) openInBible(announcement.ref); }}>
@@ -1201,6 +1238,7 @@ export default function App() {
                   <button onClick={() => openInBible(verse.ref)} className="mt-2 flex w-full items-center justify-end gap-1 px-1 text-[13px] font-medium text-gold">
                     Read in the Bible <span aria-hidden>›</span>
                   </button>
+                  {churchWord && <PastorWord church={churchWord} />}
                   <button onClick={() => goTab("bible")} className="mt-2 flex w-full items-center gap-3 rounded-2xl border border-gold/15 bg-gold/[0.04] px-4 py-2.5 text-left">
                     <span className="min-w-0 flex-1 truncate text-[13px] text-slate-200">
                       Bible <span className="text-gold">{formatPercent(journey.percent)}</span>{journey.streak > 1 ? <span className="text-slate-400"> · ✦ {journey.streak} days</span> : null}
@@ -1239,6 +1277,7 @@ export default function App() {
         <SettingsView key={`${profile.name}|${profile.birthDate}`} profile={profile} onSave={updateProfile} onConfirmAccount={() => setConfirmAcct(true)}
           onReset={() => { clearProfile(); updateCircle([]); void eraseThisDevice(); }}
           onSupport={() => setOverlay({ kind: "support", source: "settings" })}
+          church={churchesOn ? <ChurchProfileCard feed={churchFeed} today={todayIso} onOpen={() => setChurchesOpen(true)} /> : undefined}
           onSecretTaps={() => void testSupportAsk()}
           onMilestones={() => setOverlay({ kind: "list" })}
           dayNumber={dayNumber}
@@ -1410,6 +1449,21 @@ export default function App() {
         )}
         {overlay?.kind === "list" && <MilestoneList key="l" items={details} onPick={(m) => { setTab("home"); openMilestone(m); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "support" && <SupportView key="sup" source={overlay.source} onClose={() => setOverlay(null)} />}
+        {churchesOpen && !churchPost && !followAsk && (
+          <ChurchesPanel key="churches" feed={churchFeed} today={todayIso} onChange={reloadChurches} onClose={() => setChurchesOpen(false)} flash={flash}
+            onOpenPost={(church, post) => setChurchPost({ church, post })} onFollowFound={(c) => setFollowAsk(c)} />
+        )}
+        {churchPost && (
+          <ChurchPostSheet key={`cp-${churchPost.post.id}`} church={churchPost.church} post={churchPost.post} flash={flash}
+            onChange={() => { setChurchTick((t) => t + 1); void reloadChurches(); }}
+            onRead={(ref) => { setChurchPost(null); setChurchesOpen(false); setExpanded(false); openInBible(ref); }}
+            onAbout={() => { setChurchPost(null); setChurchesOpen(true); }}
+            onClose={() => { setChurchPost(null); setChurchTick((t) => t + 1); }} />
+        )}
+        {followAsk && (
+          <FollowSheet key={`fa-${followAsk.id}`} church={followAsk} count={churchFeed.length} flash={flash}
+            onDone={() => { setFollowAsk(null); setChurchesOpen(false); void reloadChurches(); }} onClose={() => setFollowAsk(null)} />
+        )}
         {overlay?.kind === "thanks" && <ThankYouView key="thx" profile={profile} onEmail={(p) => { finishPrompt("email"); updateProfile(p); }} onClose={() => setOverlay(null)} />}
         {overlay?.kind === "ask" && (
           <SupportAsk key="ask" line={overlay.line} hasAccount={!accountsAvailable() || !!profile?.email}

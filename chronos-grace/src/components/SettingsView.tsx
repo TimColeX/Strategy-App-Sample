@@ -22,9 +22,11 @@ import { device } from "../lib/install";
 import { setReadTogether, useReadTogether } from "../lib/readTogether";
 import { cloudEnabled } from "../lib/supabase";
 
-export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onWordDays, onTour, morningLines, flash, myDays, newYear, onInstall }: {
+export function SettingsView({ church, profile, onConfirmAccount, onSave, onReset, onSupport, onSecretTaps, onMilestones, dayNumber, onOpenBible, onWordDays, onTour, morningLines, flash, myDays, newYear, onInstall }: {
   /** The app shows an email but isn't signed in to it: confirm with a code. */
   onConfirmAccount: () => void;
+  /** Your churches (when following is switched on); otherwise the greyed "Coming soon" card. */
+  church?: ReactNode;
   /** The "Days that matter" card. */
   myDays?: ReactNode;
   /** In the first week of January: play the New Year moment again. */
@@ -120,7 +122,8 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
         )}
         {myDays}
         <BibleJourney onOpen={onOpenBible} onDays={onWordDays} />
-        {/* Following a church: shown but not switched on yet (the church site is being tried first). */}
+        {/* Following a church: "Your churches" when switched on; until then, greyed out. */}
+        {church ?? (
         <div aria-disabled="true" className="flex w-full cursor-default select-none items-center justify-between gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.015] px-4 py-3.5 text-left opacity-50 grayscale">
           <span className="flex items-center gap-3">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400" aria-hidden>
@@ -133,6 +136,7 @@ export function SettingsView({ profile, onConfirmAccount, onSave, onReset, onSup
           </span>
           <span className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 text-[10.5px] text-slate-400">Coming soon</span>
         </div>
+        )}
         <button onClick={onMilestones} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
             <IconList width={20} height={20} className="text-gold" />

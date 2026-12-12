@@ -12,8 +12,12 @@ import "./index.css";
 import { importFromLink, redirectFromOldAddress } from "./lib/move";
 import { initInstall } from "./lib/install";
 import { track, type EventName } from "./lib/events";
+import { readFollowingSwitch } from "./lib/churchFollow";
+import { ChurchLanding } from "./components/ChurchFollow";
 
 registerSW({ immediate: true });
+// ?churches=on / off: following churches, switched on for this phone only while it is tested.
+readFollowingSwitch();
 // Catch the browser's install box early: it can be offered before the app has drawn anything.
 initInstall({ storagePrefix: "astarinus:install", track: (name, props) => track(name as EventName, props) });
 
@@ -26,6 +30,8 @@ const sign = /^#\/sign\/([0-9a-f-]{36})$/i.exec(location.hash);
 const card = /^#\/card\/([0-9a-f-]{36})$/i.exec(location.hash);
 // astarinus.com/songs and other pages link here to give, with no sign-in or setup first.
 const support = /^#\/support\b/.test(location.hash);
+// A church's follow link (astarinus.com/c/<church> forwards here).
+const churchLink = /^#\/c\/([a-z0-9-]{3,60})$/i.exec(location.hash);
 const unsub = /^#\/unsubscribe\/([0-9a-f-]{36})(?:\/([a-z]+))?$/i.exec(location.hash);
 // The admin lives at ?admin (or #/admin); Supabase adds its sign-in tokens to the hash.
 const admin = new URLSearchParams(location.search).has("admin") || /^#\/admin\b/.test(location.hash);
@@ -47,6 +53,7 @@ if (!leaving) createRoot(document.getElementById("root")!).render(
       : circleInvite ? <GuestCircleInvite id={circleInvite[1]} />
       : circleRemove ? <GuestCircleRemove token={circleRemove[1]} />
       : support ? <div className="min-h-dvh bg-[#05070F]"><SupportView source={new URLSearchParams(location.hash.split("?")[1] ?? "").get("from") ?? "link"} onClose={() => { location.href = document.referrer.includes("/songs") ? "/songs/" : "/"; }} /></div>
+      : churchLink ? <ChurchLanding slug={churchLink[1].toLowerCase()} />
       : unsub ? <GuestUnsubscribe token={unsub[1]} kind={unsub[2] ?? "all"} />
       : admin ? <Suspense fallback={null}><AdminApp /></Suspense>
       : <App />}

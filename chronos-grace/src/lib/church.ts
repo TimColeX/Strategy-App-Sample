@@ -36,9 +36,13 @@ export async function churchEmail() {
 }
 export const churchSignOut = () => db().auth.signOut();
 
-/** The churches this signed-in email leads (also records the visit, so the admin sees "Active"). */
+/** Records this visit (the admin sees "Active"); true the very first time this email signs in as a leader. */
+export async function touchChurch(): Promise<boolean> {
+  try { const { data } = await db().rpc("church_touch"); return !!(data as { first?: boolean } | null)?.first; } catch { return false; }
+}
+
+/** The churches this signed-in email leads. */
 export async function myChurches(): Promise<Church[]> {
-  void db().rpc("church_touch").then(() => {}, () => {});
   const { data, error } = await db().from("churches").select("id,slug,name,city,sign_as,word,word_updated_at,status,address,website,service_times").order("name");
   if (error) throw error;
   return data as Church[];
@@ -117,3 +121,13 @@ export function shortDay(iso: string) {
 }
 /** "Sat 12 – Fri 18 Dec" style range, or one day. */
 export function dayRange(a: string, b: string) { return a === b ? shortDay(a) : `${shortDay(a)} – ${shortDay(b)}`; }
+
+/** Email a leader their invite to the church site (the church-invite function). */
+export async function emailChurchInvite(churchId: string, email: string): Promise<"sent" | "recent" | "failed"> {
+  try {
+    const { error } = await db().functions.invoke("church-invite", { body: { church_id: churchId, email: email.trim().toLowerCase() } });
+    if (!error) return "sent";
+    const status = (error as { context?: Response }).context?.status;
+    return status === 429 ? "recent" : "failed";
+  } catch { return "failed"; }
+}

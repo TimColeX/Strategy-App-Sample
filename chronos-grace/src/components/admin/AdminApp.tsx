@@ -466,13 +466,13 @@ function Activity({ nameOf }: { nameOf: (email: string) => string }) {
         const d = l.detail as LogEntry["detail"] & { church?: string };
         if (op === "church" || op === "church_post") {
           const verb = op === "church"
-            ? { added: "added the church", paused: "paused", resumed: "resumed" }[status] ?? status
+            ? { added: "added the church", paused: "paused", resumed: "resumed", first_sign_in: "signed in for the first time ·", invite_sent: `emailed an invite to ${(d as { to?: string })?.to ?? ""} ·` }[status] ?? status
             : { posted: "posted", edited: "edited", ended: "ended", taken_down: "took down", restored: "put back" }[status] ?? status;
           return (
             <li key={l.id} className="flex gap-3 px-4 py-2.5">
               <span className="w-28 shrink-0 text-xs text-slate-500">{new Date(l.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
               <span className="min-w-0 text-slate-300">
-                <b className="font-medium text-slate-100">{nameOf(l.actor)}</b> {verb}{" "}
+                <b className="font-medium text-slate-100">{status === "first_sign_in" ? (d as { name?: string })?.name || l.actor : nameOf(l.actor)}</b> {verb}{" "}
                 <span className="text-slate-400">{op === "church_post" ? `“${String(d?.payload?.title ?? "").slice(0, 60)}” · ${d?.church ?? ""}` : d?.church ?? ""}</span>
               </span>
             </li>

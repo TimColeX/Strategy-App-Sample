@@ -1,7 +1,7 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   addLeader, churchDb, churchEmail, churchSignOut, churchStats, followLink, inviteMessage, listLeaders, listPosts, myChurches, postState,
-  removeLeader, savePost, sendChurchCode, shortDay, dayRange, updateChurch, verifyChurchCode, MAX_REFS, postRefs, splitRefs, siteUrl, type Church, type ChurchPost, type Leader,
+  removeLeader, emailChurchInvite, savePost, touchChurch, sendChurchCode, shortDay, dayRange, updateChurch, verifyChurchCode, MAX_REFS, postRefs, splitRefs, siteUrl, type Church, type ChurchPost, type Leader,
 } from "../../lib/church";
 import { parseRef, plain, refLabel } from "../../lib/bible";
 import { addDays as addYMD, localToday, parseISODate, toISO } from "../../lib/dates";
@@ -14,6 +14,11 @@ import { MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink, tipsRea
 import { BottomBar, I, Pill, Qr, copyOrShare } from "../portal";
 
 type Tab = "home" | "posts" | "invite" | "church" | "support";
+// Small per-phone notes: the welcome still to show, the checklist hidden, the invite page seen.
+const note = {
+  get: (k: string) => { try { return localStorage.getItem(`astarinus-church:${k}`); } catch { return null; } },
+  set: (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(`astarinus-church:${k}`); else localStorage.setItem(`astarinus-church:${k}`, v); } catch { /* ignore */ } },
+};
 const fmtDay = shortDay;
 const todayISO = () => toISO(localToday());
 const addDays = (iso: string, n: number) => toISO(addYMD(parseISODate(iso)!, n));
@@ -27,6 +32,8 @@ export function ChurchApp() {
   const [state, setState] = useState<"loading" | "signed-out" | "no-church" | "ready">("loading");
   const [email, setEmail] = useState<string | null>(null);
   const [churches, setChurches] = useState<Church[]>([]);
+  const [welcome, setWelcome] = useState(false);
+  const touched = useRef(false);
   const [current, setCurrent] = useState<string | null>(() => { try { return localStorage.getItem("astarinus:church:current"); } catch { return null; } });
 
   const refresh = useCallback(async () => {
@@ -37,6 +44,11 @@ export function ChurchApp() {
     try {
       const list = await myChurches();
       setChurches(list);
+      if (list.length && !touched.current) {
+        touched.current = true;
+        if (await touchChurch()) note.set(`welcome:${e}`, "1");
+      }
+      setWelcome(!!list.length && note.get(`welcome:${e}`) === "1");
       setState(list.length ? "ready" : "no-church");
     } catch { setState("no-church"); }
   }, []);
@@ -76,7 +88,9 @@ export function ChurchApp() {
             <button onClick={() => void churchSignOut()} className="btn-ghost mt-4 w-full">Use a different email</button>
           </div>
         )}
-        {state === "ready" && church && email && <Console key={church.id} church={church} me={email} onChurchChange={refresh} />}
+        {state === "ready" && church && email && (welcome
+          ? <Welcome church={church} me={email} onStart={() => { note.set(`welcome:${email}`, null); setWelcome(false); }} />
+          : <Console key={church.id} church={church} me={email} onChurchChange={refresh} />)}
       </div>
     </main>
   );
@@ -111,7 +125,7 @@ function Console({ church, me, onChurchChange }: { church: Church; me: string; o
       {editing
         ? <Editor post={editing} church={church} followers={stats?.followers ?? null} flash={flash} onDone={async (msg) => { setEditing(null); if (msg) flash(msg); await reload(); }} />
         : <>
-          {tab === "home" && <HomeTab church={church} posts={posts} stats={stats} today={today} paused={paused} onNew={startNew} onOpen={(p) => { setEditing(p); setTab("posts"); }} onChurchChange={onChurchChange} flash={flash} />}
+          {tab === "home" && <HomeTab church={church} posts={posts} stats={stats} today={today} paused={paused} onNew={startNew} onOpen={(p) => { setEditing(p); setTab("posts"); }} onChurchChange={onChurchChange} flash={flash} onGo={setTab} />}
           {tab === "posts" && <PostsTab posts={posts} today={today} paused={paused} onNew={startNew} onOpen={setEditing} />}
           {tab === "invite" && <InviteTab church={church} stats={stats} flash={flash} />}
           {tab === "church" && <ChurchTab church={church} me={me} flash={flash} onChurchChange={onChurchChange} />}
@@ -132,10 +146,70 @@ const Avatar = ({ name, size = 44 }: { name: string; size?: number }) => (
   </span>
 );
 
+// --- First sign-in ---------------------------------------------------------------
+function Welcome({ church, me, onStart }: { church: Church; me: string; onStart: () => void }) {
+  const [name, setName] = useState("");
+  useEffect(() => { listLeaders(church.id).then((ls) => setName(ls.find((l) => l.email === me)?.name.trim() ?? "")).catch(() => {}); }, [church.id, me]);
+  const row = (icon: ReactNode, title: string, text: string) => (
+    <li className="flex gap-3 border-t border-white/[0.07] py-3 first:border-t-0">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/[0.12] text-gold">{icon}</span>
+      <span><b className="block text-[14px] font-semibold text-star">{title}</b><span className="block text-[13px] leading-snug text-slate-400">{text}</span></span>
+    </li>
+  );
+  return (
+    <div className="mx-auto mt-4 max-w-md">
+      <div className="text-center">
+        <div className="flex justify-center"><Avatar name={church.name} size={64} /></div>
+        <h1 className="mt-4 font-serif text-[30px] leading-tight text-star">Welcome{name ? `, ${name}` : ""}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-slate-300"><b className="font-semibold text-star">{church.name}</b> is ready on aSTARinUS. Here's what you can do:</p>
+      </div>
+      <ul className="mt-5 rounded-3xl border border-white/10 bg-white/[0.03] px-4">
+        {row(I.pen, "Announcements", "Prayer nights, special services, news: they show on your followers' Home, with up to 3 Bible passages.")}
+        {row(I.church, "A word from your pastor", "A short weekly encouragement under each follower's daily blessing.")}
+        {row(I.qr, "Invite your church", "Your own link and QR code for members to follow you.")}
+      </ul>
+      <p className="mt-3 text-center text-[12.5px] leading-relaxed text-slate-500">Following from the app opens soon. Everything you set up now will be ready. Your followers' privacy is kept: you see how many follow, never who.</p>
+      <button onClick={onStart} className="btn-primary mt-5 w-full">Let's get started</button>
+    </div>
+  );
+}
+
+/** "Get started": ticks itself off, and goes away when everything is done (or when hidden). */
+function GetStarted({ church, posts, onGo, onWord, onNew }: { church: Church; posts: ChurchPost[] | null; onGo: (t: Tab) => void; onWord: () => void; onNew: () => void }) {
+  const [hidden, setHidden] = useState(() => note.get(`checklist-hidden:${church.id}`) === "1");
+  const steps: { done: boolean; title: string; go: () => void }[] = [
+    { done: !!(church.address || church.service_times), title: "Add your address and service times", go: () => onGo("church") },
+    { done: !!church.word.trim(), title: "Write this week's word", go: onWord },
+    { done: !!posts?.length, title: "Post your first announcement", go: onNew },
+    { done: note.get(`invite-seen:${church.id}`) === "1", title: "See your invite link and QR code", go: () => onGo("invite") },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  if (hidden || posts === null || done === steps.length) return null;
+  return (
+    <section className="rounded-2xl border border-gold/30 bg-gold/[0.05] p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold">Get started · {done} of {steps.length}</p>
+        <button onClick={() => { note.set(`checklist-hidden:${church.id}`, "1"); setHidden(true); }} className="text-[12px] text-slate-500">Hide</button>
+      </div>
+      <ul className="mt-2">
+        {steps.map((s) => (
+          <li key={s.title}>
+            <button onClick={s.go} disabled={s.done} className="flex w-full items-center gap-3 py-2 text-left">
+              <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-gold text-[#14110a]" : "border border-gold/50"}`}>{s.done ? "✓" : ""}</span>
+              <span className={`flex-1 text-[14px] ${s.done ? "text-slate-500 line-through" : "text-slate-100"}`}>{s.title}</span>
+              {!s.done && <span aria-hidden className="text-gold">›</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // --- Home ----------------------------------------------------------------------
-function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchChange, flash }: {
+function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchChange, flash, onGo }: {
   church: Church; posts: ChurchPost[] | null; stats: { followers: number; new_7: number } | null; today: string; paused: boolean;
-  onNew: () => void; onOpen: (p: ChurchPost) => void; onChurchChange: () => Promise<void>; flash: (m: string) => void;
+  onNew: () => void; onOpen: (p: ChurchPost) => void; onChurchChange: () => Promise<void>; flash: (m: string) => void; onGo: (t: Tab) => void;
 }) {
   const showing = (posts ?? []).filter((p) => postState(p, today) === "showing");
   const next = (posts ?? []).filter((p) => postState(p, today) === "scheduled").sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0];
@@ -159,6 +233,7 @@ function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchC
         <Stat n={stats?.new_7} label="new this week" plus />
       </div>
       <p className="text-[12px] leading-relaxed text-slate-500">Following from the app opens soon. Until then, these stay at 0, and posts are saved and ready.</p>
+      {!paused && <GetStarted church={church} posts={posts} onGo={onGo} onWord={() => setEditingWord(true)} onNew={onNew} />}
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold">Showing now</p>
@@ -307,6 +382,7 @@ function Editor({ post, church, followers, flash, onDone }: {
 // --- Invite --------------------------------------------------------------------
 function InviteTab({ church, stats, flash }: { church: Church; stats: { followers: number } | null; flash: (m: string) => void }) {
   const link = followLink(church.slug);
+  useEffect(() => { note.set(`invite-seen:${church.id}`, "1"); }, [church.id]);
   const message = `Follow ${church.name} on aSTARinUS to see our announcements on your Home screen: ${link}`;
   return (
     <div className="space-y-3">
@@ -473,8 +549,11 @@ function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: 
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nl.email.trim())) return flash("Enter their email address.");
     try {
       await addLeader(church.id, nl.email, nl.name);
-      const r = await copyOrShare(inviteMessage(church.name, nl.name, nl.email), `${church.name} on aSTARinUS`);
-      flash(r === "copied" ? "Added. An invite message is copied: paste it to them." : "Added. Ask them to sign in at astarinus.com/church.");
+      if (await emailChurchInvite(church.id, nl.email) === "sent") flash(`Added. We've emailed ${nl.email.trim().toLowerCase()} an invite.`);
+      else {
+        const r = await copyOrShare(inviteMessage(church.name, nl.name, nl.email), `${church.name} on aSTARinUS`);
+        flash(r === "copied" ? "Added. An invite message is copied: paste it to them." : "Added. Ask them to sign in at astarinus.com/church.");
+      }
       setNl({ email: "", name: "" }); setAdding(false); await loadLeaders();
     } catch { flash("Couldn't add them. They may already be a leader here."); }
   };

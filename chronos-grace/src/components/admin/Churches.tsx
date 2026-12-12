@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
-  addChurch, addChurchLeader, listChurchPosts, loadChurches, removeChurchLeader, setChurchStatus, setPostTakenDown,
+  addChurch, addChurchLeader, emailChurchInvite, listChurchPosts, loadChurches, removeChurchLeader, setChurchStatus, setPostTakenDown,
   type AdminChurch, type AdminChurchPost,
 } from "../../lib/admin";
 import { dayRange, followLink, inviteMessage, postRefs, postState, shortDay, siteUrl } from "../../lib/church";
@@ -90,8 +90,12 @@ function AddChurch({ onDone, flash }: { onDone: (id?: string) => Promise<void>; 
     setBusy(true);
     try {
       const r = await addChurch(f.name, f.city, f.leader, f.email);
-      const sent = await copyOrShare(inviteMessage(f.name.trim(), f.leader, f.email), `${f.name.trim()} on aSTARinUS`);
-      flash(sent === "copied" ? "Church added. An invite message is copied: paste it to them." : "Church added. Send them the invite from the church's page.");
+      const mailed = await emailChurchInvite(r.id, f.email);
+      if (mailed === "sent") flash(`Church added. Invite emailed to ${f.email.trim().toLowerCase()}`);
+      else {
+        const sent = await copyOrShare(inviteMessage(f.name.trim(), f.leader, f.email), `${f.name.trim()} on aSTARinUS`);
+        flash(sent === "copied" ? "Church added, but the email didn't send. An invite message is copied: paste it to them." : "Church added. Send them the invite from the church's page.");
+      }
       await onDone(r.id);
     } catch { flash("Couldn't add the church. Check the details and your connection."); setBusy(false); }
   };
@@ -105,7 +109,7 @@ function AddChurch({ onDone, flash }: { onDone: (id?: string) => Promise<void>; 
       <label className="block"><span className="label">Pastor or leader</span><input className="field" maxLength={60} placeholder="Pastor Ade Okon" value={f.leader} onChange={(e) => setF({ ...f, leader: e.target.value })} /></label>
       <label className="block"><span className="label">Their email</span><input className="field" type="email" placeholder="ade@example.org" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
       <div className="flex gap-2"><button type="button" onClick={() => void onDone()} className="btn-ghost flex-1">Cancel</button><button disabled={busy} className="btn-primary flex-1">{busy ? "Adding…" : "Add church"}</button></div>
-      <p className="text-[12px] leading-relaxed text-slate-500">You get a ready-made invite message to send them. They sign in at astarinus.com/church with this email and never see this admin. No email is sent automatically.</p>
+      <p className="text-[12px] leading-relaxed text-slate-500">We email them an invite straight away. They sign in at astarinus.com/church with this email and never see this admin. You can also copy the invite from the church’s page.</p>
     </form>
   );
 }
@@ -120,9 +124,15 @@ function ChurchDetail({ c, onBack, onChange, flash }: { c: AdminChurch; onBack: 
     try { await setChurchStatus(c.id, pause ? "paused" : "active"); flash(pause ? "Paused" : "Resumed"); await onChange(); }
     catch { flash("Couldn't change that. Check your connection."); }
   };
-  const invite = async (name: string, email: string) => {
+  const copyInvite = async (name: string, email: string) => {
     const r = await copyOrShare(inviteMessage(c.name, name, email), `${c.name} on aSTARinUS`);
     flash(r === "copied" ? "Invite message copied: paste it to them." : r === "shared" ? "Shared" : "Couldn't copy the message.");
+  };
+  const invite = async (name: string, email: string) => {
+    const r = await emailChurchInvite(c.id, email);
+    if (r === "sent") flash(`Invite emailed to ${email}`);
+    else if (r === "recent") flash("An invite went to them a few minutes ago. Try again later, or copy it.");
+    else await copyInvite(name, email);
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -154,7 +164,10 @@ function ChurchDetail({ c, onBack, onChange, flash }: { c: AdminChurch; onBack: 
                 <span className="block truncate text-[13.5px] text-slate-100">{l.name || l.email}</span>
                 <span className="block truncate text-[11.5px] text-slate-500">{l.email} · {l.last_seen_at ? `last in ${ago(l.last_seen_at)}` : "hasn't signed in yet"}</span>
               </span>
-              {!l.last_seen_at && <button onClick={() => void invite(l.name, l.email)} className="shrink-0 text-[12px] text-gold">Invite again</button>}
+              {!l.last_seen_at && <>
+                <button onClick={() => void invite(l.name, l.email)} className="shrink-0 text-[12px] text-gold">Email invite</button>
+                <button onClick={() => void copyInvite(l.name, l.email)} className="shrink-0 text-[12px] text-slate-400">Copy</button>
+              </>}
               {c.leaders.length > 1 && (
                 <button onClick={async () => { if (!confirm(`Remove ${l.name || l.email}?`)) return; try { await removeChurchLeader(c.id, l.email); await onChange(); } catch { flash("Couldn't remove them."); } }}
                   className="shrink-0 text-[12px] text-slate-500">Remove</button>

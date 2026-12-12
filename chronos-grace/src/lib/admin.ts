@@ -227,3 +227,13 @@ export async function setPostTakenDown(id: string, down: boolean) {
   const { error } = await db().from("church_posts").update({ status: down ? "taken_down" : "live" }).eq("id", id);
   if (error) throw error;
 }
+
+/** Email a leader their invite to the church site (the church-invite function). */
+export async function emailChurchInvite(churchId: string, email: string): Promise<"sent" | "recent" | "failed"> {
+  try {
+    const { error } = await db().functions.invoke("church-invite", { body: { church_id: churchId, email: email.trim().toLowerCase() } });
+    if (!error) return "sent";
+    const status = (error as { context?: Response }).context?.status;
+    return status === 429 ? "recent" : "failed";
+  } catch { return "failed"; }
+}

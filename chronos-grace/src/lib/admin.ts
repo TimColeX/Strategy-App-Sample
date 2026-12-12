@@ -46,6 +46,12 @@ export async function sendSignInLink(email: string) {
   if (error) throw error;
 }
 
+/** Sign in with the 6-digit code from the same email. A Home Screen app needs this: on iPhone the email's link opens the browser, which keeps a separate sign-in. */
+export async function verifySignInCode(email: string, code: string) {
+  const { error } = await db().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
+  if (error) throw error;
+}
+
 export async function currentStaff(): Promise<Staff | null> {
   const { data: s } = await db().auth.getSession();
   const email = s.session?.user.email?.toLowerCase();

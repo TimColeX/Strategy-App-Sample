@@ -103,7 +103,7 @@ More Circle features (migration `20261204000000_circle_more.sql`):
 
 ### Admin (you and invited pastors)
 
-Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). Sign-in is by email link, with no passwords.
+Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). Sign-in is by a 6-digit email code, with no passwords: type or paste it on the admin screen (the iPhone keyboard offers it from Mail). The email also has a link, but a link opens the browser, which keeps a separate sign-in from an app on the Home Screen, so on a phone use the code.
 
 - **Roles**: the **admin** approves everything, edits blessing lines and manages the team. **Pastors** schedule *verse picks* (a verse for everyone on a chosen date; milestone days keep their milestone verse) and *announcements* (a dismissible Home banner between two dates, optionally opening a passage), and submit them for approval.
 - **Workflow**: draft → submitted → approved (or sent back with a note) → retired. Nothing reaches users until the admin approves it; edits to approved items can only be made by the admin. Every change is logged under **Activity**.

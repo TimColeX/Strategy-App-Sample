@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadCountries, loadDashboard, loadInstall, type Dashboard as Data, type InstallStats } from "../../lib/admin";
+import { loadCountries, loadDashboard, loadInstall, loadSongStats, type Dashboard as Data, type InstallStats, type SongStats } from "../../lib/admin";
 
 /**
  * Admin dashboard: eight headline measures and their charts, plus a health
@@ -34,8 +34,11 @@ export function Dashboard() {
   const [countries, setCountries] = useState<Record<number, { country: string | null; people: number }[]>>({});
   const [install, setInstall] = useState<Record<number, InstallStats>>({});
   const [installErr, setInstallErr] = useState(false);
+  const [songs, setSongs] = useState<Record<number, SongStats>>({});
+  const [songsErr, setSongsErr] = useState(false);
   const load = () => {
     void Promise.all([7, 30].map((n) => loadInstall(n).then((r) => [n, r] as const))).then((all) => { setInstall(Object.fromEntries(all)); setInstallErr(false); }).catch(() => setInstallErr(true));
+    void Promise.all([7, 30].map((n) => loadSongStats(n).then((r) => [n, r] as const))).then((all) => { setSongs(Object.fromEntries(all)); setSongsErr(false); }).catch(() => setSongsErr(true));
     void Promise.all([7, 30].map((n) => loadCountries(n).then((r) => [n, r] as const))).then((all) => setCountries(Object.fromEntries(all))).catch(() => setCountries({}));
     return loadDashboard().then((d) => { setData(d); setLoadedAt(new Date()); setError(""); }).catch(() => setError("Couldn't load the dashboard. Check your connection and try again."));
   };
@@ -94,6 +97,12 @@ export function Dashboard() {
         </Card>
         <Card title="Blessings played per day" what="Daily blessings started, last 14 days · today in gold">
           <Columns points={d.blessings_by_day.map(([x, n]) => [day(x), n])} unit="blessings" first="Day" every={3} />
+        </Card>
+        <Card title="Song listeners per day" what="People who played a song for 30 seconds or more, in the app's Songs tab or on the Songs page, last 14 days · today in gold">
+          <SongDays s={songs[period] ?? songs[7]} failed={songsErr} />
+        </Card>
+        <Card title={`Songs · last ${period} days`} what="Plays of 30 seconds or more for each song, and how many different people played it">
+          <SongTotals s={songs[period]} failed={songsErr} />
         </Card>
         <Card title={`Shares · last ${period} days`} what="What people shared to WhatsApp and other apps">
           <HBars rows={[["Day cards", sharesNow.day_card ?? 0], ["Verse cards", sharesNow.verse_card ?? 0], ["Sent to someone", sharesNow.sent_to_someone ?? 0]]} />
@@ -274,6 +283,24 @@ function HBars({ rows, label = "Shares by kind", unit = "shares", head = ["Kind"
       </svg>
       {t.view}
       <TableView head={head} rows={rows.map((r) => [r[0], r[1]])} />
+    </div>
+  );
+}
+
+// --- Songs: listeners per day, and plays by song -----------------------------------
+function SongDays({ s, failed }: { s?: SongStats; failed: boolean }) {
+  if (failed) return <p className="text-[13px] text-slate-400">Couldn't load song listening.</p>;
+  if (!s) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
+  return <Columns points={s.by_day.map(([x, p, n]) => [day(x), p, `${n} ${n === 1 ? "play" : "plays"}`])} unit="listeners" first="Day" every={3} />;
+}
+function SongTotals({ s, failed }: { s?: SongStats; failed: boolean }) {
+  if (failed) return <p className="text-[13px] text-slate-400">Couldn't load song listening.</p>;
+  if (!s) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
+  if (!s.songs.length) return <p className="text-[13px] leading-relaxed text-slate-400">No songs played for 30 seconds yet. Counting started with the latest version of the app.</p>;
+  return (
+    <div>
+      <p className="mb-3 text-[13px] text-slate-300"><span className="font-semibold text-slate-100">{fmt(s.people)}</span> {s.people === 1 ? "person" : "people"} · <span className="font-semibold text-slate-100">{fmt(s.plays)}</span> {s.plays === 1 ? "play" : "plays"}</p>
+      <HBars rows={s.songs.map((r) => [`${r.title} · ${fmt(r.people)} ${r.people === 1 ? "person" : "people"}`, r.plays] as [string, number])} label="Plays by song" unit="plays" head={["Song", "Plays"]} />
     </div>
   );
 }

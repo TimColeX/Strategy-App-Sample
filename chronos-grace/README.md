@@ -109,6 +109,7 @@ Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). 
 - **Workflow**: draft → submitted → approved (or sent back with a note) → retired. Nothing reaches users until the admin approves it; edits to approved items can only be made by the admin. Every change is logged under **Activity**.
 - **Listen** previews any item with the device voice (free) before approving.
 - **Credit**: pastors can tick "Show my name"; the app then shows e.g. "Chosen by Pastor Ade, Lagos".
+- **Songs on the Dashboard**: *Song listeners per day* (14 days) and *Songs · last 7/30 days* (plays and different people per song). A play counts once a song has actually played for 30 seconds (seeking doesn't count), in the app's Songs tab or on the `/songs` page; each sends one `song_listened` event (`where: "app"` or `"page"`). People are counted by phone/browser. The Songs page gets the Supabase address and public key filled in at build time (`songsPageConfig` in `vite.config.ts`). Song details are kept for 60 days, so the card has no all-time total.
 - **Recording**: approving a blessing line or verse pick asks the `record-content` function to record it with Fish (not deployed yet; items show "recording queued").
 
 **One-time setup** (migration `20261203000000_admin_content.sql`):

@@ -21,7 +21,8 @@ export type EventName =
   | "install_tapped"         // { where: "home" | "profile", route }
   | "install_prompt_result"  // { outcome: "accepted" | "dismissed" } from the browser's install box
   | "install_done"           // the browser confirmed the install (Android, desktop)
-  | "install_first_open";    // first open from the Home Screen icon on this device { platform }
+  | "install_first_open"     // first open from the Home Screen icon on this device { platform }
+  | "song_listened";         // a song played for 30 seconds { song: id, title, where: "app" } (the Songs page sends where: "page")
 
 const LOG_KEY = "chronos-grace:events";
 const SESSION = Math.random().toString(36).slice(2, 10);

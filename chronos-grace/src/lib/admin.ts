@@ -149,6 +149,20 @@ export async function loadInstall(days: number): Promise<InstallStats> {
   return { invited: n("invited"), tapped: n("tapped"), accepted: n("accepted"), dismissed: n("dismissed"), installed: n("installed"), first_open: n("first_open"), active: n("active"), active_home: n("active_home") };
 }
 
+export type SongStats = { by_day: [string, number, number][]; people: number; plays: number; songs: { song: string; title: string; plays: number; people: number }[] };
+/** Songs played for 30 seconds or more (Songs tab and the Songs page): people per day for 14 days, and totals by song for the period. */
+export async function loadSongStats(days: number): Promise<SongStats> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data, error } = await db().rpc("admin_songs", { p_days: days, p_tz: tz });
+  if (error) throw error;
+  const d = (data ?? {}) as Partial<SongStats>;
+  return {
+    by_day: (d.by_day ?? []).map(([x, p, n]) => [String(x), Number(p), Number(n)] as [string, number, number]),
+    people: Number(d.people ?? 0), plays: Number(d.plays ?? 0),
+    songs: (d.songs ?? []).map((r) => ({ song: String(r.song), title: String(r.title || r.song), plays: Number(r.plays), people: Number(r.people) })),
+  };
+}
+
 export async function loadDashboard(): Promise<Dashboard> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data, error } = await db().rpc("admin_dashboard", { p_tz: tz });

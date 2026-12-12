@@ -13,6 +13,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { ambient } from "./ambient";
+import { track } from "./events";
 import { trackMedia } from "./audioWake";
 
 export interface Song {
@@ -99,7 +100,7 @@ function el(): HTMLAudioElement {
   const a = new Audio();
   trackMedia(a);
   a.preload = "metadata";
-  a.addEventListener("timeupdate", () => set({ time: a.currentTime }));
+  a.addEventListener("timeupdate", () => { heard(a.currentTime); set({ time: a.currentTime }); });
   a.addEventListener("loadedmetadata", () => set({ duration: a.duration }));
   a.addEventListener("play", () => { claimMediaSession(a); set({ playing: true }); ambient.hush(true); startListeners.forEach((f) => f()); });
   a.addEventListener("pause", () => { set({ playing: false }); ambient.hush(false); });
@@ -123,6 +124,22 @@ function claimMediaSession(a: HTMLAudioElement) {
   } catch { /* not supported */ }
 }
 
+/**
+ * "Listened" for the admin dashboard: 30 seconds of a song actually playing (time
+ * skipped by seeking doesn't count), once each time a song is started.
+ */
+const LISTENED_AFTER = 30;
+let listen = { id: "", secs: 0, last: 0, sent: false };
+function heard(t: number) {
+  const song = state.current;
+  if (!song) return;
+  if (listen.id !== song.id) listen = { id: song.id, secs: 0, last: t, sent: false };
+  const d = t - listen.last;
+  listen.last = t;
+  if (d > 0 && d < 2) listen.secs += d;
+  if (!listen.sent && listen.secs >= LISTENED_AFTER) { listen.sent = true; track("song_listened", { song: song.id, title: song.title, where: "app" }); }
+}
+
 function playPos(pos: number) {
   const songs = state.songs;
   if (!songs?.length) return;
@@ -132,6 +149,7 @@ function playPos(pos: number) {
   const a = el();
   interrupted = false;
   a.src = `${BASE}${song.id}.mp3`;
+  listen = { id: song.id, secs: 0, last: 0, sent: false };
   set({ pos: p, current: song, time: 0, duration: songSeconds(song.dur) });
   if ("mediaSession" in navigator) {
     const art = coverUrl(song) ?? "/apple-touch-icon.png";

@@ -204,11 +204,38 @@ function show() {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: "aSTARinUS", album: "Songs for your days", artwork: [{ src: art }] });
   }
 }
+// "Listened" for the admin dashboard: 30 seconds of a song actually playing, once each time
+// it starts. Counted per phone with the same random id the app uses (never who anyone is).
+// The two values below are filled in when the site is built (vite.config.ts).
+const EVENTS_URL = "__SUPABASE_URL__", EVENTS_KEY = "__SUPABASE_ANON_KEY__";
+let listen = { id: "", secs: 0, last: 0, sent: false };
+function deviceId() {
+  try {
+    let id = localStorage.getItem("astarinus:device");
+    if (!id || !/^[a-z0-9-]{8,40}$/.test(id)) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12)).toLowerCase(); localStorage.setItem("astarinus:device", id); }
+    return id;
+  } catch { return null; }
+}
+function heard(t) {
+  const id = (audio.src.match(/\/songs\/([^/?#]+)\.mp3/) || [])[1];
+  if (!id) return;
+  if (listen.id !== id) listen = { id, secs: 0, last: t, sent: false };
+  const d = t - listen.last; listen.last = t;
+  if (d > 0 && d < 2) listen.secs += d;
+  if (listen.sent || listen.secs < 30) return;
+  listen.sent = true;
+  if (!/^https:\/\//.test(EVENTS_URL)) return;
+  const song = SONGS.find((x) => x.id === id);
+  fetch(`${EVENTS_URL}/rest/v1/app_events`, { method: "POST", keepalive: true,
+    headers: { apikey: EVENTS_KEY, Authorization: `Bearer ${EVENTS_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ name: "song_listened", props: { song: id, title: song ? song.title : id, where: "page" }, session: Math.random().toString(36).slice(2, 10), device: deviceId() }) }).catch(() => {});
+}
 function setProgress(p) { seek.value = String(Math.round(p * 1000)); seek.style.setProperty("--p", `${p * 100}%`); }
 function play(p) {
   pos = (p + order.length) % order.length;
   show();
   audio.src = `/songs/${SONGS[at()].id}.mp3`;
+  listen = { id: SONGS[at()].id, secs: 0, last: 0, sent: false };
   setProgress(0);
   audio.play().catch(() => {});
 }
@@ -237,6 +264,7 @@ seek.addEventListener("input", () => {
   if (isFinite(audio.duration)) audio.currentTime = p * audio.duration;
 });
 audio.addEventListener("timeupdate", () => {
+  heard(audio.currentTime);
   $("cur").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration)) setProgress(audio.currentTime / audio.duration);
 });

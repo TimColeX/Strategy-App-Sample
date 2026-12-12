@@ -2,6 +2,22 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import type { Plugin } from "vite";
+
+/** The Songs page (public/songs/index.html) is copied as is; fill in the Supabase address and public key it needs to count listens. */
+function songsPageConfig(): Plugin {
+  let env: Record<string, string> = {}, out = "";
+  return {
+    name: "songs-page-config", apply: "build",
+    configResolved(c) { env = c.env as Record<string, string>; out = resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const f = resolve(out, "songs/index.html");
+      if (!existsSync(f)) return;
+      writeFileSync(f, readFileSync(f, "utf8").replace("__SUPABASE_URL__", env.VITE_SUPABASE_URL ?? "").replace("__SUPABASE_ANON_KEY__", env.VITE_SUPABASE_ANON_KEY ?? ""));
+    },
+  };
+}
 
 export default defineConfig({
   base: "./",
@@ -9,6 +25,7 @@ export default defineConfig({
   build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), admin: resolve(__dirname, "admin/index.html") } } },
   plugins: [
     react(),
+    songsPageConfig(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],

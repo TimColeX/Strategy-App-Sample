@@ -9,9 +9,11 @@ import { Wordmark } from "../Wordmark";
 import { Mark } from "../icons";
 import { DateField } from "../DateField";
 import { CodeSignIn } from "../CodeSignIn";
+import { CompanyLink } from "../CompanyLink";
+import { MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink, tipsReady } from "../../lib/monetization";
 import { BottomBar, I, Pill, Qr, copyOrShare } from "../portal";
 
-type Tab = "home" | "posts" | "invite" | "church";
+type Tab = "home" | "posts" | "invite" | "church" | "support";
 const fmtDay = shortDay;
 const todayISO = () => toISO(localToday());
 const addDays = (iso: string, n: number) => toISO(addYMD(parseISODate(iso)!, n));
@@ -113,10 +115,11 @@ function Console({ church, me, onChurchChange }: { church: Church; me: string; o
           {tab === "posts" && <PostsTab posts={posts} today={today} paused={paused} onNew={startNew} onOpen={setEditing} />}
           {tab === "invite" && <InviteTab church={church} stats={stats} flash={flash} />}
           {tab === "church" && <ChurchTab church={church} me={me} flash={flash} onChurchChange={onChurchChange} />}
+          {tab === "support" && <SupportTab />}
         </>}
       <BottomBar<Tab> value={tab} onChange={(k) => { setEditing(null); setTab(k); }} items={[
         { key: "home", label: "Home", icon: I.home }, { key: "posts", label: "Posts", icon: I.pen },
-        { key: "invite", label: "Invite", icon: I.qr }, { key: "church", label: "Church", icon: I.gear },
+        { key: "invite", label: "Invite", icon: I.qr }, { key: "church", label: "Church", icon: I.gear }, { key: "support", label: "Support", icon: I.heart },
       ]} />
       {toast && <div role="status" className="glass fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full px-4 py-2 text-center text-sm text-slate-200">{toast}</div>}
     </>
@@ -401,6 +404,51 @@ function Preview({ refText }: { refText: string }) {
     return () => { live = false; };
   }, [refText]);
   return t ? <span className="mt-0.5 block font-reading text-[12.5px] italic leading-snug text-slate-300">“{t.replace(/ \((verses|whole).*$/, "")}”<span className="not-italic text-slate-500">{t.match(/ \((verses|whole).*$/)?.[0] ?? ""}</span></span> : null;
+}
+
+/** Support aSTARinUS: the app's own gift links (Stripe), opened in a new page so the church site stays open. */
+function SupportTab() {
+  const [monthly, setMonthly] = useState(true);
+  const portal = portalLink();
+  const amount = "block text-[26px] font-light leading-none text-[#E8D5A8] tabular-nums";
+  const box = "rounded-2xl border border-gold/25 bg-gold/[0.06] py-4 text-center transition active:scale-[0.98]";
+  const off = "pointer-events-none opacity-40";
+  return (
+    <div className="space-y-3">
+      <h1 className="font-serif text-[26px] text-star">Support aSTARinUS</h1>
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
+        <Mark width={40} height={40} className="mx-auto" />
+        <p className="mt-3 font-serif text-[20px] leading-snug text-star">Free for your church and everyone who follows it.</p>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-slate-400">If aSTARinUS has blessed your church, a gift helps keep it free for every church: the daily blessings, the Bible, and the servers that carry your announcements.</p>
+
+        <div role="group" aria-label="How often" className="mx-auto mt-5 flex w-fit rounded-full border border-white/10 bg-white/[0.04] p-1 text-[13.5px]">
+          {([true, false] as const).map((m) => (
+            <button key={String(m)} aria-pressed={monthly === m} onClick={() => setMonthly(m)}
+              className={`rounded-full px-5 py-1.5 transition ${monthly === m ? "bg-gold/[0.16] text-[#E8D5A8]" : "text-slate-400"}`}>{m ? "Monthly" : "Once"}</button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {monthly
+            ? MONTHLY_AMOUNTS.map((a) => { const u = monthlyLink(a); return (
+              <a key={a} href={u ?? undefined} target="_blank" rel="noopener noreferrer" className={`${box} ${u ? "" : off}`}>
+                <span className={amount}>${a}</span><span className="mt-1.5 block text-[11px] tracking-wide text-slate-400">a month</span>
+              </a>); })
+            : TIP_AMOUNTS.map((a) => { const u = tipLink(a); return (
+              <a key={a} href={u ?? undefined} target="_blank" rel="noopener noreferrer" className={`${box} ${u ? "" : off}`}>
+                <span className={amount}>${a}</span><span className="mt-1.5 block text-[11px] tracking-wide text-slate-400">once</span>
+              </a>); })}
+        </div>
+        {monthly
+          ? <p className="mt-3 text-[13px] text-slate-400">Cancel any time with “Manage a monthly gift” below.</p>
+          : <a href={tipLink("custom") ?? undefined} target="_blank" rel="noopener noreferrer" className={`btn-ghost mt-2 block w-full ${tipLink("custom") ? "" : off}`}>Choose your own amount</a>}
+        {!tipsReady() && <p className="mt-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm text-slate-400">Payments aren't connected yet. Thank you for wanting to help.</p>}
+      </section>
+      <p className="px-1 text-center text-[11.5px] leading-relaxed text-slate-500">
+        Amounts are in Canadian dollars. {monthly ? "A monthly gift renews each month until you cancel; Stripe emails a receipt each time." : "A one-time gift is a single payment."} Pay by card, Apple Pay or Google Pay, processed securely by Stripe. Gifts support <CompanyLink />, the company behind aSTARinUS, and aren't tax-deductible. Giving is never needed to post for your church.
+      </p>
+      {portal && <a href={portal} target="_blank" rel="noopener noreferrer" className="block text-center text-[13px] text-slate-300 underline decoration-white/20 underline-offset-4">Manage a monthly gift</a>}
+    </div>
+  );
 }
 
 function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: string; flash: (m: string) => void; onChurchChange: () => Promise<void> }) {

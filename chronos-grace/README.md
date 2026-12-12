@@ -119,6 +119,7 @@ Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). 
 
 - **Home**: followers and new this week, what is showing now, and **A word from your pastor** (text, up to 200 characters).
 - **Posts**: announcements go straight out to that church's followers only (title, message, up to 3 Bible passages, first and last day, up to 60 days). Passages can be typed or pasted together ("John 1:1, James 5:13–16"); each is checked, tidied and shown with its opening words. Edit, end early or post again. The one big "+ New announcement" button sits in the Showing now card on Home; Posts has a small "+ New".
+- **Support** tab: gift/support aSTARinUS with the same Stripe links as the app (monthly $3/$5/$10 or once $5/$10/$25/own amount, in CAD), opened in a new page so the church site stays open. Giving is never needed to post.
 - **Church details** (Church tab, optional): address, website and service times, for the church's page in the app once following opens. The admin sees them on the church's page. A post the admin took down can't be edited.
 - **Invite**: the church's follow link (`/c/<church>`) and QR code, made on the device. **Following is not switched on in the app yet**: Profile shows a greyed-out "Follow your church · Coming soon" card, and church posts and words don't appear in the app until it is.
 - **Church**: name, city, how posts are signed, and other leaders who may post (any leader can add or remove others, but not themselves).

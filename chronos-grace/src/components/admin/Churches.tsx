@@ -3,7 +3,7 @@ import {
   addChurch, addChurchLeader, listChurchPosts, loadChurches, removeChurchLeader, setChurchStatus, setPostTakenDown,
   type AdminChurch, type AdminChurchPost,
 } from "../../lib/admin";
-import { dayRange, followLink, inviteMessage, postState, shortDay } from "../../lib/church";
+import { dayRange, followLink, inviteMessage, postRefs, postState, shortDay, siteUrl } from "../../lib/church";
 import { localToday, toISO } from "../../lib/dates";
 import { Pill, copyOrShare } from "../portal";
 
@@ -170,6 +170,14 @@ function ChurchDetail({ c, onBack, onChange, flash }: { c: AdminChurch; onBack: 
           </form>
         ) : <button onClick={() => setAdding(true)} className="py-2 text-[13px] text-gold">+ Add a leader</button>}
       </section>
+      {(c.address || c.website || c.service_times) && (
+        <section className="space-y-1 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px] text-slate-200">
+          <p className="text-[12.5px] text-slate-400">Details the church added</p>
+          {c.address && <p>{c.address}</p>}
+          {c.service_times && <p>{c.service_times}</p>}
+          {c.website && <a href={siteUrl(c.website)} target="_blank" rel="noreferrer" className="block break-all text-gold">{c.website} ↗</a>}
+        </section>
+      )}
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px]">
         <p className="text-[12.5px] text-slate-400">Follow link</p>
         <p className="mt-1 break-all text-slate-200">{followLink(c.slug).replace(/^https?:\/\//, "")}</p>
@@ -201,6 +209,7 @@ function Posts({ flash }: { flash: (m: string) => void }) {
               <p className="text-[10.5px] uppercase tracking-[0.15em] text-gold">{p.churches?.name ?? "Church"} · {ago(p.created_at)}</p>
               <p className={`mt-0.5 text-[14px] font-semibold ${s === "taken_down" ? "text-slate-400" : "text-star"}`}>{p.title}</p>
               {p.body && <p className="text-[12.5px] text-slate-300">{p.body}</p>}
+              {postRefs(p).length > 0 && <p className="mt-0.5 text-[12px] text-gold/80">{postRefs(p).join(" · ")}</p>}
               <div className="mt-1 flex items-center justify-between gap-3 text-[12px] text-slate-400">
                 <span>{s === "taken_down" ? `Taken down ${p.taken_down_at ? ago(p.taken_down_at) : ""}` : `${dayRange(p.starts_on, p.ends_on)} · by ${p.author_email}`}</span>
                 {s === "showing" ? <Pill tone="green">Showing</Pill> : s === "scheduled" ? <Pill tone="blue">Scheduled</Pill> : s === "ended" ? <Pill tone="grey">Ended</Pill> : <Pill tone="red">Taken down</Pill>}

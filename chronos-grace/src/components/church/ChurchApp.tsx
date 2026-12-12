@@ -1,9 +1,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   addLeader, churchDb, churchEmail, churchSignOut, churchStats, followLink, inviteMessage, listLeaders, listPosts, myChurches, postState,
-  removeLeader, savePost, sendChurchCode, shortDay, dayRange, updateChurch, verifyChurchCode, type Church, type ChurchPost, type Leader,
+  removeLeader, savePost, sendChurchCode, shortDay, dayRange, updateChurch, verifyChurchCode, MAX_REFS, postRefs, splitRefs, siteUrl, type Church, type ChurchPost, type Leader,
 } from "../../lib/church";
-import { parseRef } from "../../lib/bible";
+import { parseRef, plain, refLabel } from "../../lib/bible";
 import { addDays as addYMD, localToday, parseISODate, toISO } from "../../lib/dates";
 import { Wordmark } from "../Wordmark";
 import { Mark } from "../icons";
@@ -97,7 +97,7 @@ function Console({ church, me, onChurchChange }: { church: Church; me: string; o
 
   const today = todayISO();
   const paused = church.status === "paused";
-  const startNew = () => { setEditing({ church_id: church.id, title: "", body: "", ref: "", starts_on: today, ends_on: addDays(today, 6) }); setTab("posts"); };
+  const startNew = () => { setEditing({ church_id: church.id, title: "", body: "", refs: [], starts_on: today, ends_on: addDays(today, 6) }); setTab("posts"); };
 
   return (
     <>
@@ -164,9 +164,10 @@ function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchC
         {showing.map((p) => (
           <button key={p.id} onClick={() => onOpen(p)} className="mt-2 block w-full text-left">
             <span className="block text-[14.5px] font-semibold text-star">{p.title}</span>
-            <span className="block text-[12px] text-slate-400">Until {fmtDay(p.ends_on)}</span>
+            <span className="block text-[12px] text-slate-400">Until {fmtDay(p.ends_on)}{postRefs(p).length ? ` · ${postRefs(p).join(" · ")}` : ""}</span>
           </button>
         ))}
+        {!paused && <button onClick={onNew} className="btn-primary mt-3.5 w-full">+ New announcement</button>}
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -187,9 +188,6 @@ function HomeTab({ church, posts, stats, today, paused, onNew, onOpen, onChurchC
         )}
       </section>
 
-      {!paused && (
-        <button onClick={onNew} className="btn-primary fixed bottom-[92px] right-4 z-30 shadow-[0_8px_30px_rgba(245,176,65,.35)] sm:right-[calc(50%-15rem)]">+ New announcement</button>
-      )}
     </div>
   );
 }
@@ -221,6 +219,7 @@ function PostsTab({ posts, today, paused, onNew, onOpen }: { posts: ChurchPost[]
               <li key={p.id}>
                 <button onClick={() => onOpen(p)} className="block w-full py-3 text-left">
                   <span className="block text-[14px] font-semibold text-star">{p.title}</span>
+                  {postRefs(p).length > 0 && <span className="mt-0.5 block truncate text-[12px] text-gold/80">{postRefs(p).join(" · ")}</span>}
                   <span className="mt-1 flex items-center justify-between gap-3 text-[12px] text-slate-400">
                     <span>{dayRange(p.starts_on, p.ends_on)}</span>
                     <Pill tone={s.tone}>{s.label}</Pill>
@@ -239,7 +238,7 @@ function PostsTab({ posts, today, paused, onNew, onOpen }: { posts: ChurchPost[]
 function Editor({ post, church, followers, flash, onDone }: {
   post: Partial<ChurchPost>; church: Church; followers: number | null; flash: (m: string) => void; onDone: (msg?: string) => Promise<void>;
 }) {
-  const [d, setD] = useState(post);
+  const [d, setD] = useState<Partial<ChurchPost>>({ ...post, refs: postRefs({ ref: post.ref ?? null, refs: post.refs ?? [] }) });
   const [busy, setBusy] = useState(false);
   const today = todayISO();
   const isNew = !post.id;
@@ -247,7 +246,7 @@ function Editor({ post, church, followers, flash, onDone }: {
   const locked = st === "taken_down" || st === "ended" || church.status === "paused";
   const problem = useMemo(() => {
     if (!d.title?.trim()) return "Add a title.";
-    if (d.ref && d.ref.trim() && !parseRef(d.ref)) return "The passage isn't a Bible reference, e.g. James 5 or Luke 2:1–14.";
+    if ((d.refs ?? []).length > MAX_REFS) return `Up to ${MAX_REFS} passages.`;
     if ((d.ends_on ?? "") < (d.starts_on ?? "")) return "The last day is before the first day.";
     const span = (Date.parse(d.ends_on!) - Date.parse(d.starts_on!)) / 86400000;
     if (span > 60) return "A post can show for up to 60 days.";
@@ -261,7 +260,7 @@ function Editor({ post, church, followers, flash, onDone }: {
     try { await savePost({ ...d, ...change, church_id: church.id }); await onDone(msg ?? (isNew ? "Published to your followers" : "Saved")); }
     catch (e) { flash(String((e as Error).message).includes("church_paused") ? "Your church is paused, so posts can't be changed." : "That didn't save. Check your connection and try again."); setBusy(false); }
   };
-  const again = () => setD({ church_id: church.id, title: d.title, body: d.body, ref: d.ref, starts_on: today, ends_on: addDays(today, 6) });
+  const again = () => setD({ church_id: church.id, title: d.title, body: d.body, refs: d.refs, starts_on: today, ends_on: addDays(today, 6) });
 
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }} className="space-y-4">
@@ -281,9 +280,7 @@ function Editor({ post, church, followers, flash, onDone }: {
         <label className="block"><span className="label">Message <span className="normal-case tracking-normal text-slate-500">(optional, up to 160 characters)</span></span>
           <textarea className="field min-h-[72px]" maxLength={160} value={d.body ?? ""} onChange={(e) => setD({ ...d, body: e.target.value })} />
         </label>
-        <label className="block"><span className="label">Opens a passage <span className="normal-case tracking-normal text-slate-500">(optional)</span></span>
-          <input className="field" maxLength={40} placeholder="e.g. James 5" value={d.ref ?? ""} onChange={(e) => setD({ ...d, ref: e.target.value })} />
-        </label>
+        <Passages refs={d.refs ?? []} onChange={(refs) => setD({ ...d, refs })} flash={flash} />
         <DateField schedule label="First day" value={d.starts_on ?? today} onChange={(v) => setD({ ...d, starts_on: v })} />
         <DateField schedule label="Last day" value={d.ends_on ?? today} onChange={(v) => setD({ ...d, ends_on: v })} />
       </fieldset>
@@ -332,18 +329,95 @@ function InviteTab({ church, stats, flash }: { church: Church; stats: { follower
 }
 
 // --- Church settings -------------------------------------------------------------
+/** Up to three Bible passages for a post, as chips with the opening words of each. */
+function Passages({ refs, onChange, flash }: { refs: string[]; onChange: (r: string[]) => void; flash: (m: string) => void }) {
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const full = refs.length >= MAX_REFS;
+  const add = (raw = text) => {
+    const parts = splitRefs(raw);
+    if (!parts.length) return;
+    const next = [...refs];
+    const bad: string[] = [];
+    for (const part of parts) {
+      const r = parseRef(part);
+      if (!r) { bad.push(part); continue; }
+      const label = refLabel(r.b, r.c, r.v, r.vEnd);
+      if (!next.includes(label)) next.push(label);
+    }
+    if (next.length > MAX_REFS) flash(`Up to ${MAX_REFS} passages: kept the first ${MAX_REFS}.`);
+    onChange(next.slice(0, MAX_REFS));
+    setText(bad.join(", "));
+    setErr(bad.length ? `${bad.length === 1 ? `“${bad[0]}” isn't` : "These aren't"} a Bible reference. Try e.g. John 1:1 or James 5:13–16.` : null);
+  };
+  return (
+    <div>
+      <span className="label">Passages <span className="normal-case tracking-normal text-slate-500">(optional, up to {MAX_REFS})</span></span>
+      {refs.length > 0 && (
+        <ul className="mb-2 space-y-1.5">
+          {refs.map((ref) => (
+            <li key={ref} className="flex items-start gap-2 rounded-xl border border-gold/25 bg-gold/[0.06] px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-semibold text-gold">{ref}</span>
+                <Preview refText={ref} />
+              </span>
+              <button type="button" aria-label={`Remove ${ref}`} onClick={() => onChange(refs.filter((x) => x !== ref))} className="-mr-1 shrink-0 px-1.5 text-[18px] leading-none text-slate-400">×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && (
+        <div className="flex gap-2">
+          <input className="field flex-1" placeholder={refs.length ? "Add another" : "e.g. John 1:1, James 5:13–16"} value={text}
+            onChange={(e) => { setErr(null); const v = e.target.value; if (/[,;\n]\s*\S/.test(v) && v.length - text.length > 1) add(v); else setText(v); }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
+            onBlur={() => { if (text.trim() && parseRef(text)) add(); }} />
+          <button type="button" onClick={() => add()} disabled={!text.trim()} className="btn-ghost shrink-0 px-4">Add</button>
+        </div>
+      )}
+      {err && <p className="mt-1.5 text-[12.5px] text-amber">{err}</p>}
+      <p className="mt-1.5 text-[11.5px] text-slate-500">{full ? `That's ${MAX_REFS}, the most a post can open.` : "Followers tap a passage to read it in the app's Bible."}</p>
+    </div>
+  );
+}
+
+/** The first words of a passage, so the leader can see they picked the right one. */
+function Preview({ refText }: { refText: string }) {
+  const [t, setT] = useState<string | null>(null);
+  useEffect(() => {
+    const r = parseRef(refText);
+    if (!r) return;
+    let live = true;
+    fetch(`/bible/kjv/${r.b}.json`).then((res) => (res.ok ? res.json() : null)).then((book: { c: (string | [string, number])[][] } | null) => {
+      const vs = (book?.c[r.c - 1] ?? []).map((raw, i) => ({ n: i + 1, text: typeof raw === "string" ? raw : raw[0] }));
+      if (!live || !vs.length) return;
+      const from = r.v ?? 1;
+      const v = vs.find((x) => x.n === from);
+      if (!v) return setT(`There's no verse ${from} in this chapter.`);
+      const words = plain(v.text);
+      const span = r.v ? (r.vEnd && r.vEnd > r.v ? ` (verses ${r.v}–${Math.min(r.vEnd, vs.length)})` : "") : ` (whole chapter, ${vs.length} verses)`;
+      setT(`${words.length > 90 ? `${words.slice(0, 88).trimEnd()}…` : words}${span}`);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [refText]);
+  return t ? <span className="mt-0.5 block font-reading text-[12.5px] italic leading-snug text-slate-300">“{t.replace(/ \((verses|whole).*$/, "")}”<span className="not-italic text-slate-500">{t.match(/ \((verses|whole).*$/)?.[0] ?? ""}</span></span> : null;
+}
+
 function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: string; flash: (m: string) => void; onChurchChange: () => Promise<void> }) {
-  const [f, setF] = useState({ name: church.name, city: church.city, sign_as: church.sign_as });
+  const [f, setF] = useState({ name: church.name, city: church.city, sign_as: church.sign_as, address: church.address ?? "", website: church.website ?? "", service_times: church.service_times ?? "" });
   const [leaders, setLeaders] = useState<Leader[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [nl, setNl] = useState({ email: "", name: "" });
-  const changed = f.name !== church.name || f.city !== church.city || f.sign_as !== church.sign_as;
+  const changed = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k] !== (church[k] ?? ""));
   const loadLeaders = useCallback(() => listLeaders(church.id).then(setLeaders).catch(() => setLeaders([])), [church.id]);
   useEffect(() => { void loadLeaders(); }, [loadLeaders]);
 
   const save = async () => {
     if (f.name.trim().length < 2) return flash("Add your church's name.");
-    try { await updateChurch(church.id, { name: f.name.trim(), city: f.city.trim(), sign_as: f.sign_as.trim() }); flash("Saved"); await onChurchChange(); }
+    const web = f.website.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    if (web && !/^[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(web)) return flash("The website doesn't look right, e.g. gracechapel.org");
+    const clean = { name: f.name.trim(), city: f.city.trim(), sign_as: f.sign_as.trim(), address: f.address.trim(), website: web, service_times: f.service_times.trim() };
+    try { await updateChurch(church.id, clean); setF(clean); flash("Saved"); await onChurchChange(); }
     catch { flash("Couldn't save. Check your connection."); }
   };
   const add = async (e: FormEvent) => {
@@ -364,6 +438,16 @@ function ChurchTab({ church, me, flash, onChurchChange }: { church: Church; me: 
         <label className="block"><span className="label">Church name</span><input className="field" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="block"><span className="label">City</span><input className="field" maxLength={40} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
         <label className="block"><span className="label">Sign posts as</span><input className="field" maxLength={60} placeholder={`e.g. Pastor Ade · ${church.name}`} value={f.sign_as} onChange={(e) => setF({ ...f, sign_as: e.target.value })} /></label>
+        <div className="border-t border-white/[0.06] pt-3">
+          <p className="mb-2 text-[12px] leading-relaxed text-slate-500">Optional. Shown to people deciding to follow, and to followers on your church's page in the app.</p>
+          <div className="space-y-3">
+            <label className="block"><span className="label">Address</span><input className="field" maxLength={120} autoComplete="street-address" placeholder="e.g. 12 Allen Avenue, Ikeja" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
+            <label className="block"><span className="label">Website</span><input className="field" maxLength={120} inputMode="url" autoCapitalize="none" placeholder="e.g. gracechapel.org" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
+              {church.website && !changed && <a href={siteUrl(church.website)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[12px] text-gold">Open {church.website} ↗</a>}
+            </label>
+            <label className="block"><span className="label">Service times</span><input className="field" maxLength={80} placeholder="e.g. Sundays 9am & 11am · Wed 6pm" value={f.service_times} onChange={(e) => setF({ ...f, service_times: e.target.value })} /></label>
+          </div>
+        </div>
         {changed && <button onClick={() => void save()} className="btn-primary w-full">Save</button>}
       </section>
 

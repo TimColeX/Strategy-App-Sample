@@ -15,8 +15,8 @@ const db = () => {
   return churchDb;
 };
 
-export interface Church { id: string; slug: string; name: string; city: string; sign_as: string; word: string; word_updated_at: string | null; status: "active" | "paused" }
-export interface ChurchPost { id: string; church_id: string; title: string; body: string; ref: string | null; starts_on: string; ends_on: string; status: "live" | "ended" | "taken_down"; author_email: string; taken_down_at: string | null; created_at: string; updated_at: string }
+export interface Church { id: string; slug: string; name: string; city: string; sign_as: string; word: string; word_updated_at: string | null; status: "active" | "paused"; address: string; website: string; service_times: string }
+export interface ChurchPost { id: string; church_id: string; title: string; body: string; ref: string | null; refs: string[]; starts_on: string; ends_on: string; status: "live" | "ended" | "taken_down"; author_email: string; taken_down_at: string | null; created_at: string; updated_at: string }
 export interface Leader { church_id: string; email: string; name: string; added_at: string; last_seen_at: string | null }
 
 /** The address people will use to follow a church (works once following opens in the app). */
@@ -39,12 +39,12 @@ export const churchSignOut = () => db().auth.signOut();
 /** The churches this signed-in email leads (also records the visit, so the admin sees "Active"). */
 export async function myChurches(): Promise<Church[]> {
   void db().rpc("church_touch").then(() => {}, () => {});
-  const { data, error } = await db().from("churches").select("id,slug,name,city,sign_as,word,word_updated_at,status").order("name");
+  const { data, error } = await db().from("churches").select("id,slug,name,city,sign_as,word,word_updated_at,status,address,website,service_times").order("name");
   if (error) throw error;
   return data as Church[];
 }
 
-export async function updateChurch(id: string, patch: Partial<Pick<Church, "name" | "city" | "sign_as" | "word">>) {
+export async function updateChurch(id: string, patch: Partial<Pick<Church, "name" | "city" | "sign_as" | "word" | "address" | "website" | "service_times">>) {
   const { error } = await db().from("churches").update(patch).eq("id", id);
   if (error) throw error;
 }
@@ -63,7 +63,7 @@ export async function listPosts(churchId: string): Promise<ChurchPost[]> {
 }
 
 export async function savePost(p: Partial<ChurchPost> & { church_id: string }) {
-  const row = { title: p.title?.trim(), body: (p.body ?? "").trim(), ref: p.ref?.trim() || null, starts_on: p.starts_on, ends_on: p.ends_on, ...(p.status ? { status: p.status } : {}) };
+  const row = { title: p.title?.trim(), body: (p.body ?? "").trim(), refs: (p.refs ?? []).map((x) => x.trim()).filter(Boolean).slice(0, MAX_REFS), ref: null, starts_on: p.starts_on, ends_on: p.ends_on, ...(p.status ? { status: p.status } : {}) };
   const q = p.id ? db().from("church_posts").update(row).eq("id", p.id) : db().from("church_posts").insert({ ...row, church_id: p.church_id });
   const { error } = await q;
   if (error) throw error;
@@ -82,6 +82,18 @@ export async function removeLeader(churchId: string, email: string) {
   const { error } = await db().from("church_leaders").delete().eq("church_id", churchId).eq("email", email);
   if (error) throw error;
 }
+
+export const MAX_REFS = 3;
+/** A post's passages (older posts kept a single one in `ref`). */
+export const postRefs = (p: { ref?: string | null; refs?: string[] | null }) => (p.refs?.length ? p.refs : p.ref ? [p.ref] : []);
+
+/** Split typed or pasted text into references: "John 1:1, James 5:1-2; Ps 23". */
+export function splitRefs(text: string) {
+  return text.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+}
+
+/** A website as typed ("grace.org") made into a link. */
+export const siteUrl = (w: string) => (!w.trim() ? "" : /^https?:\/\//i.test(w.trim()) ? w.trim() : `https://${w.trim()}`);
 
 /** Where a post is in its life, for its label. */
 export function postState(p: Pick<ChurchPost, "status" | "starts_on" | "ends_on">, today: string): "taken_down" | "ended" | "scheduled" | "showing" {

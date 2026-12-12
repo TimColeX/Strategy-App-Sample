@@ -186,6 +186,7 @@ export async function recordGift(email: string, note: string): Promise<"ok" | "n
 // --- Churches (admin side of the church site) ------------------------------------
 export interface AdminChurch {
   id: string; slug: string; name: string; city: string; status: "active" | "paused"; created_at: string; sign_as: string;
+  address?: string; website?: string; service_times?: string;
   followers: number; posts_7: number; leaders: { email: string; name: string; last_seen_at: string | null }[];
 }
 export async function loadChurches(): Promise<AdminChurch[]> {
@@ -212,7 +213,7 @@ export async function removeChurchLeader(churchId: string, email: string) {
   if (error) throw error;
 }
 export interface AdminChurchPost {
-  id: string; church_id: string; title: string; body: string; ref: string | null; starts_on: string; ends_on: string;
+  id: string; church_id: string; title: string; body: string; ref: string | null; refs?: string[]; starts_on: string; ends_on: string;
   status: "live" | "ended" | "taken_down"; author_email: string; taken_down_at: string | null; created_at: string;
   churches: { name: string; city: string } | null;
 }

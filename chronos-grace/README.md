@@ -118,10 +118,11 @@ Open the app's address with **`?admin`** (e.g. `https://<your-domain>/?admin`). 
 **astarinus.com/church** is its own page and Home Screen app ("Church"), with its own sign-in (6-digit email code). Only emails added as leaders of a church get in; they never see the admin.
 
 - **Home**: followers and new this week, what is showing now, and **A word from your pastor** (text, up to 200 characters).
-- **Posts**: announcements go straight out to that church's followers only (title, message, optional passage, first and last day, up to 60 days). Edit, end early or post again. A post the admin took down can't be edited.
+- **Posts**: announcements go straight out to that church's followers only (title, message, up to 3 Bible passages, first and last day, up to 60 days). Passages can be typed or pasted together ("John 1:1, James 5:13–16"); each is checked, tidied and shown with its opening words. Edit, end early or post again. The one big "+ New announcement" button sits in the Showing now card on Home; Posts has a small "+ New".
+- **Church details** (Church tab, optional): address, website and service times, for the church's page in the app once following opens. The admin sees them on the church's page. A post the admin took down can't be edited.
 - **Invite**: the church's follow link (`/c/<church>`) and QR code, made on the device. **Following is not switched on in the app yet**: Profile shows a greyed-out "Follow your church · Coming soon" card, and church posts and words don't appear in the app until it is.
 - **Church**: name, city, how posts are signed, and other leaders who may post (any leader can add or remove others, but not themselves).
-- Tables `churches`, `church_leaders`, `church_posts`, `church_follows` (migration `20261231000000_churches.sql`): leaders can only read and write their own church; the admin reads all, pauses churches and takes posts down. Text only, so no recording costs.
+- Tables `churches`, `church_leaders`, `church_posts`, `church_follows` (migrations `20261231000000_churches.sql` and `20270101000000_church_details.sql`): leaders can only read and write their own church; the admin reads all, pauses churches and takes posts down. Text only, so no recording costs.
 
 **One-time setup** (migration `20261203000000_admin_content.sql`):
 1. In Supabase, enable the **Email** sign-in provider and add `https://<your-domain>/?admin` to the allowed redirect URLs.

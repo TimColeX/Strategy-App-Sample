@@ -1,0 +1,61 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#2a2a2e;font-family:'DM Sans',sans-serif;padding:36px;display:flex;gap:36px;color:#EDE6D6}
+.col{width:390px}
+.cap{font-size:15px;color:#ddd;margin-bottom:14px;line-height:1.4}.cap b{color:#F5B041;font-size:18px;display:block;margin-bottom:2px}
+.ph{width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;background:radial-gradient(120% 60% at 80% 85%,#3a2416 0%,transparent 55%),radial-gradient(60% 40% at 30% 30%,#1c1a2a 0%,transparent 70%),#0d0f1a;border:2px solid #444}
+.top{position:absolute;left:12px;right:12px;top:58px;height:50px;border-radius:25px;background:#1a1d2b;border:1px solid #2b2f40;display:flex;align-items:center;justify-content:center;font-size:17px}
+.top .l{position:absolute;left:18px;opacity:.8}.top .r{position:absolute;right:18px;opacity:.85;font-size:14px}
+.seg{position:absolute;top:118px;left:12px;right:12px;display:flex;justify-content:space-between}
+.pills{display:flex;background:#161926;border-radius:20px;padding:3px;font-size:12px;letter-spacing:.1em;font-weight:600}
+.pills span{padding:8px 12px;border-radius:16px;color:#aab}.pills .on{background:#4a3614;color:#F5B041}
+.bar{position:absolute;top:158px;left:24px;right:24px;height:3px;background:#2a2d3a;border-radius:2px}.bar i{display:block;width:12px;height:3px;background:#F5B041;border-radius:2px}
+.meta{position:absolute;top:170px;left:24px;right:24px;display:flex;justify-content:space-between;font-size:11px;letter-spacing:.06em;color:#8b90a0}
+.verse{position:absolute;left:24px;right:84px;top:270px;font-family:Fraunces,serif;font-size:25px;line-height:1.5}
+.verse sup{font-size:11px;color:#9aa}
+.ref{font-size:12px;letter-spacing:.24em;color:#F5B041;font-weight:600;margin-top:20px;font-family:'DM Sans'}
+.rail{position:absolute;right:12px;top:360px;display:flex;flex-direction:column;gap:14px;align-items:center;font-size:11px;color:#bbb}
+.rail div{width:44px;height:44px;border-radius:50%;background:#262632;display:flex;align-items:center;justify-content:center;margin-bottom:4px;font-size:17px}
+.play{position:absolute;left:16px;right:16px;bottom:112px;height:58px;border-radius:29px;background:#151826;border:1px solid #2b2f40;display:flex;align-items:center;padding:0 10px}
+.play .b{width:40px;height:40px;border-radius:50%;background:#F5B041;color:#111;display:flex;align-items:center;justify-content:center;font-size:14px}
+.play .w{margin-left:12px;color:#8a6a30;letter-spacing:2px}.play .h{margin-left:auto;border:1px solid #8a6a30;color:#F5B041;border-radius:18px;padding:7px 12px;font-size:13px}
+.hint{position:absolute;left:0;right:0;bottom:90px;text-align:center;font-size:11.5px;color:#64748b}
+.tabs{position:absolute;left:12px;right:12px;bottom:14px;height:66px;border-radius:30px;background:#151826;border:1px solid #2b2f40;display:flex;justify-content:space-around;align-items:center;font-size:12px;color:#aab}
+.tabs .on{color:#F5B041;background:#232636;border-radius:20px;padding:8px 14px}
+.link{color:#E8D5A8}
+.new{outline:2px dashed #F5B041;outline-offset:5px;border-radius:6px}
+.end{position:absolute;inset:200px 24px 190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.star{font-size:60px;color:#F5B041;text-shadow:0 0 24px rgba(245,176,65,.7)}
+.line{width:1px;height:46px;background:linear-gradient(#F5B041,transparent);margin:4px 0 14px}
+.endt{font-size:11px;letter-spacing:.3em;color:#F5B041}
+.cont{margin-top:26px;background:#F5B041;color:#111;border-radius:24px;padding:12px 22px;font-weight:600;font-size:15px}
+.small{font-size:12.5px;color:#64748b;margin-top:26px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#141725;border-top:1px solid #2b2f40;border-radius:26px 26px 0 0;padding:14px 20px 34px}
+.grab{width:40px;height:4px;background:#3a3e4f;border-radius:2px;margin:0 auto 16px}
+.sh{font-family:Fraunces,serif;font-size:21px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #22263a;font-size:15px}
+.row small{display:block;color:#7c8294;font-size:12px;margin-top:3px}
+.tog{width:44px;height:26px;border-radius:13px;background:#F5B041;position:relative}.tog:after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sizes{display:flex;gap:8px}.sizes span{border:1px solid #2f3346;border-radius:10px;padding:6px 12px}.sizes .on{border-color:#F5B041;color:#F5B041}
+</style></head><body>
+<script>
+const head=(meta)=>`<div class="top"><span class="l">⌕</span>Matthew 5 <span style="color:#F5B041;margin-left:6px">⌄</span><span class="r">▯ &nbsp; Aa</span></div>
+<div class="seg"><div class="pills"><span class="on">KJV</span><span>WEB</span><span>BSB</span></div><div class="pills"><span>Read</span><span class="on">Scroll</span></div></div>
+<div class="bar"><i></i></div><div class="meta">${meta}</div>`;
+const verse=`<div class="verse"><sup>1</sup> And seeing the multitudes, he went up into a mountain: and when he was set, his disciples came unto him: <sup>2</sup> And he opened his mouth, and taught them, saying,<div class="ref">MATTHEW 5:1–2</div></div>
+<div class="rail"><div>✦</div>Highlight<div>♡</div>Like<div>⇪</div>Share</div>`;
+const bottom=(hint)=>`<div class="play"><span class="b">▶</span><span class="w">ılıılıılıılı</span><span class="h">Hands-free ✓</span></div><div class="hint">${hint}</div>
+<div class="tabs"><span>Home</span><span class="on">Bible</span><span>Songs</span><span>Circle</span><span>Profile</span></div>`;
+const A=head(`<span>CARD 1 OF 32</span><span class="new">Bible only: <span class="link">astarinus.com/bible ↗</span></span>`)+verse+bottom("Swipe up for verses 3–5");
+const B=head(`<span>CARD 32 OF 32</span><span>KJV</span>`)+`<div class="end"><div class="star">✦</div><div class="line"></div><div class="endt">CHAPTER COMPLETE</div><div class="cont">Continue to Matthew 6</div>
+<div class="small new">Just the Bible, nothing else: <span class="link">astarinus.com/bible</span></div></div>`+bottom("");
+const C=head(`<span>CARD 1 OF 32</span><span>KJV</span>`)+verse+bottom("Swipe up for verses 3–5")+`<div class="dim"></div><div class="sheet"><div class="grab"></div><div class="sh">Reading</div>
+<div class="row">Text size<div class="sizes"><span>A</span><span class="on">A</span><span>A</span></div></div>
+<div class="row"><div>Keep listening<small>Carry on to the next chapter</small></div><div class="tog"></div></div>
+<div class="row"><div>Reading voice<small>Female</small></div><span style="color:#7c8294">›</span></div>
+<p class="small new" style="text-align:center;margin-top:22px">The Bible on its own, to read or share: <span class="link">astarinus.com/bible</span></p></div>`;
+document.body.innerHTML=[["A · Under the progress line","Always there on every card, small, top right — replaces the repeated “KJV”.",A],["B · At the end of each chapter","Like the Songs tab: small print under “Continue”, on the Chapter complete card (and at the end of Read).",B],["C · In the Aa reading settings","Out of the way: the last line of the reading sheet.",C]].map(([t,d,h])=>`<div class="col"><div class="cap"><b>${t}</b>${d}</div><div class="ph">${h}</div></div>`).join("");
+</script></body></html>

@@ -64,10 +64,6 @@ import { useReaderSettings } from "./lib/bibleStore";
 import { renderShareCard, shareOrDownload } from "./lib/shareCard";
 import { MAX_UPCOMING, countdown, dayReminderItems, memories, saveDays, todaysDay, upcoming, useMyDays, verseForDay, type MyDay } from "./lib/myDays";
 import { MyDayEditor, MyDaySheet, MyDaysCard, MyDaysList, RoseDot } from "./components/MyDays";
-import { lightOn } from "./lib/lightTest";
-
-/** Light Home test (?light=on on this phone only): white sky, ink stars. Read once per load. */
-const LIGHT = lightOn();
 import { chaptersOnDay, lastBibleMilestone, flownToday, markFlown, markWordIntroSeen, nextBibleMilestone, streakGlow, takeBibleMilestone, wordIntroSeen, type BibleMilestone } from "./lib/bibleMoments";
 import { playChime } from "./lib/chime";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
@@ -1009,7 +1005,7 @@ export default function App() {
     <main className="relative h-full w-full overflow-hidden bg-obsidian text-slate-100">
       {/* The star sky: alive on Home; a still, softly blurred backdrop behind the other tabs. */}
       <div className="absolute inset-0 transition-[filter,transform] duration-500 ease-out"
-        style={tab === "home" || !profile ? undefined : { filter: LIGHT ? "blur(18px) brightness(0.06)" : "blur(18px) brightness(0.55) saturate(1.1)", transform: "scale(1.08)" }}>
+        style={tab === "home" || !profile ? undefined : { filter: "blur(18px) brightness(0.55) saturate(1.1)", transform: "scale(1.08)" }}>
       <Scene
         paused={!!profile && tab !== "home"}
         total={total}
@@ -1033,7 +1029,6 @@ export default function App() {
         handle={scene}
         onSelect={onSelectNode}
         onUserMove={setSkyMoved}
-        light={LIGHT}
       />
       </div>
 
@@ -1057,7 +1052,7 @@ export default function App() {
         <>
           {/* Top: mark · day count · view and sound, symmetrical */}
           <motion.header
-            className={`pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))] ${LIGHT ? "theme-light" : ""} ${expanded || newYear ? "invisible [&_*]:!pointer-events-none" : ""}`}
+            className={`pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,var(--sat))] ${expanded || newYear ? "invisible [&_*]:!pointer-events-none" : ""}`}
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: expanded || newYear ? 0 : 1, y: 0, transition: { delay: justOnboarded ? 0.6 : 0 } }}
           >
             <div className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-2">
@@ -1140,7 +1135,7 @@ export default function App() {
           {/* Bottom: one slim pill (play · today's verse · details) and the Bible line */}
           <motion.section
             ref={sheetRef}
-            className={`absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto flex w-full max-w-xl flex-col justify-end px-3 pb-1.5 ${LIGHT ? "theme-light" : ""} ${expanded ? "top-[calc(max(0.75rem,var(--sat))+0.25rem)]" : ""}`}
+            className={`absolute inset-x-0 bottom-[var(--tabbar)] z-20 mx-auto flex w-full max-w-xl flex-col justify-end px-3 pb-1.5 ${expanded ? "top-[calc(max(0.75rem,var(--sat))+0.25rem)]" : ""}`}
             initial={{ y: 60, opacity: 0 }}
             animate={overlay || newYear ? { y: 40, opacity: 0, transition: { duration: 0.25 } } : { y: 0, opacity: 1, transition: { delay: justOnboarded ? 0.5 : 0, type: "spring", damping: 26 } }}
             style={{ pointerEvents: overlay || newYear ? "none" : "auto" }}
@@ -1299,7 +1294,7 @@ export default function App() {
       )}
       {profile && <MiniPlayer onOpen={() => setSongSheet(true)} />}
       {profile && <SongSheet open={songSheet} onClose={() => setSongSheet(false)} onRead={openInBible} flash={flash} />}
-      {profile && <TabBar tab={tab} onChange={goTab} bibleGlow={streakGlow(streak(journeyState.days))} light={LIGHT && tab === "home"} />}
+      {profile && <TabBar tab={tab} onChange={goTab} bibleGlow={streakGlow(streak(journeyState.days))} />}
       <AnimatePresence>
         {touring && tab === "home" && <SpotlightTour key="tour" onEnd={() => setTouring(false)} />}
       </AnimatePresence>

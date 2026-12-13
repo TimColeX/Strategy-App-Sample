@@ -12,11 +12,11 @@ const TABS: { key: Tab; label: string; Icon: typeof IconHome }[] = [
 ];
 
 /** Frosted tab bar floating above the bottom edge. Its height is the --tabbar CSS variable. */
-export function TabBar({ tab, onChange, bibleGlow = 0, light = false }: { tab: Tab; onChange: (t: Tab) => void; /** Reading streak, 0–1: a warm glow behind the Bible icon. */ bibleGlow?: number; /** Light Home test. */ light?: boolean }) {
+export function TabBar({ tab, onChange, bibleGlow = 0 }: { tab: Tab; onChange: (t: Tab) => void; /** Reading streak, 0–1: a warm glow behind the Bible icon. */ bibleGlow?: number }) {
   const songs = useSongs();
   const fresh = unseenCount(songs.songs) > 0;
   return (
-    <nav aria-label="Main" data-tour="tabs" className={`fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 ${light ? "theme-light" : ""}`}>
+    <nav aria-label="Main" data-tour="tabs" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2">
       <div className="glass-soft mx-auto grid max-w-md grid-cols-5 gap-0.5 rounded-[26px] p-1.5">
         {TABS.map(({ key, label, Icon }) => {
           const on = tab === key;

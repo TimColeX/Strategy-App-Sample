@@ -1,0 +1,104 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--ink:#111111;--g1:#6E6E6E;--g2:#A6A6A6;--g3:#E7E7E5;--g4:#F4F4F2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EDEDEB;font-family:Inter,sans-serif;color:var(--ink);padding:40px 34px 46px;width:1400px}
+h1{font:600 12px Inter;letter-spacing:.34em;color:var(--g1);text-transform:uppercase;margin:0 0 6px 8px}
+.sub{font-size:14px;color:var(--g2);margin:0 0 28px 8px}
+.row{display:flex;gap:40px;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:16px}
+.cap{font:600 11px Inter;letter-spacing:.3em;color:var(--g1);text-transform:uppercase}
+.phone{width:390px;height:844px;border-radius:54px;background:#111;padding:11px;box-shadow:0 30px 60px -22px rgba(0,0,0,.3)}
+.scr{position:relative;width:100%;height:100%;border-radius:44px;background:var(--bg);overflow:hidden}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#111}
+.top{position:absolute;top:66px;left:26px;right:26px;display:flex;align-items:center;justify-content:space-between}
+.lab{font:600 10.5px Inter;letter-spacing:.3em;text-transform:uppercase;color:var(--ink)}
+.lab.g{color:var(--g1)}
+.mark{font:800 13px Inter;letter-spacing:.02em}
+.mark i{font-style:normal;font-weight:400;color:var(--g2)}
+.chap{font:600 15px Inter;display:flex;align-items:center;gap:6px}
+.chap svg{width:12px;height:12px}
+.prog{position:absolute;top:110px;left:26px;right:26px;height:1px;background:var(--g3)}
+.prog i{position:absolute;left:0;top:-1px;height:3px;width:9%;background:var(--ink)}
+.meta{position:absolute;top:124px;left:26px;right:26px;display:flex;justify-content:space-between}
+.verse{position:absolute;left:26px;right:30px;top:205px;font:400 29px/1.42 'Source Serif 4';letter-spacing:-.005em}
+.verse sup{font:500 11px Inter;color:var(--g2);margin-right:3px;vertical-align:12px}
+.ref{position:absolute;left:26px;top:562px}
+.actions{position:absolute;right:26px;top:560px;display:flex;gap:22px}
+.actions span{font:600 10px Inter;letter-spacing:.26em;color:var(--g1)}
+.sound{position:absolute;left:18px;right:18px;bottom:96px;height:62px;border-radius:31px;border:1px solid var(--g3);display:flex;align-items:center;padding:0 10px 0 22px;gap:14px}
+.eq{display:flex;gap:3px;align-items:center;height:18px}
+.eq b{display:block;width:2.5px;background:var(--ink);border-radius:2px}
+.sound .t{flex:1;min-width:0}
+.sound .t .lab{font-size:9.5px;color:var(--g1)}
+.sound .t div:last-child{font:500 14.5px Inter;margin-top:3px}
+.pp{width:42px;height:42px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.pp svg{width:14px;height:14px}
+.hint{position:absolute;bottom:170px;left:0;right:0;text-align:center}
+.tabs{position:absolute;left:0;right:0;bottom:34px;display:flex;justify-content:center;gap:44px}
+.tabs span{font:600 11px Inter;letter-spacing:.32em;color:var(--g2);padding-bottom:9px;border-bottom:1.5px solid transparent}
+.tabs span.on{color:var(--ink);border-color:var(--ink)}
+/* listen */
+.ring{position:absolute;left:50%;top:205px;transform:translateX(-50%);width:300px;height:300px}
+.big{position:absolute;left:0;right:0;text-align:center;font:800 58px/1 Inter;letter-spacing:-.035em}
+.mid{position:absolute;left:0;right:0;text-align:center}
+/* set up */
+.sect{position:absolute;left:26px;right:26px}
+.seg{display:flex;border:1px solid var(--g3);border-radius:14px;overflow:hidden;margin-top:12px}
+.seg span{flex:1;text-align:center;padding:13px 0;font:500 14px Inter;color:var(--g1)}
+.seg span.on{background:var(--ink);color:#fff}
+.trk{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--g3);font:500 16px Inter}
+.trk small{display:block;font:400 12.5px Inter;color:var(--g2);margin-top:3px}
+.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--g2)}
+.dot.on{border:6px solid var(--ink)}
+.vol{height:2px;background:var(--g3);position:relative;margin-top:18px}.vol i{position:absolute;left:0;top:0;height:2px;width:38%;background:var(--ink)}.vol b{position:absolute;left:38%;top:-7px;width:16px;height:16px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);margin-left:-8px}
+.notes{margin:30px auto 0;max-width:900px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sw{background:#fff;border-radius:14px;padding:12px;font-size:12px;color:var(--g1)}
+.sw b{display:block;height:34px;border-radius:8px;margin-bottom:8px;border:1px solid var(--g3)}
+</style></head><body>
+<h1>astarinus.com/bible · Minimal</h1>
+<div class="sub">Only the Bible scroll, with the aSTARinUS soundtrack playing softly underneath. White, grey and black. Mockup only, not built.</div>
+<div class="row">
+<script>
+const chev='<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const pause='<svg viewBox="0 0 14 14"><rect x="3" y="2" width="2.6" height="10" rx="1" fill="#fff"/><rect x="8.4" y="2" width="2.6" height="10" rx="1" fill="#fff"/></svg>';
+const eq=(hs)=>'<div class="eq">'+hs.map(h=>`<b style="height:${h}px"></b>`).join('')+'</div>';
+const topBar=(right)=>`<div class="island"></div><div class="top"><span class="mark">a<b>STAR</b>inUS <i>Bible</i></span><span class="chap">Matthew 5 ${chev}</span><span class="lab g">${right}</span></div>`;
+const sound=`<div class="sound">${eq([6,12,17,9,14,7,11])}<div class="t"><div class="lab">Soundtrack · playing</div><div>aSTARinUS soundtrack</div></div><div class="pp">${pause}</div></div>`;
+const tabs=(on)=>`<div class="tabs">${['Scroll','Listen','Set up'].map(t=>`<span class="${t===on?'on':''}">${t.toUpperCase()}</span>`).join('')}</div>`;
+const ph=(cap,inner)=>document.write(`<div class="col"><div class="phone"><div class="scr">${inner}</div></div><div class="cap">${cap}</div></div>`);
+// 1 Scroll
+ph('1 · Scroll',`${topBar('KJV')}<div class="prog"><i></i></div><div class="meta"><span class="lab g">Card 1 of 32</span><span class="lab g">Swipe up</span></div>
+<div class="verse"><sup>1</sup>And seeing the multitudes, he went up into a mountain: and when he was set, his disciples came unto him: <sup>2</sup>And he opened his mouth, and taught them, saying,<div style="margin-top:26px"><span class="lab">Matthew 5:1–2</span></div></div>
+<div class="hint"><span class="lab g" style="font-size:9.5px">Next · verses 3–5 ↑</span></div>
+${sound}${tabs('Scroll')}`);
+// 2 Listen
+ph('2 · Listen',`${topBar('KJV')}
+<svg class="ring" viewBox="0 0 300 300"><circle cx="150" cy="150" r="146" fill="none" stroke="#E7E7E5" stroke-width="1.5"/><circle cx="150" cy="150" r="146" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="917" stroke-dashoffset="740" transform="rotate(-90 150 150)"/><rect x="141" y="1" width="18" height="4" rx="2" fill="#111" transform="rotate(69 150 150)"/></svg>
+<div class="big" style="top:318px">Listen</div>
+<div class="mid" style="top:390px;font:400 17px Inter;color:#6E6E6E">Verse 3 of 48 · 1:12</div>
+<div class="mid" style="top:560px"><span class="lab g">Now reading</span></div>
+<div class="mid" style="top:584px;padding:0 40px;font:italic 400 19px/1.45 'Source Serif 4';color:#111">“Blessed are the poor in spirit: for theirs is the kingdom of heaven.”</div>
+<div class="mid" style="top:676px"><span class="lab g">Tap to pause</span></div>
+${tabs('Listen')}`);
+// 3 Set up
+ph('3 · Set up',`${topBar('Done')}
+<div class="big" style="top:120px;font-size:46px;text-align:left;left:26px">Set up</div>
+<div class="sect" style="top:200px"><span class="lab g">Translation</span><div class="seg"><span class="on">KJV</span><span>WEB</span><span>BSB</span></div></div>
+<div class="sect" style="top:300px"><span class="lab g">Text size</span><div class="seg"><span style="font-size:13px">A</span><span class="on" style="font-size:16px">A</span><span style="font-size:20px">A</span></div></div>
+<div class="sect" style="top:400px"><span class="lab g">Soundtrack</span>
+<div class="trk"><div>aSTARinUS soundtrack<small>The app’s own music, softly</small></div><span class="dot on"></span></div>
+<div class="trk"><div>Quiet version<small>Gentler, for night reading</small></div><span class="dot"></span></div>
+<div class="trk"><div>Silence<small>No soundtrack</small></div><span class="dot"></span></div>
+<div style="display:flex;justify-content:space-between;margin-top:22px"><span class="lab g">Volume</span><span class="lab g">Lower under the voice</span></div><div class="vol"><i></i><b></b></div>
+</div>
+${tabs('Set up')}`);
+</script>
+</div>
+<div class="notes">
+<div class="sw"><b style="background:#FFFFFF"></b>White · background</div>
+<div class="sw"><b style="background:#A6A6A6"></b>Grey · labels, lines</div>
+<div class="sw"><b style="background:#111111"></b>Black · text, controls</div>
+</div>
+</body></html>

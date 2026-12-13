@@ -1,0 +1,353 @@
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BOOKS } from "../../data/books";
+import { bookName, chapterCount, chapterNarrators, loadChapter, plain, segments, TRANSLATIONS, type ChapterNarrators, type Translation, type Verse } from "../../lib/bible";
+import { chapterTime, pauseBible, playBible, readChapterHuman } from "../../lib/bibleHumanAudio";
+import { cardFontSize, cardFor, makeCards } from "../../lib/scrollCards";
+import { ambient } from "../../lib/ambient";
+import { useAmbient } from "../../lib/useAmbient";
+import { setVoiceGender, useVoiceGender } from "../../lib/voice";
+
+/**
+ * astarinus.com/bible/: only the Bible. Three screens (Scroll, Listen, Set up) in white,
+ * grey and black, with the aSTARinUS soundtrack softly underneath. No sign-in: the place
+ * you're reading and your choices are remembered on this phone.
+ */
+type Tab = "scroll" | "listen" | "setup";
+type Size = 0 | 1 | 2;
+interface Saved { t: Translation; b: number; c: number; card: number; size: Size }
+
+const KEY = "astarinus-bible:place";
+const START: Saved = { t: "kjv", b: 43, c: 1, card: 0, size: 1 };
+const SIZES = [0.86, 1, 1.18];
+
+function load(): Saved {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (v && TRANSLATIONS[v.t as Translation] && v.b >= 1 && v.b <= 66 && v.c >= 1 && v.c <= chapterCount(v.b)) return { ...START, ...v };
+  } catch { /* fresh start */ }
+  return START;
+}
+const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const nextInBook = (b: number, c: number) => (c < chapterCount(b) ? { b, c: c + 1 } : null);
+
+export function BibleSite() {
+  const [s, setS] = useState<Saved>(load);
+  const [tab, setTab] = useState<Tab>("scroll");
+  const [verses, setVerses] = useState<Verse[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const sound = useAmbient();
+
+  // Listening: which chapter is playing, the verse being read, paused or not, and how far through.
+  const [rec, setRec] = useState<ChapterNarrators | null | undefined>(undefined);
+  const [reading, setReading] = useState<{ b: number; c: number; verse: number; paused: boolean } | null>(null);
+  const [time, setTime] = useState({ at: 0, total: 0 });
+  const stopRef = useRef<(() => void) | null>(null);
+  const [note, setNote] = useState("");
+
+  const update = useCallback((patch: Partial<Saved>) => setS((cur) => { const n = { ...cur, ...patch }; save(n); return n; }), []);
+
+  useEffect(() => {
+    let alive = true;
+    setVerses(null); setFailed(false); setRec(undefined);
+    loadChapter(s.t, s.b, s.c).then((v) => alive && setVerses(v)).catch(() => alive && setFailed(true));
+    chapterNarrators(s.t, s.b, s.c).then((r) => alive && setRec(r)).catch(() => alive && setRec(null));
+    return () => { alive = false; };
+  }, [s.t, s.b, s.c]);
+
+  const cards = useMemo(() => (verses ? makeCards(verses) : []), [verses]);
+
+  // How far through the chapter, four times a second while it's being read.
+  useEffect(() => {
+    if (!reading) { setTime({ at: 0, total: 0 }); return; }
+    const id = setInterval(() => setTime(chapterTime()), 250);
+    return () => clearInterval(id);
+  }, [reading]);
+
+  useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(""), 3200); return () => clearTimeout(id); }, [note]);
+
+  function stop() {
+    stopRef.current?.(); stopRef.current = null;
+    setReading(null); ambient.duck(false);
+  }
+  useEffect(() => () => stopRef.current?.(), []);
+
+  /** Read a chapter aloud, then carry on through the book (the page follows along). */
+  function play(at: { b: number; c: number }, r: ChapterNarrators, fresh = false) {
+    stopRef.current?.();
+    ambient.duck(true);
+    const after = nextInBook(at.b, at.c);
+    let upNext: ChapterNarrators | null | undefined;
+    if (after) chapterNarrators(s.t, after.b, after.c).then((x) => { upNext = x; }).catch(() => { upNext = null; });
+    const end = () => { stopRef.current = null; setReading(null); ambient.duck(false); };
+    const release = readChapterHuman({
+      bookId: r.bookId, c: at.c, reader: r.readers[0], rate: 1, src: r.src, timings: r.timings, fresh,
+      title: `${bookName(at.b)} ${at.c}`,
+      onVerse: (n) => setReading((cur) => (cur ? { ...cur, verse: n } : cur)),
+      onDone: () => {
+        if (after && upNext) { update({ b: after.b, c: after.c, card: 0 }); play(after, upNext, true); }
+        else end();
+      },
+      onPlayState: (playing) => {
+        setReading((cur) => (cur ? { ...cur, paused: !playing } : cur));
+        ambient.duck(playing);
+      },
+      onFail: () => { stop(); setNote("The reading couldn't play just now. Check your connection and try again."); },
+      upNext: () => upNext,
+    });
+    stopRef.current = release;
+    setReading({ b: at.b, c: at.c, verse: 0, paused: false });
+  }
+
+  /** The Listen ring: start, pause or carry on. */
+  function tapListen() {
+    if (reading && reading.b === s.b && reading.c === s.c) { if (reading.paused) playBible(); else pauseBible(); return; }
+    if (rec === undefined) return; // still finding the recording
+    if (!rec) { setNote("This chapter doesn't have a recording yet."); return; }
+    play({ b: s.b, c: s.c }, rec);
+  }
+
+  function goTo(b: number, c: number) {
+    if (reading && (reading.b !== b || reading.c !== c)) stop();
+    update({ b, c, card: 0 });
+    setPicker(false);
+  }
+
+  // While it's read aloud, the Scroll cards follow the verse being read.
+  const follow = reading && reading.b === s.b && reading.c === s.c && reading.verse > 0 ? cardFor(cards, reading.verse) : -1;
+
+  const here = reading && reading.b === s.b && reading.c === s.c ? reading : null;
+  const after = nextInBook(s.b, s.c);
+
+  return (
+    <div className="bs">
+      <header className="bs-top">
+        <span className="bs-mark">a<b>STAR</b>inUS <i>Bible</i></span>
+        <button className="bs-chap" onClick={() => setPicker(true)} aria-label={`${bookName(s.b)} ${s.c}. Choose a chapter`}>
+          {bookName(s.b)} {s.c}
+          <svg viewBox="0 0 12 12" aria-hidden><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <button className="bs-lab bs-g" onClick={() => setTab(tab === "setup" ? "scroll" : "setup")}>{tab === "setup" ? "Done" : TRANSLATIONS[s.t].short}</button>
+      </header>
+
+      <main className="bs-main">
+        {tab === "scroll" && (
+          <Scroll key={`${s.t}:${s.b}:${s.c}`} cards={cards} failed={failed} size={SIZES[s.size]} start={s.card} follow={follow}
+            onCard={(card) => update({ card })}
+            next={after ? `${bookName(after.b)} ${after.c}` : null} onNext={() => after && goTo(after.b, after.c)}
+            sound={sound} listening={!!here && !here.paused} />
+        )}
+        {tab === "listen" && (
+          <Listen title={`${bookName(s.b)} ${s.c}`} verses={verses} here={here} time={time} rec={rec} onTap={tapListen} />
+        )}
+        {tab === "setup" && <Setup s={s} update={(p) => { if (p.t && p.t !== s.t) stop(); update(p); }} sound={sound} />}
+      </main>
+
+      <nav className="bs-tabs" aria-label="Screens">
+        {(["scroll", "listen", "setup"] as Tab[]).map((t) => (
+          <button key={t} className={tab === t ? "on" : ""} aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}>
+            {t === "setup" ? "Set up" : t === "scroll" ? "Scroll" : "Listen"}
+          </button>
+        ))}
+      </nav>
+
+      {note && <div className="bs-note" role="status">{note}</div>}
+      {picker && <Picker b={s.b} c={s.c} onPick={goTo} onClose={() => setPicker(false)} />}
+    </div>
+  );
+}
+
+// --- Scroll -------------------------------------------------------------------------
+
+function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, sound, listening }: {
+  cards: ReturnType<typeof makeCards>; failed: boolean; size: number; start: number; follow: number;
+  onCard: (i: number) => void; next: string | null; onNext: () => void;
+  sound: ReturnType<typeof useAmbient>; listening: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [card, setCard] = useState(0);
+  const placed = useRef(false);
+
+  // Back where you were reading, once the cards are ready.
+  useEffect(() => {
+    if (placed.current || !cards.length || !box.current) return;
+    placed.current = true;
+    const i = Math.min(start, cards.length - 1);
+    box.current.scrollTop = i * box.current.clientHeight;
+    setCard(i);
+  }, [cards, start]);
+
+  useEffect(() => {
+    if (follow < 0 || !box.current) return;
+    box.current.scrollTo({ top: follow * box.current.clientHeight, behavior: "smooth" });
+  }, [follow]);
+
+  const onScroll = () => {
+    const el = box.current;
+    if (!el || !el.clientHeight) return;
+    const i = Math.round(el.scrollTop / el.clientHeight);
+    if (i !== card) { setCard(i); onCard(i); }
+  };
+
+  const total = cards.length;
+  return (
+    <>
+      <div className="bs-prog"><i style={{ width: total ? `${((card + 1) / total) * 100}%` : 0 }} /></div>
+      <div className="bs-meta">
+        <span className="bs-lab bs-g">{total ? `Card ${card + 1} of ${total}` : " "}</span>
+        <span className="bs-lab bs-g">{card < total - 1 ? "Swipe up" : " "}</span>
+      </div>
+      <div className="bs-cards" ref={box} onScroll={onScroll}>
+        {failed && <div className="bs-card"><p className="bs-empty">This chapter couldn't load. Check your connection and try again.</p></div>}
+        {!failed && !total && <div className="bs-card"><p className="bs-empty">Opening…</p></div>}
+        {cards.map((k, i) => (
+          <section key={k.from} className="bs-card" aria-label={`Verses ${k.from} to ${k.to}`}>
+            <div className={`bs-verse ${k.verses[0].poetry ? "poetry" : ""}`} style={{ fontSize: `${cardFontSize(k.chars) * 1.06 * size}px` }}>
+              {k.verses.map((v) => (
+                <Fragment key={v.n}>
+                  <sup>{v.n}</sup>
+                  {segments(v.text).map((g, j) => (g.italic ? <em key={j}>{g.text}</em> : <Fragment key={j}>{g.text}</Fragment>))}{" "}
+                </Fragment>
+              ))}
+            </div>
+            <span className="bs-lab bs-ref">{k.from === k.to ? `Verse ${k.from}` : `Verses ${k.from}–${k.to}`}</span>
+            {i === total - 1 && next && <button className="bs-next" onClick={onNext}>Next · {next} ›</button>}
+          </section>
+        ))}
+      </div>
+      {sound.available && (
+        <div className="bs-sound">
+          <div className={`bs-eq ${sound.enabled ? "on" : ""}`} aria-hidden>{[6, 12, 17, 9, 14, 7, 11].map((h, i) => <b key={i} style={{ height: h, animationDelay: `${i * -0.17}s` }} />)}</div>
+          <div className="bs-sound-t">
+            <span className="bs-lab bs-g">Soundtrack · {sound.enabled ? (listening ? "softer" : "playing") : "paused"}</span>
+            <span>aSTARinUS soundtrack</span>
+          </div>
+          <button className="bs-pp" onClick={() => sound.setEnabled(!sound.enabled)} aria-label={sound.enabled ? "Pause the soundtrack" : "Play the soundtrack"}>
+            {sound.enabled
+              ? <svg viewBox="0 0 14 14"><rect x="3" y="2" width="2.6" height="10" rx="1" fill="currentColor" /><rect x="8.4" y="2" width="2.6" height="10" rx="1" fill="currentColor" /></svg>
+              : <svg viewBox="0 0 14 14"><path d="M4 2.2v9.6L11.6 7z" fill="currentColor" /></svg>}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+// --- Listen -------------------------------------------------------------------------
+
+const R = 146, C = 2 * Math.PI * R;
+
+function Listen({ title, verses, here, time, rec, onTap }: {
+  title: string; verses: Verse[] | null; here: { verse: number; paused: boolean } | null;
+  time: { at: number; total: number }; rec: ChapterNarrators | null | undefined; onTap: () => void;
+}) {
+  const progress = here && time.total ? Math.min(1, time.at / time.total) : 0;
+  const n = verses?.length ?? 0;
+  const now = here && here.verse > 0 ? verses?.find((v) => v.n === here.verse) : undefined;
+  const sub = here
+    ? [here.verse > 0 && n ? `Verse ${here.verse} of ${n}` : null, time.total ? clock(time.at) : null].filter(Boolean).join(" · ") || "Starting…"
+    : n ? `${title} · ${n} verses` : title;
+  const hint = rec === null ? "No recording for this chapter yet" : !here ? "Tap to listen" : here.paused ? "Tap to carry on" : "Tap to pause";
+  return (
+    <div className="bs-listen">
+      <button className="bs-ringbtn" onClick={onTap} aria-label={hint}>
+        <svg className="bs-ring" viewBox="0 0 300 300" aria-hidden>
+          <circle cx="150" cy="150" r={R} fill="none" stroke="var(--g3)" strokeWidth="1.5" />
+          <g className={`bs-spin ${here && !here.paused ? "go" : ""}`}>
+            <circle cx="150" cy="150" r={R} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round"
+              strokeDasharray={`${Math.max(progress * C, here ? 2 : 0)} ${C}`} transform="rotate(-90 150 150)" style={{ transition: "stroke-dasharray .25s linear" }} />
+          </g>
+        </svg>
+        <span className="bs-big">Listen</span>
+        <span className="bs-subl">{sub}</span>
+      </button>
+      <div className="bs-now">
+        <span className="bs-lab bs-g">{now ? "Now reading" : here ? title : " "}</span>
+        {now && <p>“{plain(now.text)}”</p>}
+      </div>
+      <span className="bs-lab bs-g bs-hint">{hint}</span>
+    </div>
+  );
+}
+
+// --- Set up -------------------------------------------------------------------------
+
+function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => void; sound: ReturnType<typeof useAmbient> }) {
+  const voice = useVoiceGender();
+  return (
+    <div className="bs-setup">
+      <h1 className="bs-h1">Set up</h1>
+      <span className="bs-lab bs-g">Translation</span>
+      <div className="bs-seg">
+        {(Object.keys(TRANSLATIONS) as Translation[]).map((t) => (
+          <button key={t} className={s.t === t ? "on" : ""} aria-pressed={s.t === t} onClick={() => update({ t, card: 0 })}>{TRANSLATIONS[t].short}</button>
+        ))}
+      </div>
+      <span className="bs-lab bs-g">Text size</span>
+      <div className="bs-seg">
+        {([0, 1, 2] as Size[]).map((z) => (
+          <button key={z} className={s.size === z ? "on" : ""} aria-pressed={s.size === z} aria-label={["Smaller", "Normal", "Larger"][z]} style={{ fontSize: [13, 16, 20][z] }} onClick={() => update({ size: z })}>A</button>
+        ))}
+      </div>
+      {s.t === "kjv" && (
+        <>
+          <span className="bs-lab bs-g">Reading voice</span>
+          <div className="bs-seg">
+            {(["female", "male"] as const).map((g) => (
+              <button key={g} className={voice === g ? "on" : ""} aria-pressed={voice === g} onClick={() => setVoiceGender(g)}>{g === "female" ? "Female" : "Male"}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <span className="bs-lab bs-g">Soundtrack</span>
+      <div className="bs-list">
+        {[{ on: true, name: "aSTARinUS soundtrack", sub: "Soft music underneath, lower while the voice reads" }, { on: false, name: "Silence", sub: "No soundtrack" }].map((o) => (
+          <button key={o.name} className="bs-row" role="radio" aria-checked={sound.enabled === o.on} onClick={() => sound.setEnabled(o.on)} disabled={o.on && !sound.available}>
+            <span><span className="bs-row-n">{o.name}</span><small>{o.sub}</small></span>
+            <span className={`bs-dot ${sound.enabled === o.on ? "on" : ""}`} />
+          </button>
+        ))}
+      </div>
+      <p className="bs-foot">Your place and choices are kept on this phone. <a href="/">Open the full aSTARinUS app ›</a></p>
+    </div>
+  );
+}
+
+// --- Choose a chapter ---------------------------------------------------------------
+
+function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: number, c: number) => void; onClose: () => void }) {
+  const [book, setBook] = useState<number | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { list.current?.querySelector<HTMLElement>(".cur")?.scrollIntoView({ block: "center" }); }, []);
+  return (
+    <div className="bs-sheet" role="dialog" aria-label="Choose a chapter">
+      <div className="bs-sheet-top">
+        {book ? <button className="bs-lab" onClick={() => setBook(null)}>‹ Books</button> : <span className="bs-lab bs-g">Choose a book</span>}
+        <button className="bs-x" onClick={onClose} aria-label="Close">
+          <svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      {book ? (
+        <div key="chapters" className="bs-chapters">
+          <h2 className="bs-h1">{bookName(book)}</h2>
+          <div className="bs-grid">
+            {Array.from({ length: chapterCount(book) }, (_, i) => i + 1).map((n) => (
+              <button key={n} className={book === b && n === c ? "on" : ""} onClick={() => onPick(book, n)}>{n}</button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div key="books" className="bs-books" ref={list}>
+          {BOOKS.map(([name], i) => (
+            <Fragment key={name}>
+              {(i === 0 || i === 39) && <span className="bs-lab bs-g bs-testament">{i === 0 ? "Old Testament" : "New Testament"}</span>}
+              <button className={i + 1 === b ? "cur" : ""} onClick={() => (chapterCount(i + 1) === 1 ? onPick(i + 1, 1) : setBook(i + 1))}>{name}</button>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

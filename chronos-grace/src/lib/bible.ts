@@ -55,7 +55,8 @@ function loadBook(t: Translation, b: number): Promise<RawBook> {
   const key = `${t}/${b}`;
   let p = cache.get(key);
   if (!p) {
-    p = fetch(`./bible/${t}/${b}.json`).then((r) => {
+    // From the site root, so the /bible/ and /church/ pages find it too.
+    p = fetch(`/bible/${t}/${b}.json`).then((r) => {
       if (!r.ok) throw new Error(`Couldn't load ${bookName(b)} (${r.status})`);
       return r.json() as Promise<RawBook>;
     });

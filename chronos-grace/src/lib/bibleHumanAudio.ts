@@ -35,6 +35,11 @@ const el = () => {
   }
   return player;
 };
+/** How far the chapter being read has got, in seconds (for a progress ring). */
+export function chapterTime(): { at: number; total: number } {
+  const a = player;
+  return a && a.src && Number.isFinite(a.duration) && a.duration > 0 ? { at: a.currentTime, total: a.duration } : { at: 0, total: 0 };
+}
 /** Where listening was paused, so pressing play again carries on from there (not the top). */
 let resumePoint: { url: string; time: number } | null = null;
 

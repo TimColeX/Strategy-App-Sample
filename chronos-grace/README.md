@@ -144,7 +144,7 @@ Built, but **switched off for everyone** (step 1). To try it on one phone, open 
 
 ### Bible site (astarinus.com/bible/)
 Only the Bible, in white, grey and black, with the aSTARinUS soundtrack softly underneath. Its own page (`bible/index.html`, `src/bible-main.tsx`, `src/components/bibleSite/`) and Home Screen app (`public/bible.webmanifest`). No sign-in: the place you're reading, translation and text size are kept on the phone (`astarinus-bible:place`). Design: `docs/mockups/bible-site-*`.
-- **Scroll:** one card of 1–3 verses at a time (the app's `makeCards`); swipe up for the next; the last card offers the next chapter. Tap the chapter name to choose a book and chapter.
+- **Scroll:** one card of 1–3 verses at a time (the app's `makeCards`); swipe up for the next; the last card offers the next chapter. Tap the chapter name to choose a book and chapter. The verse sits centred above the Highlight · Share · Support row; the soundtrack is turned on and off in Set up only.
 - **Listen:** the chapter's recording (KJV in the aSTARinUS voices, WEB, BSB), using the app's player (`readChapterHuman`), carrying on through the book. The thin ring fills as the chapter is read and turns slowly while it plays; it stops when paused. The verse being read shows underneath (where the recording has verse timings), and the Scroll cards follow it.
 - **Set up:** translation, text size, reading voice (KJV), and soundtrack on or off (the same `ambient` player as the app, lower under the voice; on iPhone the quieter copy).
 - **Under each verse:** Highlight, Share, Support.
@@ -152,6 +152,7 @@ Only the Bible, in white, grey and black, with the aSTARinUS soundtrack softly u
   - Share uses the phone's share menu (or copies) with the verse text and a link `astarinus.com/bible/?ref=John%203%3A16` that opens at that verse.
   - Support opens a gift sheet: Once (5/10/25 or another amount) or Monthly (3/5/10), using the app's Stripe links (`lib/monetization`), plus "Manage a monthly gift".
 - Long cards shrink to fit at the larger text sizes (never below 14px).
+- The app's Bible tab links here in small print at the end of each chapter (Scroll's last card and the end of Read): "Just the Bible, nothing else: astarinus.com/bible" (`components/bible/BibleSiteLink.tsx`), opening at the same chapter and translation (`?ref=John%203&t=kjv`).
 - The app's service worker never answers `/bible/` with the app's page (`navigateFallbackDenylist`); Bible text is fetched from `/bible/<translation>/<book>.json` at the site root.
 
 ### Ambient sound

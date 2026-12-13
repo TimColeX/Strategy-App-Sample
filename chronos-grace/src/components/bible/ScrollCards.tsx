@@ -6,6 +6,7 @@ import { HIGHLIGHTS, setMarks, updateSettings, useMarks, verseKey, type Highligh
 import { cardFontSize, cardFor, makeCards, type ScrollCard } from "../../lib/scrollCards";
 import { formatLikes, SHOW_FROM, toggleLike, useChapterLikes } from "../../lib/verseLikes";
 import { Panel } from "../Panel";
+import { BibleSiteLink } from "./BibleSiteLink";
 import { IconCircle, IconCopy, IconHeart, IconPause, IconPlay, IconShare } from "../icons";
 
 const ROSE = "#F07A8E";
@@ -187,6 +188,7 @@ export function ScrollCards(p: {
               {p.next && <button onClick={p.onNext} className="btn-primary w-full">Next: {bookName(p.next.b)} {p.next.c}</button>}
               <button onClick={p.onEnough} className="btn-ghost w-full">That's enough for today</button>
             </div>
+            <BibleSiteLink b={b} c={c} t={t} className="mt-5" />
           </section>
         )}
       </div>

@@ -16,6 +16,7 @@ import {
 } from "../icons";
 import { BookPicker, SavedSheet, SearchSheet, SendSheet, TextSettingsSheet } from "./BibleSheets";
 import { ScrollCards } from "./ScrollCards";
+import { BibleSiteLink } from "./BibleSiteLink";
 
 const SIZES = [17, 18.5, 20, 21.5, 23, 25];
 
@@ -387,6 +388,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
                   Continue to {bookName(next.b)} {next.c}
                 </button>
               )}
+              <BibleSiteLink b={s.b} c={s.c} t={s.t} className="font-sans" />
               <p className="font-sans text-[11px] text-slate-500">{TRANSLATIONS[s.t].name} · public domain</p>
             </div>
           )}

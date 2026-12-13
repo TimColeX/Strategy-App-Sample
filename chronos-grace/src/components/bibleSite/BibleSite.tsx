@@ -22,11 +22,14 @@ const START: Saved = { t: "kjv", b: 43, c: 1, card: 0, size: 1 };
 const SIZES = [0.86, 1, 1.18];
 
 /** A shared link (?ref=John 3:16) opens at that verse; the address is then tidied. */
-function sharedRef(): { b: number; c: number; v?: number } | null {
-  const q = new URLSearchParams(location.search).get("ref");
+function sharedRef(): { b: number; c: number; v?: number; t?: Translation } | null {
+  const qs = new URLSearchParams(location.search), q = qs.get("ref");
   if (!q) return null;
   history.replaceState(null, "", location.pathname + location.hash);
-  return parseRef(q);
+  // ?t= comes with links from the app's Bible tab, so the same translation opens.
+  const t = qs.get("t") as Translation | null;
+  const r = parseRef(q);
+  return r && { ...r, t: t && t in TRANSLATIONS ? t : undefined };
 }
 const shared = sharedRef();
 
@@ -36,7 +39,7 @@ function loadHighlights(): Set<string> {
 }
 
 function load(): Saved {
-  if (shared) return { ...loadSaved(), b: shared.b, c: shared.c, card: 0 };
+  if (shared) { const was = loadSaved(); return { ...was, b: shared.b, c: shared.c, t: shared.t ?? was.t, card: 0 }; }
   return loadSaved();
 }
 function loadSaved(): Saved {
@@ -183,7 +186,7 @@ export function BibleSite() {
             isLit={(v) => hl.has(`${s.b}:${s.c}:${v}`)} onHighlight={toggleHighlight} onShare={share} onSupport={() => setGift(true)}
             onCard={(card) => update({ card })}
             next={after ? `${bookName(after.b)} ${after.c}` : null} onNext={() => after && goTo(after.b, after.c)}
-            sound={sound} listening={!!here && !here.paused} />
+          />
         )}
         {tab === "listen" && (
           <Listen title={`${bookName(s.b)} ${s.c}`} verses={verses} here={here} time={time} rec={rec} onTap={tapListen} />
@@ -208,10 +211,9 @@ export function BibleSite() {
 
 // --- Scroll -------------------------------------------------------------------------
 
-function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, sound, listening, isLit, onHighlight, onShare, onSupport }: {
+function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, isLit, onHighlight, onShare, onSupport }: {
   cards: ReturnType<typeof makeCards>; failed: boolean; size: number; start: number; follow: number;
   onCard: (i: number) => void; next: string | null; onNext: () => void;
-  sound: ReturnType<typeof useAmbient>; listening: boolean;
   isLit: (v: number) => boolean; onHighlight: (vs: number[]) => void;
   onShare: (k: ReturnType<typeof makeCards>[number]) => void; onSupport: () => void;
 }) {
@@ -267,15 +269,18 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, soun
         {!failed && !total && <div className="bs-card"><p className="bs-empty">Opening…</p></div>}
         {cards.map((k, i) => (
           <section key={k.from} className="bs-card" aria-label={`Verses ${k.from} to ${k.to}`}>
-            <div className={`bs-verse ${k.verses[0].poetry ? "poetry" : ""}`} data-size={cardFontSize(k.chars) * 1.06 * size} style={{ fontSize: `${cardFontSize(k.chars) * 1.06 * size}px` }}>
-              {k.verses.map((v) => (
-                <Fragment key={v.n}>
-                  <sup>{v.n}</sup>
-                  <span className={isLit(v.n) ? "bs-hl" : undefined}>{segments(v.text).map((g, j) => (g.italic ? <em key={j}>{g.text}</em> : <Fragment key={j}>{g.text}</Fragment>))}</span>{" "}
-                </Fragment>
-              ))}
+            <div className="bs-body">
+              <div className={`bs-verse ${k.verses[0].poetry ? "poetry" : ""}`} data-size={cardFontSize(k.chars) * 1.06 * size} style={{ fontSize: `${cardFontSize(k.chars) * 1.06 * size}px` }}>
+                {k.verses.map((v) => (
+                  <Fragment key={v.n}>
+                    <sup>{v.n}</sup>
+                    <span className={isLit(v.n) ? "bs-hl" : undefined}>{segments(v.text).map((g, j) => (g.italic ? <em key={j}>{g.text}</em> : <Fragment key={j}>{g.text}</Fragment>))}</span>{" "}
+                  </Fragment>
+                ))}
+              </div>
+              <span className="bs-lab bs-ref">{k.from === k.to ? `Verse ${k.from}` : `Verses ${k.from}–${k.to}`}</span>
+              {i === total - 1 && next && <button className="bs-next" onClick={onNext}>Next · {next} ›</button>}
             </div>
-            <span className="bs-lab bs-ref">{k.from === k.to ? `Verse ${k.from}` : `Verses ${k.from}–${k.to}`}</span>
             {(() => {
               const lit = k.verses.every((v) => isLit(v.n));
               return (
@@ -295,24 +300,9 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, soun
                 </div>
               );
             })()}
-            {i === total - 1 && next && <button className="bs-next" onClick={onNext}>Next · {next} ›</button>}
           </section>
         ))}
       </div>
-      {sound.available && (
-        <div className="bs-sound">
-          <div className={`bs-eq ${sound.enabled ? "on" : ""}`} aria-hidden>{[6, 12, 17, 9, 14, 7, 11].map((h, i) => <b key={i} style={{ height: h, animationDelay: `${i * -0.17}s` }} />)}</div>
-          <div className="bs-sound-t">
-            <span className="bs-lab bs-g">Soundtrack · {sound.enabled ? (listening ? "softer" : "playing") : "paused"}</span>
-            <span>aSTARinUS soundtrack</span>
-          </div>
-          <button className="bs-pp" onClick={() => sound.setEnabled(!sound.enabled)} aria-label={sound.enabled ? "Pause the soundtrack" : "Play the soundtrack"}>
-            {sound.enabled
-              ? <svg viewBox="0 0 14 14"><rect x="3" y="2" width="2.6" height="10" rx="1" fill="currentColor" /><rect x="8.4" y="2" width="2.6" height="10" rx="1" fill="currentColor" /></svg>
-              : <svg viewBox="0 0 14 14"><path d="M4 2.2v9.6L11.6 7z" fill="currentColor" /></svg>}
-          </button>
-        </div>
-      )}
     </>
   );
 }

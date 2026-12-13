@@ -65,6 +65,8 @@ export interface SceneProps {
   /** true: the person dragged, pinched or scrolled the sky (once per gesture); false: the app moved it back. */
   onUserMove?: (moved: boolean) => void;
   onSelect: (index: number) => void;
+  /** Light Home test: ink stars on a white sky. */
+  light?: boolean;
 }
 
 const FOV = 45;
@@ -90,8 +92,8 @@ export function Scene(props: SceneProps) {
       gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
       style={{ position: "absolute", inset: 0, touchAction: "none" }}
     >
-      <NebulaBackground />
-      <Stars radius={60} depth={40} count={2600} factor={1.5} saturation={0} fade speed={0.6} />
+      {props.light ? <LightBackground /> : <NebulaBackground />}
+      {!props.light && <Stars radius={60} depth={40} count={2600} factor={1.5} saturation={0} fade speed={0.6} />}
       <LifeCloud {...props} />
     </Canvas>
   );
@@ -174,6 +176,16 @@ function NebulaBackground() {
   return null;
 }
 
+/** Light Home test: a plain warm-white sky. */
+function LightBackground() {
+  const { scene } = useThree();
+  useEffect(() => {
+    scene.background = new THREE.Color("#FAFAF8");
+    return () => { scene.background = null; };
+  }, [scene]);
+  return null;
+}
+
 function scatterLayout(n: number): Float32Array {
   const out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -191,7 +203,7 @@ function scatterLayout(n: number): Float32Array {
 function LifeCloud({
   total, todayIndex, milestones, inclusive, selectedIndex, guideIndices, revealDurationMs,
   pulse, viewport, frameBottom, frameTop, handle, onSelect, onUserMove, breathing, reducedMotion, paused,
-  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, todayWord = false, wordIndices = NONE,
+  personalIndices = NONE, memoryIndices = NONE, todaySpecial = false, todayWord = false, wordIndices = NONE, light = false,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
   const userMoved = useRef(onUserMove); userMoved.current = onUserMove;
@@ -259,8 +271,9 @@ function LifeCloud({
         fragmentShader,
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
         uniforms: {
+          uLight: { value: light ? 1 : 0 },
           uMix: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uScale: { value: 800 },
           uToday: { value: -1 }, uReveal: { value: -1 }, uSelected: { value: -100 },
           uOpacity: { value: 0 }, uBreath: { value: 1 }, uBloomWidth: { value: 1 }, uFlare: { value: 0 }, uPointCap: { value: 22 }, uTodaySpecial: { value: 0 }, uTodayWord: { value: todayWord ? 1 : 0 }, uTwinkle: { value: 1 }, uSweep: { value: new THREE.Vector2(0, -1) }, uSweepWave: { value: -1 }, uSweepOn: { value: 0 },
@@ -649,11 +662,11 @@ function LifeCloud({
       />
       <group ref={group}>
         <points geometry={geom} material={material} frustumCulled={false} />
-        <GuideStars indices={guideIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} />
+        <GuideStars indices={guideIndices} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} light={light} tint={light ? INK_TINT : undefined} />
         {futurePersonal.length > 0 && (
-          <GuideStars indices={futurePersonal} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} tint={ROSE_GOLD} scale={1.7} orb />
+          <GuideStars indices={futurePersonal} todayIndex={todayIndex} selectedIndex={selectedIndex} breath={breathShared} tint={light ? ROSE_INK : ROSE_GOLD} scale={1.7} orb light={light} />
         )}
-        <CoreGlow radius={clusterRadius} />
+        {!light && <CoreGlow radius={clusterRadius} />}
       </group>
     </>
   );
@@ -666,8 +679,10 @@ function LifeCloud({
  */
 const CYAN_TINT: [number, number, number] = [0.62, 0.95, 0.88];   // the pale cyan-green of a guiding star
 const ROSE_GOLD: [number, number, number] = [1.0, 0.6, 0.5];   // a day that matters
+const INK_TINT: [number, number, number] = [0.07, 0.07, 0.08];   // light sky: guiding stars in ink
+const ROSE_INK: [number, number, number] = [0.76, 0.4, 0.33];   // light sky: a day that matters
 
-function GuideStars({ indices, todayIndex, selectedIndex, breath, tint = CYAN_TINT, scale = 1, whiteCore = 1, halo = 0.45, orb = false }: {
+function GuideStars({ indices, todayIndex, selectedIndex, breath, tint = CYAN_TINT, scale = 1, whiteCore = 1, halo = 0.45, orb = false, light = false }: {
   indices: number[]; todayIndex: number; selectedIndex: number; breath: MutableRefObject<number>;
   tint?: [number, number, number]; scale?: number;
   /** How white the centre burns (1 = pure white). */
@@ -676,14 +691,16 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath, tint = CYAN_TI
   halo?: number;
   /** Draw as a rose-gold orb with a ring (days that matter), at least ~34 px across. */
   orb?: boolean;
+  /** Light Home test: crisp ink shapes on a white sky. */
+  light?: boolean;
 }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 }, uCap: { value: 200 }, uTint: { value: new THREE.Vector3(...tint) }, uWhite: { value: whiteCore }, uHalo: { value: halo }, uOrb: { value: orb ? 1 : 0 }, uMinPx: { value: 2 } },
+        blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
+        uniforms: { uLight: { value: light ? 1 : 0 }, uTime: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 800 }, uSelected: { value: -1 }, uBreath: { value: 1 }, uCap: { value: 200 }, uTint: { value: new THREE.Vector3(...tint) }, uWhite: { value: whiteCore }, uHalo: { value: halo }, uOrb: { value: orb ? 1 : 0 }, uMinPx: { value: 2 } },
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uScale; uniform float uSelected; uniform float uBreath; uniform float uCap; uniform float uMinPx;
           attribute float aId; attribute float aSize;
@@ -697,9 +714,22 @@ function GuideStars({ indices, todayIndex, selectedIndex, breath, tint = CYAN_TI
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
-          uniform float uOpacity; uniform float uTime; uniform vec3 uTint; uniform float uWhite; uniform float uHalo; uniform float uOrb; varying float vSel;
+          uniform float uOpacity; uniform float uTime; uniform vec3 uTint; uniform float uWhite; uniform float uHalo; uniform float uOrb; uniform float uLight; varying float vSel;
           void main() {
             vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0; if (d > 1.0) discard;
+            if (uLight > 0.5) {
+              // Light sky: a crisp four-point star with fine rays; a day that matters adds a thin ring that beats slowly.
+              float sx = abs(c.x) * 2.0, sy = abs(c.y) * 2.0;
+              float star = 1.0 - smoothstep(0.5, 0.58, sqrt(sx) + sqrt(sy));
+              float rays = ((1.0 - smoothstep(0.008, 0.02, sy)) + (1.0 - smoothstep(0.008, 0.02, sx))) * (1.0 - smoothstep(0.15, 0.6, d)) * 0.7;
+              float a = max(star, rays);
+              if (uOrb > 0.5) {
+                float beat = 0.85 + 0.15 * sin(uTime * 1.6);
+                a = max(1.0 - smoothstep(0.42, 0.5, sqrt(sx) + sqrt(sy)), exp(-pow((d - 0.66) / 0.03, 2.0)) * 0.8 * beat);
+              }
+              gl_FragColor = vec4(uTint, clamp(a, 0.0, 1.0) * uOpacity);
+              return;
+            }
             float core = exp(-d * d * 90.0);
             float halo = exp(-d * 5.5) * uHalo;
             float spikes = exp(-abs(c.y) * 140.0) * exp(-abs(c.x) * 3.2) + exp(-abs(c.x) * 140.0) * exp(-abs(c.y) * 3.2);

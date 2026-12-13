@@ -13,11 +13,13 @@ import { importFromLink, redirectFromOldAddress } from "./lib/move";
 import { initInstall } from "./lib/install";
 import { track, type EventName } from "./lib/events";
 import { readFollowingSwitch } from "./lib/churchFollow";
+import { readLightSwitch } from "./lib/lightTest";
 import { ChurchLanding } from "./components/ChurchFollow";
 
 registerSW({ immediate: true });
 // ?churches=on / off: following churches, switched on for this phone only while it is tested.
 readFollowingSwitch();
+readLightSwitch();
 // Catch the browser's install box early: it can be offered before the app has drawn anything.
 initInstall({ storagePrefix: "astarinus:install", track: (name, props) => track(name as EventName, props) });
 

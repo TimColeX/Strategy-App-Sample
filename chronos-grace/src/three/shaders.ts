@@ -35,6 +35,8 @@ uniform float uTwinkle;
 uniform vec2 uSweep;
 uniform float uSweepWave;
 uniform float uSweepOn;
+/** Light Home test: ink stars on a white sky. */
+uniform float uLight;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -49,6 +51,10 @@ const vec3 BLUE = vec3(0.42, 0.66, 1.0);
 const vec3 NOW = vec3(0.86, 0.94, 1.0);      // most recent days
 const vec3 TODAY = vec3(1.0, 0.93, 0.74);    // the Today star: warm white-gold, the day star
 const vec3 ROSEGOLD = vec3(1.0, 0.78, 0.71);  // days that matter
+// Light sky: ink for ordinary days, gold for the Word and Today, deep rose-gold for days that matter.
+const vec3 INK = vec3(0.07, 0.07, 0.08);
+const vec3 GOLD_INK = vec3(0.71, 0.53, 0.19);
+const vec3 ROSE_INK = vec3(0.76, 0.40, 0.33);
 
 void main() {
   vec3 p = mix(position, aPosB, uMix);
@@ -81,6 +87,9 @@ void main() {
   // The most recent two years always shade toward blue-white, leading up to Today.
   era = mix(era, NOW, 0.55 * smoothstep(uToday - 730.0, uToday, aIndex));
   vec3 col = mix(era, vec3(1.0), h2 * 0.25);   // slight per-star variation toward white
+  vec3 ink = INK;
+  // Light sky: faint dust stays faint so the dense core doesn't become a smudge.
+  if (uLight > 0.5) alpha = 0.18 + 0.82 * pow(h, 3.0);
   float spike = 0.0;
   if (h > 0.9965) { spike = 1.0; size = 0.12; alpha = 1.0; }
 
@@ -93,12 +102,14 @@ void main() {
   // A day in the Word: a warm gold glow that twinkles gently, each star on its own rhythm.
   if (aMark > 0.5 && aMark < 1.5) {
     col = vec3(1.0, 0.76, 0.36);
+    ink = GOLD_INK;
     size = max(size, 0.075);
     alpha = (0.8 + 0.2 * h2) * (1.0 - uTwinkle * 0.35 * (0.5 + 0.5 * sin(uTime * (1.2 + h2) + h * 40.0)));
     facing = max(facing, 0.6);
   }
   // A day that matters, now behind: a bright rose-gold memory star with a sparkle.
   if (aMark > 1.5) {
+    ink = ROSE_INK;
     col = vec3(1.0, 0.58, 0.48);   // deeper than ROSEGOLD: the sparkle's white core lifts it back to rose-gold
     size = max(size, 0.11) * (0.94 + 0.06 * breathPhase);
     alpha = 1.0;
@@ -109,6 +120,7 @@ void main() {
   if (uSweepOn > 0.001 && aHalo < 0.5 && aIndex >= uSweep.x && aIndex <= min(uSweep.y, uSweepWave)) {
     float fresh = clamp(1.0 - (uSweepWave - aIndex) / 20.0, 0.0, 1.0);
     col = mix(col, mix(vec3(1.0, 0.72, 0.3), vec3(1.0, 0.95, 0.8), fresh), uSweepOn);
+    ink = mix(ink, GOLD_INK, uSweepOn);
     size = mix(size, max(size, 0.11 + 0.14 * fresh), uSweepOn);
     if (fresh > 0.55 && uSweepOn > 0.5) spike = 1.0;   // the newest few sparkle as they light
     alpha = mix(alpha, 1.0, uSweepOn);
@@ -116,13 +128,15 @@ void main() {
   }
   if (revealedToday > 0.5) {
     col = mix(mix(TODAY, vec3(1.0, 0.8, 0.42), uTodayWord), vec3(1.0, 0.62, 0.52), uTodaySpecial);
+    ink = mix(GOLD_INK, ROSE_INK, uTodaySpecial);
     spike = 2.0;   // the day star has its own, fuller look in the fragment shader
     size = 0.3 * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.8);
     alpha = 1.0;
     facing = max(facing, 0.8);
   }
   if (aHalo > 0.5) {
-    col = mix(mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5 + 0.3 * uTodayWord), vec3(1.0, 0.6, 0.55), uTodaySpecial);   // a warm dawn glow around the day star (rose on a day that matters)
+    col = mix(mix(TODAY, vec3(1.0, 0.7, 0.32), 0.5 + 0.3 * uTodayWord), vec3(1.0, 0.6, 0.55), uTodaySpecial);
+    ink = mix(GOLD_INK, ROSE_INK, uTodaySpecial);   // a warm dawn glow around the day star (rose on a day that matters)
     size = 0.42 * (0.9 + 0.1 * breathPhase) * step(uToday, uReveal + 0.5) * (1.0 + uFlare * 1.6) + uPulse * 0.5;
     alpha = 0.85 + uPulse * 0.4 + uFlare * 0.4;
     facing = max(facing, 0.7);
@@ -140,23 +154,26 @@ void main() {
     alpha *= smoothstep(0.0, 0.35, bloom);
     size *= 1.0 + 0.3 * swell;
     col = mix(col, TODAY, 0.2 * swell);
+    ink = mix(ink, GOLD_INK, 0.6 * swell);   // light sky: a gold wave passes through the ink
   }
 
   // Unlived days are never drawn, except a future day found by search: a gold star.
   float chosen = 1.0 - step(0.5, abs(aIndex - uSelected));
-  if (chosen > 0.5 && lived < 0.5 && isToday < 0.5) col = vec3(1.0, 0.8, 0.45);
+  if (chosen > 0.5 && lived < 0.5 && isToday < 0.5) { col = vec3(1.0, 0.8, 0.45); ink = GOLD_INK; }
   alpha *= max(max(lived, chosen * (1.0 - aHalo)), max(revealedToday, aHalo));
 
   size *= 1.0 + uPulse * 0.55;
   gl_PointSize = max(1.5, size * uScale / -mv.z);
   // Close up, ordinary stars stay crisp points; only Today and sparkle stars may grow large.
   if (spike < 0.5 && aHalo < 0.5) gl_PointSize = min(gl_PointSize, uPointCap);
+  // Light sky: ink reads heavier than light, so ordinary stars are drawn as fine points.
+  if (uLight > 0.5 && spike < 0.5 && aHalo < 0.5) gl_PointSize = max(1.0, min(gl_PointSize * 0.4, uPointCap * 0.28));
   // The day star always reads as the leading star, however far out the camera is.
   float px = uPointCap / 22.0;   // device pixels per CSS-ish unit
   if (revealedToday > 0.5 && aHalo < 0.5) gl_PointSize = max(gl_PointSize, 96.0 * px * (0.94 + 0.06 * breathPhase) * (1.0 + uFlare * 0.6));
   if (aHalo > 0.5) gl_PointSize = max(gl_PointSize, 190.0 * px * step(uToday, uReveal + 0.5) * (0.9 + 0.1 * breathPhase) * (1.0 + uFlare));
   gl_Position = projectionMatrix * mv;
-  vColor = col;
+  vColor = uLight > 0.5 ? ink : col;
   vAlpha = alpha * facing * uBreath;
   vHalo = aHalo;
   vSpike = spike;
@@ -165,6 +182,7 @@ void main() {
 
 export const fragmentShader = /* glsl */ `
 uniform float uOpacity;
+uniform float uLight;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -173,6 +191,27 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c) * 2.0;
   if (d > 1.0) discard;
+  if (uLight > 0.5) {
+    // Light sky: crisp ink shapes, no glow. Dots, four-point sparkles, the day star, and a fine ring around it.
+    float sx = abs(c.x) * 2.0, sy = abs(c.y) * 2.0;
+    float astroid = sqrt(sx) + sqrt(sy);   // < k: a concave four-point star
+    float a;
+    if (vHalo > 0.5) {
+      a = exp(-pow((d - 0.62) / 0.022, 2.0)) * 0.75 + exp(-pow((d - 0.9) / 0.014, 2.0)) * 0.3;
+    } else if (vSpike > 1.5) {
+      float star = 1.0 - smoothstep(0.6, 0.66, astroid);
+      float rays = ((1.0 - smoothstep(0.006, 0.016, sy)) + (1.0 - smoothstep(0.006, 0.016, sx))) * (1.0 - smoothstep(0.55, 1.0, d)) * 0.85;
+      a = max(star, rays);
+    } else if (vSpike > 0.5) {
+      float star = 1.0 - smoothstep(0.62, 0.72, astroid);
+      float rays = ((1.0 - smoothstep(0.01, 0.03, sy)) + (1.0 - smoothstep(0.01, 0.03, sx))) * (1.0 - d) * 0.6;
+      a = max(star, rays);
+    } else {
+      a = 1.0 - smoothstep(0.6, 0.95, d);
+    }
+    gl_FragColor = vec4(vColor, clamp(a, 0.0, 1.0) * clamp(vAlpha, 0.0, 1.0) * uOpacity);
+    return;
+  }
   float core = 1.0 - d;
   // A crisp, bright centre with a faint glow around it, rather than one soft blur.
   float disc = 1.0 - smoothstep(0.16, 0.38, d);

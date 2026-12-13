@@ -127,3 +127,41 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
   .giver-pulse { animation: giver-glow 3s ease-in-out infinite; }
   .giver-halo::before { animation: none; opacity: 0; }
 }
+
+/* ── Light Home test (?light=on, this phone only): white sky, ink type, gold accents ── */
+.theme-light { color: #141414; }
+.theme-light .glass-soft {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #E6E5E1;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.25);
+}
+.theme-light .glass-solid { background: #FFFFFF; }
+.theme-light .text-slate-100, .theme-light .text-slate-200, .theme-light .text-star, .theme-light .text-star\/90 { color: #141414; }
+.theme-light .text-slate-300 { color: #4A4A4A; }
+.theme-light .text-slate-400, .theme-light .text-slate-500 { color: #8A8A8A; }
+.theme-light .text-gold, .theme-light .text-gold\/85, .theme-light .text-gold\/90 { color: #A47A26; }
+.theme-light .text-\[\#E8D5A8\], .theme-light .text-\[\#E8D5A8\]\/75 { color: #A47A26; }
+.theme-light .text-\[\#E8D5A8\]\/75 { color: #8A8A8A; }
+.theme-light .text-\[\#F3E3BC\], .theme-light .text-\[\#FFF3D6\] { color: #141414; text-shadow: none; }
+.theme-light .bg-white\/\[0\.05\], .theme-light .bg-white\/\[0\.06\] { background: rgba(0, 0, 0, 0.03); }
+.theme-light .bg-white\/\[0\.07\] { background: #F1F0EC; }
+.theme-light .bg-white\/10 { background: rgba(0, 0, 0, 0.08); }
+.theme-light .border-white\/10 { border-color: #E6E5E1; }
+.theme-light .bg-gold\/80 { background: #C29A45; }
+.theme-light [data-tour="play"] { background: #141414; color: #FFFFFF; box-shadow: none; }
+.theme-light .bg-\[rgba\(40\2c 22\2c 28\2c 0\.7\)\] { background: rgba(255, 255, 255, 0.9); border-color: #E6E5E1; color: #141414; }
+.theme-light .bg-\[\#FFBEAA\]\/20 { background: #F1F0EC; color: #4A4A4A; }
+.theme-light .text-\[\#FFC7B5\] { color: #B5614F; }
+.theme-light .bg-\[\#0b101e\]\/95 { background: rgba(255, 255, 255, 0.96); }
+.theme-light nav .text-slate-400 { color: #9A9A9A; }
+.theme-light .bg-white\/\[0\.07\].text-\[\#E8D5A8\] { color: #141414; }
+.theme-light .text-star\/95 { color: #141414; }
+.theme-light .text-gold\/80 { color: #A47A26; }
+.theme-light .text-slate-400\/70 { color: #9A9A9A; }
+.theme-light .text-\[\#9ff0dc\] { color: #2F8F7A; }
+.theme-light .bg-white\/\[0\.03\] { background: #FAFAF8; }
+.theme-light .border-white\/5 { border-color: #EEEDE9; }
+.theme-light .text-\[\#FFE4DA\], .theme-light .text-\[\#FFD3C4\] { color: #8C4A3D; }
+/* Behind the day count: a soft white veil (instead of the dark one), so stars never cross the number. */
+.theme-light .before\:bg-\[radial-gradient\(closest-side\2c rgba\(7\2c 9\2c 15\2c 0\.6\)\2c transparent\)\]::before { background: radial-gradient(closest-side, rgba(250, 250, 248, 0.95), rgba(250, 250, 248, 0.6) 60%, transparent); }
+.theme-light .text-slate-300\/60 { color: #9A9A9A; }

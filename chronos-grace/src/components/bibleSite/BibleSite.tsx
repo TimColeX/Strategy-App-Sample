@@ -173,7 +173,7 @@ export function BibleSite() {
   function tapListen() {
     if (reading && reading.b === s.b && reading.c === s.c) { if (reading.paused) playBible(); else pauseBible(); return; }
     if (rec === undefined) return; // still finding the recording
-    if (!rec) { setNote("This chapter doesn't have a recording yet."); return; }
+    if (!rec) { setNote("The recording couldn't be reached. Check your connection and try again."); return; }
     play({ b: s.b, c: s.c }, rec);
   }
 
@@ -342,7 +342,7 @@ function Listen({ title, verses, here, time, rec, onTap }: {
   const sub = here
     ? [here.verse > 0 && n ? `Verse ${here.verse} of ${n}` : null, time.total ? clock(time.at) : null].filter(Boolean).join(" · ") || "Starting…"
     : n ? `${title} · ${n} verses` : title;
-  const hint = rec === null ? "No recording for this chapter yet" : !here ? "Tap to listen" : here.paused ? "Tap to carry on" : "Tap to pause";
+  const hint = rec === null ? "Check your connection" : !here ? "Tap to listen" : here.paused ? "Tap to carry on" : "Tap to pause";
   return (
     <div className="bs-listen">
       <button className="bs-ringbtn" onClick={onTap} aria-label={hint}>

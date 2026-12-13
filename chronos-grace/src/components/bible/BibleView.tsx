@@ -172,7 +172,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
   /** Plays the chapter's recording (WEB, BSB, and the recorded KJV chapters); there is no phone voice. */
   function start(from: number, list = verses, rec = narrators) {
     if (!list?.length) return;
-    if (!rec) { flash("This chapter doesn't have a recording yet."); return; }
+    if (!rec) { flash("The recording couldn't be reached. Check your connection and try again."); return; }
     play({ b: s.b, c: s.c }, rec, from);
   }
   /** Reads one chapter aloud, then carries on through the book. Works with the screen locked:

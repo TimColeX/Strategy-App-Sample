@@ -1,0 +1,121 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--ink:#111111;--g1:#6E6E6E;--g2:#A6A6A6;--g3:#E7E7E5;--g4:#F4F4F2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EDEDEB;font-family:Inter,sans-serif;color:var(--ink);padding:40px 34px 46px;width:1830px}
+h1{font:600 12px Inter;letter-spacing:.34em;color:var(--g1);text-transform:uppercase;margin:0 0 6px 8px}
+.sub{font-size:14px;color:var(--g2);margin:0 0 28px 8px}
+.row{display:flex;gap:40px;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:16px}
+.cap{font:600 11px Inter;letter-spacing:.3em;color:var(--g1);text-transform:uppercase}
+.phone{width:390px;height:844px;border-radius:54px;background:#111;padding:11px;box-shadow:0 30px 60px -22px rgba(0,0,0,.3)}
+.scr{position:relative;width:100%;height:100%;border-radius:44px;background:var(--bg);overflow:hidden}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#111}
+.top{position:absolute;top:66px;left:26px;right:26px;display:flex;align-items:center;justify-content:space-between}
+.lab{font:600 10.5px Inter;letter-spacing:.3em;text-transform:uppercase;color:var(--ink)}
+.lab.g{color:var(--g1)}
+.mark{font:800 13px Inter;letter-spacing:.02em}
+.mark i{font-style:normal;font-weight:400;color:var(--g2)}
+.chap{font:600 15px Inter;display:flex;align-items:center;gap:6px}
+.chap svg{width:12px;height:12px}
+.prog{position:absolute;top:110px;left:26px;right:26px;height:1px;background:var(--g3)}
+.prog i{position:absolute;left:0;top:-1px;height:3px;width:9%;background:var(--ink)}
+.meta{position:absolute;top:124px;left:26px;right:26px;display:flex;justify-content:space-between}
+.verse{position:absolute;left:26px;right:30px;top:205px;font:400 29px/1.42 'Source Serif 4';letter-spacing:-.005em}
+.verse sup{font:500 11px Inter;color:var(--g2);margin-right:3px;vertical-align:12px}
+.ref{position:absolute;left:26px;top:562px}
+.actions{position:absolute;right:26px;top:560px;display:flex;gap:22px}
+.actions span{font:600 10px Inter;letter-spacing:.26em;color:var(--g1)}
+.sound{position:absolute;left:18px;right:18px;bottom:96px;height:62px;border-radius:31px;border:1px solid var(--g3);display:flex;align-items:center;padding:0 10px 0 22px;gap:14px}
+.eq{display:flex;gap:3px;align-items:center;height:18px}
+.eq b{display:block;width:2.5px;background:var(--ink);border-radius:2px}
+.sound .t{flex:1;min-width:0}
+.sound .t .lab{font-size:9.5px;color:var(--g1)}
+.sound .t div:last-child{font:500 14.5px Inter;margin-top:3px}
+.pp{width:42px;height:42px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.pp svg{width:14px;height:14px}
+.hint{position:absolute;bottom:170px;left:0;right:0;text-align:center}
+.tabs{position:absolute;left:0;right:0;bottom:34px;display:flex;justify-content:center;gap:44px}
+.tabs span{font:600 11px Inter;letter-spacing:.32em;color:var(--g2);padding-bottom:9px;border-bottom:1.5px solid transparent}
+.tabs span.on{color:var(--ink);border-color:var(--ink)}
+/* listen */
+.ring{position:absolute;left:50%;top:205px;transform:translateX(-50%);width:300px;height:300px}
+.big{position:absolute;left:0;right:0;text-align:center;font:800 58px/1 Inter;letter-spacing:-.035em}
+.mid{position:absolute;left:0;right:0;text-align:center}
+/* set up */
+.sect{position:absolute;left:26px;right:26px}
+.seg{display:flex;border:1px solid var(--g3);border-radius:14px;overflow:hidden;margin-top:12px}
+.seg span{flex:1;text-align:center;padding:13px 0;font:500 14px Inter;color:var(--g1)}
+.seg span.on{background:var(--ink);color:#fff}
+.trk{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--g3);font:500 16px Inter}
+.trk small{display:block;font:400 12.5px Inter;color:var(--g2);margin-top:3px}
+.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--g2)}
+.dot.on{border:6px solid var(--ink)}
+.vol{height:2px;background:var(--g3);position:relative;margin-top:18px}.vol i{position:absolute;left:0;top:0;height:2px;width:38%;background:var(--ink)}.vol b{position:absolute;left:38%;top:-7px;width:16px;height:16px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);margin-left:-8px}
+.notes{margin:30px auto 0;max-width:900px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sw{background:#fff;border-radius:14px;padding:12px;font-size:12px;color:var(--g1)}
+.sw b{display:block;height:34px;border-radius:8px;margin-bottom:8px;border:1px solid var(--g3)}
+
+.heart{width:40px;height:40px;border-radius:50%;border:1px solid var(--g3);display:grid;place-items:center}
+.heart svg{width:17px;height:17px}
+.heart.dark{background:#111;border-color:#111}
+.pulse{box-shadow:0 0 0 6px rgba(17,17,17,.06)}
+.tag{position:absolute;padding:6px 10px;border-radius:10px;background:#111;color:#fff;font:600 10px Inter;letter-spacing:.2em;text-transform:uppercase}
+.gcard{position:absolute;left:26px;right:26px;top:330px;border:1px solid var(--g3);border-radius:22px;padding:24px 22px}
+.gcard p{font:400 15px/1.5 Inter;color:#6E6E6E;margin:10px 0 18px}
+.gbtn{display:inline-flex;align-items:center;gap:8px;background:#111;color:#fff;border-radius:999px;padding:12px 18px;font:600 14px Inter}
+.gbtn svg{width:15px;height:15px}
+.dim{position:absolute;inset:0;background:rgba(17,17,17,.28)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:14px 24px 30px}
+.grab{width:38px;height:4px;border-radius:2px;background:#E7E7E5;margin:0 auto 18px}
+.amts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 20px}
+.amts span{border:1px solid var(--g3);border-radius:14px;padding:14px 0;text-align:center;font:600 15px Inter}
+.amts span.on{background:#111;color:#fff;border-color:#111}
+.seg2{display:flex;border:1px solid var(--g3);border-radius:14px;overflow:hidden;margin-top:12px}
+.seg2 span{flex:1;text-align:center;padding:11px 0;font:500 14px Inter;color:#6E6E6E}.seg2 span.on{background:#111;color:#fff}
+.give{display:block;text-align:center;background:#111;color:#fff;border-radius:16px;padding:16px 0;font:600 16px Inter}
+.small{font:400 12px/1.5 Inter;color:#A6A6A6;text-align:center;margin-top:12px}
+.tabs4{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center;align-items:center;gap:30px}
+.tabs4 span{font:600 11px Inter;letter-spacing:.32em;color:var(--g2);padding-bottom:9px;border-bottom:1.5px solid transparent}
+.tabs4 span.on{color:var(--ink);border-color:var(--ink)}
+</style></head><body>
+<h1>astarinus.com/bible · Support placement</h1>
+<div class="sub">Three places for a small heart that opens “Support aSTARinUS”, plus the gift sheet they all open. Mockup only, not built.</div>
+<div class="row">
+<script>
+const H=(c)=>`<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="${c||'#111'}" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+const chev='<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const pause='<svg viewBox="0 0 14 14"><rect x="3" y="2" width="2.6" height="10" rx="1" fill="#fff"/><rect x="8.4" y="2" width="2.6" height="10" rx="1" fill="#fff"/></svg>';
+const eq=(hs)=>'<div class="eq">'+hs.map(h=>`<b style="height:${h}px"></b>`).join('')+'</div>';
+const topBar=(right)=>`<div class="island"></div><div class="top"><span class="mark">a<b>STAR</b>inUS <i>Bible</i></span><span class="chap">Matthew 5 ${chev}</span>${right}</div>`;
+const sound=(extra)=>`<div class="sound">${eq([6,12,17,9,14,7,11])}<div class="t"><div class="lab">Soundtrack · playing</div><div>aSTARinUS soundtrack</div></div>${extra||''}<div class="pp">${pause}</div></div>`;
+const tabs=(on)=>`<div class="tabs">${['Scroll','Listen','Set up'].map(t=>`<span class="${t===on?'on':''}">${t.toUpperCase()}</span>`).join('')}</div>`;
+const verse=`<div class="prog"><i></i></div><div class="meta"><span class="lab g">Card 1 of 32</span><span class="lab g">Swipe up</span></div>
+<div class="verse"><sup>1</sup>And seeing the multitudes, he went up into a mountain: and when he was set, his disciples came unto him: <sup>2</sup>And he opened his mouth, and taught them, saying,<div style="margin-top:26px"><span class="lab">Matthew 5:1–2</span></div></div>`;
+const ph=(cap,inner)=>document.write(`<div class="col"><div class="phone"><div class="scr">${inner}</div></div><div class="cap">${cap}</div></div>`);
+// A: heart in the top corner
+ph('A · Heart, top corner',`${topBar(`<span class="heart pulse">${H()}</span>`)}${verse}
+<div class="hint"><span class="lab g" style="font-size:9.5px">Next · verses 3–5 ↑</span></div>${sound()}${tabs('Scroll')}`);
+// B: heart beside the tabs
+ph('B · Heart beside the tabs',`${topBar('<span class="lab g">KJV</span>')}${verse}
+<div class="hint"><span class="lab g" style="font-size:9.5px">Next · verses 3–5 ↑</span></div>${sound()}
+<div class="tabs4">${['Scroll','Listen','Set up'].map(t=>`<span class="${t==='Scroll'?'on':''}">${t.toUpperCase()}</span>`).join('')}<span class="heart dark" style="width:36px;height:36px;margin-left:-6px;margin-top:-8px">${H('#fff')}</span></div>`);
+// C: end of chapter card
+ph('C · End of the chapter',`${topBar('<span class="lab g">KJV</span>')}<div class="prog"><i style="width:100%"></i></div><div class="meta"><span class="lab g">Card 32 of 32</span><span class="lab g">End of chapter</span></div>
+<div class="sect" style="top:190px"><span class="lab">Matthew 5 · finished</span><div style="font:800 40px/1.05 Inter;letter-spacing:-.035em;margin-top:12px">Well done.</div></div>
+<div class="gcard"><span class="heart">${H()}</span><div style="font:600 18px Inter;margin-top:16px">Keep aSTARinUS free</div><p>The Bible, the voices and the soundtrack are free for everyone. A small gift helps keep it that way.</p><span class="gbtn">${H('#fff')} Give a gift</span><div style="margin-top:14px"><span class="lab g" style="font-size:9.5px">Not now</span></div></div>
+<div class="mid" style="top:640px"><span style="display:inline-block;border:1px solid #111;border-radius:999px;padding:12px 18px;font:600 14px Inter">Next · Matthew 6 ›</span></div>
+${tabs('Scroll')}`);
+// Sheet
+ph('The gift sheet (all three)',`${topBar('<span class="lab g">KJV</span>')}${verse}<div class="dim"></div>
+<div class="sheet"><div class="grab"></div><span class="heart dark">${H('#fff')}</span>
+<div style="font:800 30px/1.1 Inter;letter-spacing:-.03em;margin-top:16px">Support aSTARinUS</div>
+<div style="font:400 15px/1.5 Inter;color:#6E6E6E;margin-top:8px">Free for everyone, no account needed. Gifts keep the Bible, voices and soundtrack going.</div>
+<div class="seg2"><span class="on">Once</span><span>Monthly</span></div>
+<div class="amts"><span>$5</span><span class="on">$10</span><span>$25</span><span>Other</span></div>
+<span class="give">Give $10</span>
+<div class="small">Secure payment by Stripe · RADARLADE Solutions</div></div>`);
+</script>
+</div>
+</body></html>

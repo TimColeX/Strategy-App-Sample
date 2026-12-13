@@ -54,7 +54,7 @@ a { color: inherit; }
 .bs-subl { position: relative; font: 400 16px Inter, sans-serif; color: var(--g1); font-variant-numeric: tabular-nums; }
 .bs-now { min-height: 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .bs-now p { font: italic 400 19px/1.45 "Source Serif 4", Georgia, serif; max-width: 30ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bs-hint { text-align: center; }
+.bs-hint { position: relative; text-align: center; max-width: 72%; line-height: 1.6; }
 
 /* Set up */
 .bs-setup { flex: 1; overflow-y: auto; padding: 18px 24px 24px; display: flex; flex-direction: column; }

@@ -349,10 +349,11 @@ function Listen({ title, verses, here, time, rec, onTap }: {
         <svg className="bs-ring" viewBox="0 0 300 300" aria-hidden>
           <circle cx="150" cy="150" r={R} fill="none" stroke="var(--g3)" strokeWidth="1.5" />
           <g className={`bs-spin ${here && !here.paused ? "go" : ""}`}>
-            <circle cx="150" cy="150" r={R} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round"
-              strokeDasharray={`${Math.max(progress * C, here ? 2 : 0)} ${C}`} transform="rotate(-90 150 150)" style={{ transition: "stroke-dasharray .25s linear" }} />
+            {here && <circle cx="150" cy="150" r={R} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round"
+              strokeDasharray={`${Math.max(progress * C, here ? 2 : 0)} ${C}`} transform="rotate(-90 150 150)" style={{ transition: "stroke-dasharray .25s linear" }} />}
           </g>
         </svg>
+        <span className="bs-lab bs-g bs-hint">{hint}</span>
         <span className="bs-big">Listen</span>
         <span className="bs-subl">{sub}</span>
       </button>
@@ -360,7 +361,6 @@ function Listen({ title, verses, here, time, rec, onTap }: {
         <span className="bs-lab bs-g">{now ? "Now reading" : here ? title : " "}</span>
         {now && <p>“{plain(now.text)}”</p>}
       </div>
-      <span className="bs-lab bs-g bs-hint">{hint}</span>
     </div>
   );
 }

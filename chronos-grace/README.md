@@ -150,7 +150,7 @@ Only the Bible, in white, grey and black, with the aSTARinUS soundtrack softly u
 - **Under each verse:** Highlight, Share, Support.
   - Highlight marks the card's verses in grey, kept on the phone (`astarinus-bible:highlights`, keys `book:chapter:verse`).
   - Share uses the phone's share menu (or copies) with the verse text and a link `astarinus.com/bible/?ref=John%203%3A16` that opens at that verse.
-  - Support opens a gift sheet: Once (5/10/25 or another amount) or Monthly (3/5/10), using the app's Stripe links (`lib/monetization`), plus "Manage a monthly gift".
+  - Support opens a gift sheet: Monthly (3/5/10, chosen first, as in the app) or Once (5/10/25 or another amount), using the app's Stripe links (`lib/monetization`), plus "Manage a monthly gift".
 - Long cards shrink to fit at the larger text sizes (never below 14px).
 - **Reading counted** like the app's: a chapter is read once its last card has been on screen 4 seconds, or heard when its recording finishes (`markChapter` in `lib/bibleProgress`, the same on-phone record the app uses, so the same browser shares one record; the iPhone Home Screen app keeps its own). The chapter grid shows a dot on read chapters and a done/total count; the book list shows counts (✓ when finished); Set up shows the % of the Bible.
 - The app's Bible tab links here in small print at the end of each chapter (Scroll's last card and the end of Read): "Just the Bible, nothing else: astarinus.com/bible" (`components/bible/BibleSiteLink.tsx`), opening at the same chapter and translation (`?ref=John%203&t=kjv`).

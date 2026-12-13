@@ -469,7 +469,7 @@ function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: n
 // --- Support aSTARinUS --------------------------------------------------------------
 
 function GiftSheet({ onClose }: { onClose: () => void }) {
-  const [monthly, setMonthly] = useState(false);
+  const [monthly, setMonthly] = useState(true); // as in the app: Monthly first and chosen
   const [amt, setAmt] = useState<number | "other">(10);
   const amounts: number[] = monthly ? [...MONTHLY_AMOUNTS] : [...TIP_AMOUNTS];
   const pick = amounts.includes(amt as number) || (!monthly && amt === "other") ? amt : monthly ? 5 : 10;
@@ -490,8 +490,8 @@ function GiftSheet({ onClose }: { onClose: () => void }) {
         <h2 className="bs-gift-h">Support aSTARinUS</h2>
         <p className="bs-gift-p">Free for everyone, no account needed. Gifts keep the Bible, the voices and the soundtrack going.</p>
         <div className="bs-seg">
-          <button className={!monthly ? "on" : ""} aria-pressed={!monthly} onClick={() => setMonthly(false)}>Once</button>
           <button className={monthly ? "on" : ""} aria-pressed={monthly} onClick={() => setMonthly(true)}>Monthly</button>
+          <button className={!monthly ? "on" : ""} aria-pressed={!monthly} onClick={() => setMonthly(false)}>Once</button>
         </div>
         <div className="bs-amts">
           {amounts.map((a) => <button key={a} className={pick === a ? "on" : ""} aria-pressed={pick === a} onClick={() => setAmt(a)}>${a}</button>)}

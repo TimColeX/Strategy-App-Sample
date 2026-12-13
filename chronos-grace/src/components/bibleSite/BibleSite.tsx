@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "../../data/books";
-import { bookName, chapterCount, chapterNarrators, loadChapter, plain, segments, TRANSLATIONS, type ChapterNarrators, type Translation, type Verse } from "../../lib/bible";
+import { bookName, chapterCount, chapterNarrators, loadChapter, parseRef, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Translation, type Verse } from "../../lib/bible";
 import { chapterTime, pauseBible, playBible, readChapterHuman } from "../../lib/bibleHumanAudio";
 import { cardFontSize, cardFor, makeCards } from "../../lib/scrollCards";
 import { ambient } from "../../lib/ambient";
 import { useAmbient } from "../../lib/useAmbient";
 import { setVoiceGender, useVoiceGender } from "../../lib/voice";
+import { COMPANY, MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink } from "../../lib/monetization";
 
 /**
  * astarinus.com/bible/: only the Bible. Three screens (Scroll, Listen, Set up) in white,
@@ -20,7 +21,25 @@ const KEY = "astarinus-bible:place";
 const START: Saved = { t: "kjv", b: 43, c: 1, card: 0, size: 1 };
 const SIZES = [0.86, 1, 1.18];
 
+/** A shared link (?ref=John 3:16) opens at that verse; the address is then tidied. */
+function sharedRef(): { b: number; c: number; v?: number } | null {
+  const q = new URLSearchParams(location.search).get("ref");
+  if (!q) return null;
+  history.replaceState(null, "", location.pathname + location.hash);
+  return parseRef(q);
+}
+const shared = sharedRef();
+
+const HL_KEY = "astarinus-bible:highlights";
+function loadHighlights(): Set<string> {
+  try { const v = JSON.parse(localStorage.getItem(HL_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); }
+}
+
 function load(): Saved {
+  if (shared) return { ...loadSaved(), b: shared.b, c: shared.c, card: 0 };
+  return loadSaved();
+}
+function loadSaved(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (v && TRANSLATIONS[v.t as Translation] && v.b >= 1 && v.b <= 66 && v.c >= 1 && v.c <= chapterCount(v.b)) return { ...START, ...v };
@@ -46,6 +65,9 @@ export function BibleSite() {
   const [time, setTime] = useState({ at: 0, total: 0 });
   const stopRef = useRef<(() => void) | null>(null);
   const [note, setNote] = useState("");
+  const [pending, setPending] = useState<number | null>(shared?.v ?? null);
+  const [hl, setHl] = useState<Set<string>>(loadHighlights);
+  const [gift, setGift] = useState(false);
 
   const update = useCallback((patch: Partial<Saved>) => setS((cur) => { const n = { ...cur, ...patch }; save(n); return n; }), []);
 
@@ -58,6 +80,29 @@ export function BibleSite() {
   }, [s.t, s.b, s.c]);
 
   const cards = useMemo(() => (verses ? makeCards(verses) : []), [verses]);
+  const pendingCard = pending && cards.length ? Math.max(0, cardFor(cards, pending)) : null;
+  useEffect(() => { if (pendingCard !== null) { update({ card: pendingCard }); setPending(null); } }, [pendingCard, update]);
+
+  function toggleHighlight(vs: number[]) {
+    setHl((cur) => {
+      const keys = vs.map((v) => `${s.b}:${s.c}:${v}`);
+      const all = keys.every((k) => cur.has(k));
+      const n = new Set(cur);
+      keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
+      try { localStorage.setItem(HL_KEY, JSON.stringify([...n])); } catch { /* private mode */ }
+      return n;
+    });
+  }
+  async function share(k: ReturnType<typeof makeCards>[number]) {
+    const ref = refLabel(s.b, s.c, k.from, k.to);
+    const text = `“${k.verses.map((v) => plain(v.text)).join(" ")}” ${ref} (${TRANSLATIONS[s.t].short})`;
+    const url = `https://astarinus.com/bible/?ref=${encodeURIComponent(ref)}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: ref, text, url }); return; }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setNote("Copied. Paste it anywhere to share.");
+    } catch { /* closed the share menu */ }
+  }
 
   // How far through the chapter, four times a second while it's being read.
   useEffect(() => {
@@ -134,7 +179,8 @@ export function BibleSite() {
 
       <main className="bs-main">
         {tab === "scroll" && (
-          <Scroll key={`${s.t}:${s.b}:${s.c}`} cards={cards} failed={failed} size={SIZES[s.size]} start={s.card} follow={follow}
+          <Scroll key={`${s.t}:${s.b}:${s.c}`} cards={cards} failed={failed} size={SIZES[s.size]} start={pendingCard ?? s.card} follow={follow}
+            isLit={(v) => hl.has(`${s.b}:${s.c}:${v}`)} onHighlight={toggleHighlight} onShare={share} onSupport={() => setGift(true)}
             onCard={(card) => update({ card })}
             next={after ? `${bookName(after.b)} ${after.c}` : null} onNext={() => after && goTo(after.b, after.c)}
             sound={sound} listening={!!here && !here.paused} />
@@ -154,6 +200,7 @@ export function BibleSite() {
       </nav>
 
       {note && <div className="bs-note" role="status">{note}</div>}
+      {gift && <GiftSheet onClose={() => setGift(false)} />}
       {picker && <Picker b={s.b} c={s.c} onPick={goTo} onClose={() => setPicker(false)} />}
     </div>
   );
@@ -161,10 +208,12 @@ export function BibleSite() {
 
 // --- Scroll -------------------------------------------------------------------------
 
-function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, sound, listening }: {
+function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, sound, listening, isLit, onHighlight, onShare, onSupport }: {
   cards: ReturnType<typeof makeCards>; failed: boolean; size: number; start: number; follow: number;
   onCard: (i: number) => void; next: string | null; onNext: () => void;
   sound: ReturnType<typeof useAmbient>; listening: boolean;
+  isLit: (v: number) => boolean; onHighlight: (vs: number[]) => void;
+  onShare: (k: ReturnType<typeof makeCards>[number]) => void; onSupport: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [card, setCard] = useState(0);
@@ -178,6 +227,20 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, soun
     box.current.scrollTop = i * box.current.clientHeight;
     setCard(i);
   }, [cards, start]);
+
+  // A long passage in large text: shrink that card's text until the card fits the screen.
+  useLayoutEffect(() => {
+    const fit = () => box.current?.querySelectorAll<HTMLElement>(".bs-card").forEach((card) => {
+      const v = card.querySelector<HTMLElement>(".bs-verse");
+      if (!v) return;
+      v.style.fontSize = v.dataset.size + "px";
+      for (let px = Number(v.dataset.size), n = 0; card.scrollHeight > card.clientHeight + 1 && px > 14 && n < 30; n++) v.style.fontSize = `${(px -= 0.5)}px`;
+    });
+    fit();
+    window.addEventListener("resize", fit);
+    void document.fonts?.ready.then(fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [cards, size]);
 
   useEffect(() => {
     if (follow < 0 || !box.current) return;
@@ -204,15 +267,34 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, soun
         {!failed && !total && <div className="bs-card"><p className="bs-empty">Opening…</p></div>}
         {cards.map((k, i) => (
           <section key={k.from} className="bs-card" aria-label={`Verses ${k.from} to ${k.to}`}>
-            <div className={`bs-verse ${k.verses[0].poetry ? "poetry" : ""}`} style={{ fontSize: `${cardFontSize(k.chars) * 1.06 * size}px` }}>
+            <div className={`bs-verse ${k.verses[0].poetry ? "poetry" : ""}`} data-size={cardFontSize(k.chars) * 1.06 * size} style={{ fontSize: `${cardFontSize(k.chars) * 1.06 * size}px` }}>
               {k.verses.map((v) => (
                 <Fragment key={v.n}>
                   <sup>{v.n}</sup>
-                  {segments(v.text).map((g, j) => (g.italic ? <em key={j}>{g.text}</em> : <Fragment key={j}>{g.text}</Fragment>))}{" "}
+                  <span className={isLit(v.n) ? "bs-hl" : undefined}>{segments(v.text).map((g, j) => (g.italic ? <em key={j}>{g.text}</em> : <Fragment key={j}>{g.text}</Fragment>))}</span>{" "}
                 </Fragment>
               ))}
             </div>
             <span className="bs-lab bs-ref">{k.from === k.to ? `Verse ${k.from}` : `Verses ${k.from}–${k.to}`}</span>
+            {(() => {
+              const lit = k.verses.every((v) => isLit(v.n));
+              return (
+                <div className="bs-acts">
+                  <button className={lit ? "on" : ""} aria-pressed={lit} onClick={() => onHighlight(k.verses.map((v) => v.n))}>
+                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" fill={lit ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                    {lit ? "Highlighted" : "Highlight"}
+                  </button>
+                  <button onClick={() => onShare(k)}>
+                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    Share
+                  </button>
+                  <button onClick={onSupport}>
+                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+                    Support
+                  </button>
+                </div>
+              );
+            })()}
             {i === total - 1 && next && <button className="bs-next" onClick={onNext}>Next · {next} ›</button>}
           </section>
         ))}
@@ -348,6 +430,46 @@ function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: n
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// --- Support aSTARinUS --------------------------------------------------------------
+
+function GiftSheet({ onClose }: { onClose: () => void }) {
+  const [monthly, setMonthly] = useState(false);
+  const [amt, setAmt] = useState<number | "other">(10);
+  const amounts: number[] = monthly ? [...MONTHLY_AMOUNTS] : [...TIP_AMOUNTS];
+  const pick = amounts.includes(amt as number) || (!monthly && amt === "other") ? amt : monthly ? 5 : 10;
+  const href = monthly ? monthlyLink(pick as 3 | 5 | 10) : pick === "other" ? tipLink("custom") : tipLink(pick as 5 | 10 | 25);
+  const portal = portalLink();
+  return (
+    <div className="bs-dim" onClick={onClose}>
+      <div className="bs-gift" role="dialog" aria-label="Support aSTARinUS" onClick={(e) => e.stopPropagation()}>
+        <div className="bs-grab" />
+        <div className="bs-gift-top">
+          <span className="bs-heart">
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+          </span>
+          <button className="bs-x" onClick={onClose} aria-label="Close">
+            <svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </button>
+        </div>
+        <h2 className="bs-gift-h">Support aSTARinUS</h2>
+        <p className="bs-gift-p">Free for everyone, no account needed. Gifts keep the Bible, the voices and the soundtrack going.</p>
+        <div className="bs-seg">
+          <button className={!monthly ? "on" : ""} aria-pressed={!monthly} onClick={() => setMonthly(false)}>Once</button>
+          <button className={monthly ? "on" : ""} aria-pressed={monthly} onClick={() => setMonthly(true)}>Monthly</button>
+        </div>
+        <div className="bs-amts">
+          {amounts.map((a) => <button key={a} className={pick === a ? "on" : ""} aria-pressed={pick === a} onClick={() => setAmt(a)}>${a}</button>)}
+          {!monthly && <button className={pick === "other" ? "on" : ""} aria-pressed={pick === "other"} onClick={() => setAmt("other")}>Other</button>}
+        </div>
+        {href
+          ? <a className="bs-give" href={href} target="_blank" rel="noopener noreferrer">{pick === "other" ? "Choose your amount" : `Give $${pick}${monthly ? " a month" : ""}`}</a>
+          : <p className="bs-gift-p">Gifts aren't connected just now. Thank you for wanting to help.</p>}
+        <p className="bs-small">Secure payment by Stripe · {COMPANY}{monthly && portal ? <> · <a href={portal} target="_blank" rel="noopener noreferrer">Manage a monthly gift</a></> : null}</p>
+      </div>
     </div>
   );
 }

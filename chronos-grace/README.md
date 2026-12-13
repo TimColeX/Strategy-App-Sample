@@ -147,6 +147,11 @@ Only the Bible, in white, grey and black, with the aSTARinUS soundtrack softly u
 - **Scroll:** one card of 1–3 verses at a time (the app's `makeCards`); swipe up for the next; the last card offers the next chapter. Tap the chapter name to choose a book and chapter.
 - **Listen:** the chapter's recording (KJV in the aSTARinUS voices, WEB, BSB), using the app's player (`readChapterHuman`), carrying on through the book. The thin ring fills as the chapter is read and turns slowly while it plays; it stops when paused. The verse being read shows underneath (where the recording has verse timings), and the Scroll cards follow it.
 - **Set up:** translation, text size, reading voice (KJV), and soundtrack on or off (the same `ambient` player as the app, lower under the voice; on iPhone the quieter copy).
+- **Under each verse:** Highlight, Share, Support.
+  - Highlight marks the card's verses in grey, kept on the phone (`astarinus-bible:highlights`, keys `book:chapter:verse`).
+  - Share uses the phone's share menu (or copies) with the verse text and a link `astarinus.com/bible/?ref=John%203%3A16` that opens at that verse.
+  - Support opens a gift sheet: Once (5/10/25 or another amount) or Monthly (3/5/10), using the app's Stripe links (`lib/monetization`), plus "Manage a monthly gift".
+- Long cards shrink to fit at the larger text sizes (never below 14px).
 - The app's service worker never answers `/bible/` with the app's page (`navigateFallbackDenylist`); Bible text is fetched from `/bible/<translation>/<book>.json` at the site root.
 
 ### Ambient sound

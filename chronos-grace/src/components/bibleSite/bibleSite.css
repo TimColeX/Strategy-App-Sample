@@ -88,12 +88,21 @@ a { color: inherit; }
 .bs-x { width: 40px; height: 40px; display: grid; place-items: center; margin-right: -10px; }
 .bs-x svg { width: 16px; height: 16px; }
 .bs-books { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--sab) + 24px); display: flex; flex-direction: column; }
-.bs-books button { text-align: left; padding: 14px 0; border-bottom: 1px solid var(--g3); font: 500 17px Inter, sans-serif; }
+.bs-books button { display: flex; justify-content: space-between; align-items: baseline; text-align: left; padding: 14px 0; border-bottom: 1px solid var(--g3); font: 500 17px Inter, sans-serif; }
 .bs-books button.cur { font-weight: 800; }
 .bs-testament { padding: 22px 0 6px; }
 .bs-chapters { flex: 1; overflow-y: auto; padding: 8px 24px calc(var(--sab) + 24px); }
 .bs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .bs-grid button { aspect-ratio: 1; border: 1px solid var(--g3); border-radius: 12px; font: 500 16px Inter, sans-serif; }
+.bs-grid button { position: relative; }
+/* A read chapter: a small dot in the corner. */
+.bs-grid button.read::after { content: ""; position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+.bs-grid button.read { background: var(--g4); }
+.bs-grid button.on::after { background: var(--on); }
+.bs-count { font: 500 13px Inter, sans-serif; color: var(--g2); font-variant-numeric: tabular-nums; }
+.bs-bookhead { display: flex; justify-content: space-between; align-items: baseline; }
+.bs-journey { font: 400 15px Inter, sans-serif; color: var(--g1); }
+.bs-journey b { color: var(--ink); font-weight: 700; font-size: 17px; }
 .bs-grid button.on { background: var(--ink); color: var(--on); border-color: var(--ink); }
 
 /* Highlight · Share · Support, under each card */

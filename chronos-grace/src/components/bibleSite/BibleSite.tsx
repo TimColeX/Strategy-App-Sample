@@ -3,6 +3,7 @@ import { BOOKS } from "../../data/books";
 import { bookName, chapterCount, chapterNarrators, loadChapter, parseRef, plain, refLabel, segments, TRANSLATIONS, type ChapterNarrators, type Translation, type Verse } from "../../lib/bible";
 import { chapterTime, pauseBible, playBible, readChapterHuman } from "../../lib/bibleHumanAudio";
 import { cardFontSize, cardFor, makeCards } from "../../lib/scrollCards";
+import { bookProgress, formatPercent, markChapter, summary, useProgress } from "../../lib/bibleProgress";
 import { ambient } from "../../lib/ambient";
 import { useAmbient } from "../../lib/useAmbient";
 import { setVoiceGender, useVoiceGender } from "../../lib/voice";
@@ -81,6 +82,7 @@ export function BibleSite() {
 
   const update = useCallback((patch: Partial<Saved>) => setS((cur) => { const n = { ...cur, ...patch }; save(n); return n; }), []);
 
+
   useEffect(() => {
     let alive = true;
     setVerses(null); setFailed(false); setRec(undefined);
@@ -90,6 +92,16 @@ export function BibleSite() {
   }, [s.t, s.b, s.c]);
 
   const cards = useMemo(() => (verses ? makeCards(verses) : []), [verses]);
+
+  // Reading counts like the app's: a chapter is read once its last card has been on screen a few seconds,
+  // or heard once its recording finishes. Kept in the same on-phone record the app uses (lib/bibleProgress).
+  const done = useProgress();
+  const total = cards.length;
+  useEffect(() => {
+    if (!total || s.card < total - 1 || done[`${s.b}:${s.c}`]?.r) return;
+    const t = setTimeout(() => markChapter(s.b, s.c, "read"), 4000);
+    return () => clearTimeout(t);
+  }, [s.card, total, s.b, s.c, done]);
   const pendingCard = pending && cards.length ? Math.max(0, cardFor(cards, pending)) : null;
   useEffect(() => { if (pendingCard !== null) { update({ card: pendingCard }); setPending(null); } }, [pendingCard, update]);
 
@@ -142,6 +154,7 @@ export function BibleSite() {
       title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => setReading((cur) => (cur ? { ...cur, verse: n } : cur)),
       onDone: () => {
+        markChapter(at.b, at.c, "listened");
         if (after && upNext) { update({ b: after.b, c: after.c, card: 0 }); play(after, upNext, true); }
         else end();
       },
@@ -191,7 +204,7 @@ export function BibleSite() {
         {tab === "scroll" && (
           <Scroll key={`${s.t}:${s.b}:${s.c}`} cards={cards} failed={failed} size={SIZES[s.size]} start={pendingCard ?? s.card} follow={follow}
             isLit={(v) => hl.has(`${s.b}:${s.c}:${v}`)} onHighlight={toggleHighlight} onShare={share} onSupport={() => setGift(true)}
-            onCard={(card) => update({ card })}
+            onCard={(card) => update({ card })} chapterDone={!!done[`${s.b}:${s.c}`]}
             next={after ? `${bookName(after.b)} ${after.c}` : null} onNext={() => after && goTo(after.b, after.c)}
           />
         )}
@@ -218,7 +231,8 @@ export function BibleSite() {
 
 // --- Scroll -------------------------------------------------------------------------
 
-function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, isLit, onHighlight, onShare, onSupport }: {
+function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chapterDone, isLit, onHighlight, onShare, onSupport }: {
+  chapterDone: boolean;
   cards: ReturnType<typeof makeCards>; failed: boolean; size: number; start: number; follow: number;
   onCard: (i: number) => void; next: string | null; onNext: () => void;
   isLit: (v: number) => boolean; onHighlight: (vs: number[]) => void;
@@ -269,7 +283,7 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, isLi
       <div className="bs-prog"><i style={{ width: total ? `${((card + 1) / total) * 100}%` : 0 }} /></div>
       <div className="bs-meta">
         <span className="bs-lab bs-g">{total ? `Card ${card + 1} of ${total}` : " "}</span>
-        <span className="bs-lab bs-g">{card < total - 1 ? "Swipe up" : " "}</span>
+        <span className="bs-lab bs-g">{card < total - 1 ? "Swipe up" : chapterDone ? "Read ✓" : " "}</span>
       </div>
       <div className="bs-cards" ref={box} onScroll={onScroll}>
         {failed && <div className="bs-card"><p className="bs-empty">This chapter couldn't load. Check your connection and try again.</p></div>}
@@ -353,6 +367,17 @@ function Listen({ title, verses, here, time, rec, onTap }: {
 
 // --- Set up -------------------------------------------------------------------------
 
+function Journey() {
+  const done = useProgress();
+  const j = summary(done);
+  return (
+    <>
+      <span className="bs-lab bs-g">Your reading</span>
+      <p className="bs-journey"><b>{formatPercent(j.percent)}</b> of the Bible · {j.chapters} {j.chapters === 1 ? "chapter" : "chapters"}</p>
+    </>
+  );
+}
+
 function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => void; sound: ReturnType<typeof useAmbient> }) {
   const voice = useVoiceGender();
   return (
@@ -395,6 +420,7 @@ function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => 
           </button>
         ))}
       </div>
+      <Journey />
       <p className="bs-foot">Your place and choices are kept on this phone. <a href="/">Open the full aSTARinUS app ›</a></p>
     </div>
   );
@@ -405,6 +431,7 @@ function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => 
 function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: number, c: number) => void; onClose: () => void }) {
   const [book, setBook] = useState<number | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const done = useProgress();
   useEffect(() => { list.current?.querySelector<HTMLElement>(".cur")?.scrollIntoView({ block: "center" }); }, []);
   return (
     <div className="bs-sheet" role="dialog" aria-label="Choose a chapter">
@@ -416,10 +443,10 @@ function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: n
       </div>
       {book ? (
         <div key="chapters" className="bs-chapters">
-          <h2 className="bs-h1">{bookName(book)}</h2>
+          <div className="bs-bookhead"><h2 className="bs-h1">{bookName(book)}</h2><span className="bs-count">{bookProgress(book, done).done}/{chapterCount(book)}</span></div>
           <div className="bs-grid">
             {Array.from({ length: chapterCount(book) }, (_, i) => i + 1).map((n) => (
-              <button key={n} className={book === b && n === c ? "on" : ""} onClick={() => onPick(book, n)}>{n}</button>
+              <button key={n} className={`${book === b && n === c ? "on" : ""} ${done[`${book}:${n}`] ? "read" : ""}`} aria-label={done[`${book}:${n}`] ? `${n}, read` : String(n)} onClick={() => onPick(book, n)}>{n}</button>
             ))}
           </div>
         </div>
@@ -428,7 +455,9 @@ function Picker({ b, c, onPick, onClose }: { b: number; c: number; onPick: (b: n
           {BOOKS.map(([name], i) => (
             <Fragment key={name}>
               {(i === 0 || i === 39) && <span className="bs-lab bs-g bs-testament">{i === 0 ? "Old Testament" : "New Testament"}</span>}
-              <button className={i + 1 === b ? "cur" : ""} onClick={() => (chapterCount(i + 1) === 1 ? onPick(i + 1, 1) : setBook(i + 1))}>{name}</button>
+              <button className={i + 1 === b ? "cur" : ""} onClick={() => (chapterCount(i + 1) === 1 ? onPick(i + 1, 1) : setBook(i + 1))}>
+                {name}{(() => { const p = bookProgress(i + 1, done); return p.done ? <span className="bs-count">{p.done === p.total ? "✓" : `${p.done}/${p.total}`}</span> : null; })()}
+              </button>
             </Fragment>
           ))}
         </div>

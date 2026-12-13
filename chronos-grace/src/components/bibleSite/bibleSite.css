@@ -1,8 +1,10 @@
 /* astarinus.com/bible/: white, grey and black only. Its own small stylesheet (no Tailwind). */
 :root {
-  --bg: #FFFFFF; --ink: #111111; --g1: #6E6E6E; --g2: #A6A6A6; --g3: #E7E7E5; --g4: #F4F4F2;
+  --bg: #FFFFFF; --ink: #111111; --g1: #6E6E6E; --g2: #A6A6A6; --g3: #E7E7E5; --g4: #F4F4F2; --on: #FFFFFF; --hl: #ECECE9;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
+/* Night: the same page reversed — white type on black. */
+:root[data-theme="night"] { --bg: #000000; --ink: #F2F2F0; --g1: #9A9A9A; --g2: #6A6A6A; --g3: #2A2A2A; --g4: #161616; --on: #000000; --hl: #333331; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; }
 body { background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; overscroll-behavior: none; }
@@ -61,7 +63,7 @@ a { color: inherit; }
 .bs-setup > .bs-lab { margin-top: 4px; }
 .bs-seg { display: flex; border: 1px solid var(--g3); border-radius: 14px; overflow: hidden; margin: 12px 0 24px; }
 .bs-seg button { flex: 1; padding: 13px 0; font: 500 14px Inter, sans-serif; color: var(--g1); }
-.bs-seg button.on { background: var(--ink); color: #fff; }
+.bs-seg button.on { background: var(--ink); color: var(--on); }
 .bs-list { margin: 4px 0 18px; }
 .bs-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--g3); text-align: left; }
 .bs-row:disabled { opacity: .4; }
@@ -78,7 +80,7 @@ a { color: inherit; }
 .bs-tabs button.on { color: var(--ink); border-color: var(--ink); }
 
 /* Note */
-.bs-note { position: absolute; left: 20px; right: 20px; bottom: calc(var(--sab) + 70px); background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 16px; font-size: 14px; text-align: center; }
+.bs-note { position: absolute; left: 20px; right: 20px; bottom: calc(var(--sab) + 70px); background: var(--ink); color: var(--on); border-radius: 14px; padding: 12px 16px; font-size: 14px; text-align: center; }
 
 /* Choose a chapter */
 .bs-sheet { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; z-index: 10; }
@@ -92,29 +94,29 @@ a { color: inherit; }
 .bs-chapters { flex: 1; overflow-y: auto; padding: 8px 24px calc(var(--sab) + 24px); }
 .bs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .bs-grid button { aspect-ratio: 1; border: 1px solid var(--g3); border-radius: 12px; font: 500 16px Inter, sans-serif; }
-.bs-grid button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.bs-grid button.on { background: var(--ink); color: var(--on); border-color: var(--ink); }
 
 /* Highlight · Share · Support, under each card */
-.bs-hl { background: #ECECE9; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .05em; }
+.bs-hl { background: var(--hl); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .05em; }
 .bs-acts { display: flex; gap: 8px; width: 100%; max-width: 30rem; align-self: center; flex-shrink: 0; }
 .bs-acts button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--g3); border-radius: 999px; padding: 10px 0; font: 500 13.5px Inter, sans-serif; white-space: nowrap; }
 .bs-acts button svg { width: 16px; height: 16px; flex: none; }
 .bs-acts button.on { border-color: var(--ink); }
 
 /* Support sheet */
-.bs-dim { position: absolute; inset: 0; z-index: 20; background: rgba(17, 17, 17, .28); display: flex; align-items: flex-end; }
+.bs-dim { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; }
 .bs-gift { width: 100%; background: var(--bg); border-radius: 28px 28px 0 0; padding: 12px 24px calc(var(--sab) + 26px); }
 .bs-grab { width: 38px; height: 4px; border-radius: 2px; background: var(--g3); margin: 0 auto 14px; }
 .bs-gift-top { display: flex; align-items: center; justify-content: space-between; }
-.bs-heart { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.bs-heart { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--on); display: grid; place-items: center; }
 .bs-heart svg { width: 17px; height: 17px; }
 .bs-gift-h { font: 800 30px/1.1 Inter, sans-serif; letter-spacing: -.03em; margin-top: 16px; }
 .bs-gift-p { font: 400 15px/1.5 Inter, sans-serif; color: var(--g1); margin-top: 8px; }
 .bs-gift .bs-seg { margin: 18px 0 10px; }
 .bs-amts { display: flex; gap: 8px; margin-bottom: 18px; }
 .bs-amts button { flex: 1; border: 1px solid var(--g3); border-radius: 14px; padding: 14px 0; font: 600 15px Inter, sans-serif; }
-.bs-amts button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-.bs-give { display: block; text-align: center; background: var(--ink); color: #fff; border-radius: 16px; padding: 16px 0; font: 600 16px Inter, sans-serif; text-decoration: none; }
+.bs-amts button.on { background: var(--ink); color: var(--on); border-color: var(--ink); }
+.bs-give { display: block; text-align: center; background: var(--ink); color: var(--on); border-radius: 16px; padding: 16px 0; font: 600 16px Inter, sans-serif; text-decoration: none; }
 .bs-small { font: 400 12px/1.5 Inter, sans-serif; color: var(--g2); text-align: center; margin-top: 12px; }
 .bs-small a { color: var(--g1); }
 

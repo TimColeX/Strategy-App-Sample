@@ -15,7 +15,7 @@ import { COMPANY, MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink
  */
 type Tab = "scroll" | "listen" | "setup";
 type Size = 0 | 1 | 2;
-interface Saved { t: Translation; b: number; c: number; card: number; size: Size }
+interface Saved { t: Translation; b: number; c: number; card: number; size: Size; night?: boolean }
 
 const KEY = "astarinus-bible:place";
 const START: Saved = { t: "kjv", b: 43, c: 1, card: 0, size: 1 };
@@ -61,6 +61,13 @@ export function BibleSite() {
   const [failed, setFailed] = useState(false);
   const [picker, setPicker] = useState(false);
   const sound = useAmbient();
+  // Day (white) or Night (black): the colour tokens swap in bibleSite.css; the phone's bar colour follows.
+  useEffect(() => {
+    const theme = s.night ? "night" : "day";
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", s.night ? "#000000" : "#FFFFFF");
+    try { localStorage.setItem("astarinus-bible:theme", theme); } catch { /* private mode */ }
+  }, [s.night]);
 
   // Listening: which chapter is playing, the verse being read, paused or not, and how far through.
   const [rec, setRec] = useState<ChapterNarrators | null | undefined>(undefined);
@@ -361,6 +368,12 @@ function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => 
       <div className="bs-seg">
         {([0, 1, 2] as Size[]).map((z) => (
           <button key={z} className={s.size === z ? "on" : ""} aria-pressed={s.size === z} aria-label={["Smaller", "Normal", "Larger"][z]} style={{ fontSize: [13, 16, 20][z] }} onClick={() => update({ size: z })}>A</button>
+        ))}
+      </div>
+      <span className="bs-lab bs-g">Colours</span>
+      <div className="bs-seg">
+        {([false, true] as const).map((n) => (
+          <button key={String(n)} className={!!s.night === n ? "on" : ""} aria-pressed={!!s.night === n} onClick={() => update({ night: n })}>{n ? "Night" : "Day"}</button>
         ))}
       </div>
       {s.t === "kjv" && (

@@ -62,7 +62,7 @@ a { color: inherit; }
 .bs-setup > * { flex-shrink: 0; }
 .bs-setup > .bs-lab { margin-top: 4px; }
 .bs-seg { display: flex; border: 1px solid var(--g3); border-radius: 14px; overflow: hidden; margin: 12px 0 24px; }
-.bs-seg button { flex: 1; padding: 13px 0; font: 500 14px Inter, sans-serif; color: var(--g1); }
+.bs-seg button { flex: 1; height: 46px; display: grid; place-items: center; line-height: 1; font: 500 14px/1 Inter, sans-serif; color: var(--g1); }
 .bs-seg button.on { background: var(--ink); color: var(--on); }
 .bs-list { margin: 4px 0 18px; }
 .bs-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--g3); text-align: left; }

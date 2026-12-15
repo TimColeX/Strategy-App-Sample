@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;font-family:Inter,sans-serif;color:#111}
+#stage{width:540px;height:960px;position:relative;overflow:hidden;background:#fff}
+.top{position:absolute;top:54px;left:0;right:0;text-align:center}
+.lab{font:600 11px Inter;letter-spacing:.3em;text-transform:uppercase;color:#A6A6A6}
+#count{font:800 64px/1 Inter;letter-spacing:-.04em;margin-top:10px}
+#unit{font:500 15px Inter;color:#6E6E6E;margin-top:6px}
+svg{position:absolute;left:0;top:190px;width:540px;height:540px}
+.bot{position:absolute;bottom:70px;left:40px;right:40px;text-align:center}
+#phase{font:800 30px/1.1 Inter;letter-spacing:-.03em}
+#note{font:400 16px/1.45 Inter;color:#6E6E6E;margin-top:10px;min-height:46px}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:22px}.dots i{width:7px;height:7px;border-radius:50%;background:#E7E7E5}.dots i.on{background:#111}
+</style></head><body><div id="stage">
+<div class="top"><div class="lab">Chapters read</div><div id="count">0</div><div id="unit">aSTARinUS Bible</div></div>
+<svg viewBox="0 0 540 540" id="svg"></svg>
+<div class="bot"><div id="phase"></div><div id="note"></div><div class="dots" id="dots"></div></div>
+</div>
+<script>
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mix=(a,b,t)=>{a=hex(a);b=hex(b);return `rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],t))).join(',')})`};
+const COLS=[['#EFEFED','#B9B9B4'],['#FCF2D2','#E2C585'],['#FCE29C','#DFA43A'],['#FFE18A','#E68F22']];
+function col(level,k){const i=Math.min(2,Math.floor(level)),f=level-i;return mix(COLS[i][k],COLS[i+1][k],f)}
+function starPts(cx,cy,R,r,sx,sy){let p=[];for(let i=0;i<10;i++){const a=(-90+i*36)*Math.PI/180,rr=i%2?r:R;p.push(`${cx+rr*Math.cos(a)*sx},${cy+rr*Math.sin(a)*sy}`)}return p.join(' ')}
+// timeline keyframes: [time, level, count, mood(-1..1 mouth curve), open(0..1), hop height, hop period]
+const PH=[
+ {t:0,  name:'Asleep',  note:'Before you start, it sleeps — slow breaths, eyes closed.'},
+ {t:3.2,name:'Waking',  note:'Your first chapters wake it: eyes open, a blink, a small smile and little hops.'},
+ {t:9.5,name:'Glad',    note:'Around 100 chapters it turns honey gold, smiles wider and bounces higher.'},
+ {t:16, name:'Shining', note:'500+ chapters: full gold, a big open smile, rosy cheeks and sparkles.'},
+ {t:22, name:'Missed you',note:'A few days without reading: it fades a little, droops and looks a little sad — but never goes back to sleep.'},
+ {t:26.5,name:'Welcome back',note:'Read a chapter and it lights up again with a happy jump.'},
+];
+const KF=[ // time, level, count, mood, open, hopH, hopT, cheek
+ [0,0,0,0,0,0,1],[3,0,0,0,0,0,1],[4.2,.9,10,.35,0,4,1.2],[9,1,12,.45,0,6,1.2],
+ [10.5,2,100,.75,0,14,.95],[15,2,110,.8,0,14,.95],[16.6,3,500,1,1,26,.8],[21.5,3,512,1,1,26,.8],
+ [24,1.6,512,-.7,0,0,1.6],[26.3,1.6,512,-.7,0,0,1.6],[27.3,3,513,1,1,34,.8],[31,3,513,1,1,26,.8]];
+function at(t){let i=0;while(i<KF.length-2&&KF[i+1][0]<=t)i++;const a=KF[i],b=KF[i+1],f=ease(clamp((t-a[0])/(b[0]-a[0])));return a.map((v,k)=>k?lerp(v,b[k],f):t)}
+const BLINKS=[4.6,7.4,12.2,14.4,18.4,20.6,28.6,30.2];
+function draw(t){
+  const [,level,count,mood,open,hopH,hopT]=at(t);
+  const asleep=t<3.6, sad=t>22.3&&t<26.8;
+  const phase=PH.filter(p=>p.t<=t).pop();
+  document.getElementById('count').textContent=Math.round(count);
+  document.getElementById('phase').textContent=phase.name;document.getElementById('note').textContent=phase.note;
+  document.getElementById('dots').innerHTML=PH.map(p=>`<i class="${p===phase?'on':''}"></i>`).join('');
+  // bounce
+  const ph=((t%hopT)/hopT); let y=0,sx=1,sy=1;
+  if(hopH>0.5){const h=Math.sin(Math.PI*ph); y=-hopH*h; if(ph<.12||ph>.88){const q=1-Math.min(ph,1-ph)/.12; sx=1+.07*q*hopH/26; sy=1-.08*q*hopH/26}}
+  const breathe=asleep?Math.sin(t*1.8)*.025:0; sy+=breathe; sx-=breathe*.5;
+  if(sad){sy*=.96;sx*=1.03}
+  const cx=270,base=330, cy=base+y-(asleep?0:0);
+  const light=col(level,0),dark=col(level,1);
+  const satMix=sad?.35:0; const L=mix(light.startsWith('rgb')?'#000000':light,'#000000',0); // placeholder
+  let s='';
+  // shadow
+  const sh=1+y/120; s+=`<ellipse cx="${cx}" cy="${base+182}" rx="${110*sh}" ry="${12*sh}" fill="#000" opacity="${.13*sh}"/>`;
+  // sparkles
+  if(level>2.5&&!sad){const o=clamp((level-2.5)*2);for(const [dx,dy,r,ph2] of [[-150,-120,14,0],[150,-90,18,.5],[-120,40,10,.25],[135,70,11,.75]]){const tw=.5+.5*Math.sin((t+ph2*3)*4);const X=cx+dx,Y=cy+dy;s+=`<path transform="translate(${X} ${Y}) scale(${(.6+.5*tw)*o})" d="M0 ${-r} Q${r*.18} ${-r*.18} ${r} 0 Q${r*.18} ${r*.18} 0 ${r} Q${-r*.18} ${r*.18} ${-r} 0 Q${-r*.18} ${-r*.18} 0 ${-r}Z" fill="#F5B041" opacity="${.5+.5*tw}"/>`}}
+  // zzz
+  if(asleep){for(let k=0;k<3;k++){const p=((t*.45+k/3)%1);s+=`<text x="${cx+70+p*60}" y="${cy-110-p*80}" font-family="Inter" font-weight="800" font-size="${16+p*14}" fill="#B9B9B4" opacity="${(1-p)*.9}">z</text>`}}
+  // body
+  const g=`<defs><radialGradient id="g" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
+   <radialGradient id="gs" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></radialGradient></defs>`;
+  const tilt=sad?-4:Math.sin(t*2.2)*(level>1.5?2.5:1);
+  s+=g+`<g transform="translate(${cx} ${cy+100}) scale(${sx} ${sy}) rotate(${tilt}) translate(${-cx} ${-(cy+100)})">`;
+  const pts=starPts(cx,cy,150,86,1,1);
+  s+=`<polygon points="${pts}" fill="url(#g)" stroke="url(#g)" stroke-width="64" stroke-linejoin="round"/>`;
+  if(sad) s+=`<polygon points="${pts}" fill="#9a9a96" stroke="#9a9a96" stroke-width="64" stroke-linejoin="round" opacity=".28"/>`;
+  // highlight
+  const hl=.55+.45*clamp(level/3); s+=`<ellipse cx="${cx-62}" cy="${cy-78}" rx="${10+level*5}" ry="${6+level*3}" fill="#fff" opacity="${sad?.4:hl}" transform="rotate(-25 ${cx-62} ${cy-78})"/>`;
+  // face
+  const ey=cy-10, ex=54, ew=24, eh=48; const ink='#3A2A12';
+  let blink=1; for(const b of BLINKS){const d=Math.abs(t-b); if(d<.11) blink=Math.min(blink,d/.11)}
+  const droop=sad?.55:1;
+  if(asleep&&t<3.4){for(const x of [cx-ex,cx+ex]) s+=`<path d="M${x-16} ${ey+4} q16 12 32 0" stroke="${ink}" stroke-width="7" fill="none" stroke-linecap="round"/>`}
+  else{const open=clamp((t-3.4)/.4); const h=Math.max(6,eh*blink*droop*(asleep?open:1));
+    for(const x of [cx-ex,cx+ex]){s+=`<rect x="${x-ew/2}" y="${ey-h/2+(sad?8:0)}" width="${ew}" height="${h}" rx="${ew/2}" fill="${ink}"/>`;
+     if(blink>.6) s+=`<circle cx="${x+4}" cy="${ey-h*.22+(sad?8:0)}" r="5" fill="#fff" opacity="${clamp((blink-.6)/.4)}"/>`}
+    if(sad) for(const [x,d] of [[cx-ex,1],[cx+ex,-1]]) s+=`<path d="M${x-18*d} ${ey-24} L${x+16*d} ${ey-36}" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>`;}
+  // cheeks
+  const ck=clamp((level-1.3)/1.2)*(sad?.2:1); if(ck>0) for(const x of [cx-92,cx+92]) s+=`<ellipse cx="${x}" cy="${cy+26}" rx="20" ry="11" fill="#F08A70" opacity="${ck*.75}"/>`;
+  // mouth
+  const my=cy+40, w=18+Math.abs(mood)*34, d=mood*26;
+  s+=`<path d="M${cx-w} ${my} Q${cx} ${my+d*2} ${cx+w} ${my}" stroke="${ink}" stroke-width="8" fill="none" stroke-linecap="round" opacity="${1-open}"/>`;
+  if(open>0) s+=`<path d="M${cx-w} ${my-2} Q${cx} ${my+6} ${cx+w} ${my-2} Q${cx} ${my+d*2.6} ${cx-w} ${my-2}Z" fill="${ink}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" opacity="${open}"/><path d="M${cx-w*.45} ${my+d*1.55} Q${cx} ${my+d*1.15} ${cx+w*.45} ${my+d*1.55} Q${cx} ${my+d*1.95} ${cx-w*.45} ${my+d*1.55}Z" fill="#E86A6A" opacity="${open}"/>`;
+  s+='</g>';
+  document.getElementById('svg').innerHTML=s;
+}
+window.draw=draw; draw(0);
+</script></body></html>

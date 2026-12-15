@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F4F4F2;font-family:Inter,sans-serif;color:#111;padding:40px 44px;width:1400px}
+h1{font-weight:800;font-size:40px;letter-spacing:-.03em}
+.lead{color:#6E6E6E;font-size:16px;margin:8px 0 28px;max-width:1000px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.opt{background:#fff;border-radius:22px;padding:22px 22px 16px;border:1px solid #E7E7E5}
+.opt.dark{background:#000;color:#F2F2F0;border-color:#222}
+.t{font-weight:800;font-size:20px;letter-spacing:-.01em}.t span{color:#A6A6A6;font-weight:500;font-size:14px;margin-left:8px}
+.d{color:#6E6E6E;font-size:13.5px;margin:4px 0 10px;line-height:1.45}.dark .d{color:#9A9A9A}
+.row{display:flex;justify-content:space-between}
+.st{width:150px;text-align:center}
+.st svg{width:150px;height:160px;display:block}
+.lab{font:600 9.5px Inter;letter-spacing:.24em;text-transform:uppercase;color:#A6A6A6;margin-top:2px}
+.lab b{display:block;color:#111;letter-spacing:.02em;font-size:12px;text-transform:none;margin-top:3px;font-weight:600}.dark .lab b{color:#F2F2F0}
+.key{display:flex;gap:26px;margin:0 0 22px;font-size:13px;color:#6E6E6E}
+.key i{font-style:normal;color:#111;font-weight:600}
+</style></head><body>
+<h1>A reading star for /bible</h1>
+<p class="lead">One small character that grows with your reading. It blinks now and then and gives a slight bounce. Each row shows the same star at four stages: the more chapters you read, the warmer its colour, the wider its smile and the livelier its bounce. Pick a style; the stages work the same way in each.</p>
+<div class="key"><span><i>Bounce</i> — shown by the gap and shadow under the star</span><span><i>Blink</i> — every 4–7 seconds, both eyes</span><span><i>Stages</i> — 0 · 10 · 100 · 500+ chapters</span></div>
+<div class="grid" id="g"></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+function starPts(cx,cy,R,r,n=5,rot=-90){let p=[];for(let i=0;i<n*2;i++){const a=(rot+i*180/n)*Math.PI/180,rr=i%2?r:R;p.push([cx+rr*Math.cos(a),cy+rr*Math.sin(a)])}return p}
+// puffy star: polygon with thick round stroke
+const puff=(cx,cy,R,r,fill,extra='',n=5)=>`<polygon points="${starPts(cx,cy,R,r,n).map(p=>p.join(',')).join(' ')}" fill="${fill}" stroke="${fill}" stroke-width="${R*0.42}" stroke-linejoin="round" ${extra}/>`;
+function flower(cx,cy,R,fill,lobes=6){let s='';for(let i=0;i<lobes;i++){const a=(i*360/lobes-90)*Math.PI/180;s+=`<circle cx="${cx+R*.55*Math.cos(a)}" cy="${cy+R*.55*Math.sin(a)}" r="${R*.5}" fill="${fill}"/>`}return s+`<circle cx="${cx}" cy="${cy}" r="${R*.62}" fill="${fill}"/>`}
+function sparkle(cx,cy,R,fill){const k=R*.16;return `<path d="M${cx} ${cy-R} Q${cx+k} ${cy-k} ${cx+R} ${cy} Q${cx+k} ${cy+k} ${cx} ${cy+R} Q${cx-k} ${cy+k} ${cx-R} ${cy} Q${cx-k} ${cy-k} ${cx} ${cy-R}Z" fill="${fill}" stroke="${fill}" stroke-width="${R*.18}" stroke-linejoin="round"/>`}
+// face: stage 0..3
+function face(cx,cy,s,eye,stage,opts={}){
+  const ex=s*.17,ey=cy-s*.06,w=s*.075,h=s*.16;let f='';
+  if(stage===0){ // sleepy closed eyes
+    f+=`<path d="M${cx-ex-w} ${ey} q${w} ${h*.35} ${w*2} 0 M${cx+ex-w} ${ey} q${w} ${h*.35} ${w*2} 0" stroke="${eye}" stroke-width="${s*.035}" fill="none" stroke-linecap="round"/>`;
+  } else {
+    const tilt=opts.tilt||0;
+    for(const x of [cx-ex,cx+ex]) f+=`<rect x="${x-w/2}" y="${ey-h/2}" width="${w}" height="${h}" rx="${w/2}" fill="${eye}" transform="rotate(${tilt} ${x} ${ey})"/>`;
+    if(opts.shine) for(const x of [cx-ex,cx+ex]) f+=`<circle cx="${x+w*.12}" cy="${ey-h*.22}" r="${w*.22}" fill="${opts.shine}"/>`;
+  }
+  const my=cy+s*.13, mw=[s*.08,s*.1,s*.15,s*.2][stage], md=[0,s*.03,s*.07,s*.11][stage];
+  if(stage===3) f+=`<path d="M${cx-mw} ${my} Q${cx} ${my+md*1.9} ${cx+mw} ${my} Z" fill="${eye}"/>`;
+  else f+=`<path d="M${cx-mw} ${my} Q${cx} ${my+md*2} ${cx+mw} ${my}" stroke="${eye}" stroke-width="${s*.035}" fill="none" stroke-linecap="round"/>`;
+  if(stage>=2 && opts.cheek) for(const x of [cx-s*.3,cx+s*.3]) f+=`<ellipse cx="${x}" cy="${cy+s*.08}" rx="${s*.06}" ry="${s*.035}" fill="${opts.cheek}" opacity="${stage===3?.85:.5}"/>`;
+  return f;
+}
+const lift=[0,4,12,22], shadowW=[46,42,34,26], shadowO=[.18,.16,.12,.09];
+function frame(stage,body,dark,extras=''){
+  const cy=78-lift[stage];
+  const sh=`<ellipse cx="75" cy="146" rx="${shadowW[stage]}" ry="5" fill="${dark?'#fff':'#000'}" opacity="${shadowO[stage]*(dark?.8:1)}"/>`;
+  const motion=stage>=2?`<path d="M${40} ${cy+58} h8 M${102} ${cy+58} h8" stroke="${dark?'#555':'#CFCFCB'}" stroke-width="2" stroke-linecap="round"/>`:'';
+  return `<svg viewBox="0 0 150 160">${sh}${motion}${extras}${body(cy)}</svg>`;
+}
+const LABS=[['Asleep','0 chapters'],['Waking','10 chapters'],['Glad','100 chapters'],['Shining','500+ chapters']];
+const opts=[
+ {t:'1 · Puffy star',sub:'soft and round',d:'A rounded five-point star. Starts pale grey and asleep; warms to cream, then honey gold, with rosy cheeks when it shines.',
+  body:(st)=>cy=>{const col=['#D9D9D6','#F3E3B5','#F2C76A','#F5B041'][st];return puff(75,cy,46,26,col)+face(75,cy,64,'#111',st,{cheek:'#F07A8E'})}},
+ {t:'2 · Ink star',sub:'matches /bible black and white',d:'Flat black with white pill eyes, like the page. Colour arrives only at the edges: a thin gold rim, then a warm glow around it.',
+  body:(st)=>cy=>{const glow=st>=2?`<circle cx="75" cy="${cy}" r="${st===3?58:50}" fill="url(#gl${st})"/>`:'';const rim=st>=1?puff(75,cy,46,26,['','#E8D5A8','#F2C76A','#F5B041'][st]):'';return `<defs><radialGradient id="gl${st}"><stop offset=".55" stop-color="#F5B041" stop-opacity="${st===3?.45:.25}"/><stop offset="1" stop-color="#F5B041" stop-opacity="0"/></radialGradient></defs>`+glow+rim+puff(75,cy,st>=1?43:46,st>=1?24:26,'#111')+face(75,cy,64,'#fff',st,{tilt:-12})}},
+ {t:'3 · Flower star',sub:'six soft petals',d:'A bloom-shaped star in one flat colour. Grey, then peach, then orange, then a deep marigold that rocks gently side to side as it bounces.',
+  body:(st)=>cy=>{const col=['#D9D9D6','#F6D3A8','#F2A54A','#EF8F1F'][st];return `<g transform="rotate(${[0,4,-6,10][st]} 75 ${cy})">${flower(75,cy,52,col)}</g>`+face(75,cy,64,'#FFF7EA',st,{})}},
+ {t:'4 · Glossy star',sub:'3D, with a soft shine',d:'A plump star with light and shade, like a small toy. Its shine grows brighter with your reading; at the top it sparkles.',
+  body:(st)=>cy=>{const [a,b]=[['#ECECEA','#BDBDB8'],['#FBF0CF','#E3C98A'],['#FBE19A','#E0A93E'],['#FFE08A','#E8962A']][st];
+   const sp=st===3?`<path d="M118 ${cy-40} l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z M30 ${cy-28} l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#F5B041"/>`:'';
+   return `<defs><radialGradient id="gg${st}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>`+puff(75,cy,46,27,`url(#gg${st})`)+`<ellipse cx="60" cy="${cy-24}" rx="${[3,4,6,8][st]}" ry="${[2,3,4,5][st]}" fill="#fff" opacity=".9"/>`+sp+face(75,cy,64,'#3A2A12',st,{shine:'#fff',cheek:'#F08A70'})}},
+ {t:'5 · Line star',sub:'drawn in one thin line',d:'Just an outline, like the Listen ring. It fills in from the bottom as you read, a little more each stage, until it is full gold.',
+  body:(st)=>cy=>{const lvl=[0,.25,.6,1][st];const pts=starPts(75,cy,52,26).map(p=>p.join(',')).join(' ');
+   return `<defs><clipPath id="lc${st}"><rect x="0" y="${cy+56-112*lvl}" width="150" height="160"/></clipPath></defs>`+`<g clip-path="url(#lc${st})"><polygon points="${pts}" fill="#F5B041" stroke="#F5B041" stroke-width="10" stroke-linejoin="round"/></g><polygon points="${pts}" fill="none" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>`+face(75,cy+4,58,'#111',st,{})}},
+ {t:'6 · Sparkle',sub:'the aSTARinUS ✦, with a face',d:'The four-point star from the logo. Shown here in Night: it starts as a dim grey spark and grows golden rays as you read.',dark:true,
+  body:(st)=>cy=>{const col=['#555','#CFC4A6','#F2C76A','#F5B041'][st];const rays=st>=2?[22.5,67.5,112.5,157.5,202.5,247.5,292.5,337.5].map(a=>{const r1=53,r2=st===3?60:58,A=a*Math.PI/180;return `<line x1="${75+r1*Math.cos(A)}" y1="${cy+r1*Math.sin(A)}" x2="${75+r2*Math.cos(A)}" y2="${cy+r2*Math.sin(A)}" stroke="#F5B041" stroke-width="2.5" stroke-linecap="round" opacity="${st===3?1:.5}"/>`}).join(''):'';
+   return rays+sparkle(75,cy,48,col)+face(75,cy+2,54,'#111',st,{})}},
+];
+document.getElementById('g').innerHTML=opts.map(o=>`<div class="opt ${o.dark?'dark':''}"><div class="t">${o.t}<span>${o.sub}</span></div><div class="d">${o.d}</div><div class="row">${[0,1,2,3].map(s=>`<div class="st">${frame(s,o.body(s),o.dark)}<div class="lab">${LABS[s][0]}<b>${LABS[s][1]}</b></div></div>`).join('')}</div></div>`).join('');
+</script></body></html>

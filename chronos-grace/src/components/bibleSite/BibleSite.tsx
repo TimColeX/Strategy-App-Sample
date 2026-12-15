@@ -4,6 +4,7 @@ import { bookName, chapterCount, chapterNarrators, loadChapter, parseRef, plain,
 import { chapterTime, pauseBible, playBible, readChapterHuman } from "../../lib/bibleHumanAudio";
 import { cardFontSize, cardFor, makeCards } from "../../lib/scrollCards";
 import { bookProgress, formatPercent, markChapter, summary, useProgress } from "../../lib/bibleProgress";
+import { ChapterDone, ReadingStar, StarSheet } from "./ReadingStar";
 import { ambient } from "../../lib/ambient";
 import { useAmbient } from "../../lib/useAmbient";
 import { setVoiceGender, useVoiceGender } from "../../lib/voice";
@@ -102,6 +103,22 @@ export function BibleSite() {
     const t = setTimeout(() => markChapter(s.b, s.c, "read"), 4000);
     return () => clearTimeout(t);
   }, [s.card, total, s.b, s.c, done]);
+  // The reading star: jumps in the corner whenever a chapter counts, and on the last card while reading
+  // (not while listening, which carries straight on) it shows the end-of-chapter moment.
+  const chapters = Object.keys(done).length;
+  const [starSheet, setStarSheet] = useState(false);
+  const [jump, setJump] = useState(0);
+  const [celebrate, setCelebrate] = useState<{ title: string; before: number } | null>(null);
+  const seen = useRef({ key: "", done: false });
+  useEffect(() => {
+    const key = `${s.b}:${s.c}`, now = !!done[key];
+    if (seen.current.key !== key) { seen.current = { key, done: now }; setCelebrate(null); return; }
+    if (now && !seen.current.done) {
+      seen.current.done = true;
+      setJump((n) => n + 1);
+      if (tab === "scroll" && !reading) setCelebrate({ title: `${bookName(s.b)} ${s.c}`, before: chapters - 1 });
+    }
+  }, [done, s.b, s.c, tab, reading, chapters]);
   const pendingCard = pending && cards.length ? Math.max(0, cardFor(cards, pending)) : null;
   useEffect(() => { if (pendingCard !== null) { update({ card: pendingCard }); setPending(null); } }, [pendingCard, update]);
 
@@ -197,7 +214,9 @@ export function BibleSite() {
           {bookName(s.b)} {s.c}
           <svg viewBox="0 0 12 12" aria-hidden><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <button className="bs-lab bs-g" onClick={() => setTab(tab === "setup" ? "scroll" : "setup")}>{tab === "setup" ? "Done" : TRANSLATIONS[s.t].short}</button>
+        {tab === "setup"
+          ? <button className="bs-lab bs-g" onClick={() => setTab("scroll")}>Done</button>
+          : <button className="bs-corner" onClick={() => setStarSheet(true)} aria-label="Your reading star"><ReadingStar chapters={chapters} size={34} jump={jump} /></button>}
       </header>
 
       <main className="bs-main">
@@ -224,6 +243,11 @@ export function BibleSite() {
 
       {note && <div className="bs-note" role="status">{note}</div>}
       {gift && <GiftSheet onClose={() => setGift(false)} />}
+      {starSheet && <StarSheet chapters={chapters} onClose={() => setStarSheet(false)} />}
+      {celebrate && tab === "scroll" && (
+        <ChapterDone title={celebrate.title} chapters={chapters} before={celebrate.before} next={after ? `${bookName(after.b)} ${after.c}` : null}
+          onNext={() => { setCelebrate(null); if (after) goTo(after.b, after.c); }} onClose={() => setCelebrate(null)} />
+      )}
       {picker && <Picker b={s.b} c={s.c} onPick={goTo} onClose={() => setPicker(false)} />}
     </div>
   );

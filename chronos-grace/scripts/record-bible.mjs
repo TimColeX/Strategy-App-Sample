@@ -47,7 +47,7 @@ const saveRecorded = async () => {
 };
 
 /** What the narrator says: no italics marks, and LORD/GOD read as words, not letters. */
-const speak = (t) => t.replace(/[⸢⸣⸤⸥]/g, "").replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+const speak = (t) => t.replace(/[⸢⸣⸤⸥[\]]/g, "").replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
 async function fish(text, voice) {
   for (let attempt = 0; ; attempt++) {

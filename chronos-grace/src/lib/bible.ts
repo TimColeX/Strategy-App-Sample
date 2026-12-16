@@ -95,7 +95,10 @@ function loadRecorded(t: Translation) {
 const ours = (t: Translation, b: number, c: number, readers: string[]): ChapterNarrators =>
   ({ bookId: String(b), readers, src: `${AUDIO_BASE}/bible/${t}/{voice}/${b}/${c}.mp3`, timings: `${AUDIO_BASE}/bible/${t}/{voice}/${b}/${c}.json` });
 
-/** Who reads a chapter. `prefer` "henson" keeps WEB with Winfred W. Henson's human reading. */
+/** The Berean Standard Bible's human narrators (openbible.com). */
+export const BSB_HUMANS = ["souer", "hays", "david"];
+
+/** Who reads a chapter. `prefer` "henson" keeps WEB with Winfred W. Henson's human reading; a BSB narrator (souer, hays, david) keeps BSB with that human reading. */
 export async function chapterNarrators(t: Translation, b: number, c: number, prefer?: string): Promise<ChapterNarrators | null> {
   // WEB: the aSTARinUS voices where recorded (being recorded now); otherwise, or if chosen,
   // Winfred W. Henson's public-domain reading (ebible.org), copied to our audio bucket.
@@ -106,10 +109,13 @@ export async function chapterNarrators(t: Translation, b: number, c: number, pre
   }
   // KJV: read verse by verse by the aSTARinUS voices (Fish Audio), with exact verse timings.
   if (t === "kjv") return (await loadRecorded("kjv")).has(`${b}:${c}`) ? ours("kjv", b, c, ["astarinus"]) : null;
+  // BSB: the aSTARinUS voices where recorded, unless a human narrator (Bob Souer, Barry Hays,
+  // David) is chosen; otherwise the human narrators streamed from openbible.com.
   const a = (await loadBook(t, b)).a;
-  if (!a) return null;
-  const readers = a.readers ?? a.r?.[c - 1] ?? [];
-  return readers.length ? { bookId: a.id, readers } : null;
+  const readers = a ? (a.readers ?? a.r?.[c - 1] ?? []) : [];
+  const voiced = (await loadRecorded("bsb")).has(`${b}:${c}`);
+  if (voiced && !(prefer && BSB_HUMANS.includes(prefer) && readers.includes(prefer))) return ours("bsb", b, c, ["astarinus", ...readers]);
+  return a && readers.length ? { bookId: a.id, readers } : null;
 }
 
 /** A psalm's title (WEB), e.g. "A Psalm by David." */

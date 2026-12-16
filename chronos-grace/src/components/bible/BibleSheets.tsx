@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BOOKS } from "../../data/books";
-import { allVerses, loadChapter, plain, refLabel, TRANSLATIONS, type Ref, type Translation } from "../../lib/bible";
+import { allVerses, BSB_HUMANS, loadChapter, plain, refLabel, TRANSLATIONS, type Ref, type Translation } from "../../lib/bible";
 import { HIGHLIGHTS, updateSettings, useMarks, useReaderSettings } from "../../lib/bibleStore";
 import { Panel } from "../Panel";
 import { IconBookmark } from "../icons";
@@ -264,11 +264,12 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
         <div>
           <span className="label">Narrator</span>
           {s.t === "bsb" ? (
-            <div className="grid grid-cols-3 gap-2">
-              {["souer", "hays", "david"].map((r) => (
-                <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={s.reader === r || (r === "souer" && !["hays", "david"].includes(s.reader))}
-                  className={`chip justify-center py-2 ${s.reader === r || (r === "souer" && !["hays", "david"].includes(s.reader)) ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              {["astarinus", "souer", "hays", "david"].map((r) => {
+                const on = r === "astarinus" ? !BSB_HUMANS.includes(s.reader) : s.reader === r;
+                return <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={on}
+                  className={`chip justify-center py-2 ${on ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>;
+              })}
             </div>
           ) : s.t === "web" ? (
             <div className="grid grid-cols-2 gap-2">
@@ -288,7 +289,9 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
                 ? (s.reader === "henson"
                   ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
                   : "The World English Bible in the aSTARinUS voice (female or male below), with each verse lit as it's read. Chapters still being recorded play Winfred W. Henson's reading.")
-                : "Human narrators read the Berean Standard Bible, streamed free from openbible.com."}
+                : (BSB_HUMANS.includes(s.reader)
+                  ? "A human narrator reads the Berean Standard Bible, streamed free from openbible.com."
+                  : "The Berean Standard Bible in the aSTARinUS voice (female or male below), with each verse lit as it's read. Chapters still being recorded play a human narrator.")}
           </p>
         </div>
         <VoicePicker />

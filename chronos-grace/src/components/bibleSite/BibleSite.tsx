@@ -17,7 +17,7 @@ import { COMPANY, MONTHLY_AMOUNTS, monthlyLink, portalLink, TIP_AMOUNTS, tipLink
  */
 type Tab = "scroll" | "listen" | "setup";
 type Size = 0 | 1 | 2;
-interface Saved { t: Translation; b: number; c: number; card: number; size: Size; night?: boolean; /** WEB read by Winfred W. Henson instead of the aSTARinUS voices. */ human?: boolean }
+interface Saved { t: Translation; b: number; c: number; card: number; size: Size; night?: boolean; /** WEB/BSB read by a human narrator (Winfred W. Henson / Bob Souer) instead of the aSTARinUS voices. */ human?: boolean }
 
 const KEY = "astarinus-bible:place";
 const START: Saved = { t: "kjv", b: 43, c: 1, card: 0, size: 1 };
@@ -88,7 +88,7 @@ export function BibleSite() {
     let alive = true;
     setVerses(null); setFailed(false); setRec(undefined);
     loadChapter(s.t, s.b, s.c).then((v) => alive && setVerses(v)).catch(() => alive && setFailed(true));
-    chapterNarrators(s.t, s.b, s.c, s.human ? "henson" : undefined).then((r) => alive && setRec(r)).catch(() => alive && setRec(null));
+    chapterNarrators(s.t, s.b, s.c, s.human ? (s.t === "web" ? "henson" : "souer") : undefined).then((r) => alive && setRec(r)).catch(() => alive && setRec(null));
     return () => { alive = false; };
   }, [s.t, s.b, s.c, s.human]);
 
@@ -164,7 +164,7 @@ export function BibleSite() {
     ambient.duck(true);
     const after = nextInBook(at.b, at.c);
     let upNext: ChapterNarrators | null | undefined;
-    if (after) chapterNarrators(s.t, after.b, after.c, s.human ? "henson" : undefined).then((x) => { upNext = x; }).catch(() => { upNext = null; });
+    if (after) chapterNarrators(s.t, after.b, after.c, s.human ? (s.t === "web" ? "henson" : "souer") : undefined).then((x) => { upNext = x; }).catch(() => { upNext = null; });
     const end = () => { stopRef.current = null; setReading(null); ambient.duck(false); };
     const release = readChapterHuman({
       bookId: r.bookId, c: at.c, reader: r.readers[0], rate: 1, src: r.src, timings: r.timings, fresh,
@@ -425,15 +425,15 @@ function Setup({ s, update, sound }: { s: Saved; update: (p: Partial<Saved>) => 
           <button key={String(n)} className={!!s.night === n ? "on" : ""} aria-pressed={!!s.night === n} onClick={() => update({ night: n })}>{n ? "Night" : "Day"}</button>
         ))}
       </div>
-      {(s.t === "kjv" || s.t === "web") && (
+      {(
         <>
           <span className="bs-lab bs-g">Reading voice</span>
           <div className="bs-seg">
             {(["female", "male"] as const).map((g) => {
-              const on = voice === g && !(s.t === "web" && s.human);
+              const on = voice === g && !(s.t !== "kjv" && s.human);
               return <button key={g} className={on ? "on" : ""} aria-pressed={on} onClick={() => { setVoiceGender(g); update({ human: false }); }}>{g === "female" ? "Female" : "Male"}</button>;
             })}
-            {s.t === "web" && <button className={s.human ? "on" : ""} aria-pressed={!!s.human} onClick={() => update({ human: true })}>Human</button>}
+            {s.t !== "kjv" && <button className={s.human ? "on" : ""} aria-pressed={!!s.human} onClick={() => update({ human: true })}>Human</button>}
           </div>
         </>
       )}

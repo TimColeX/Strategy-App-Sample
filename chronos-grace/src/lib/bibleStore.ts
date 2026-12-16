@@ -33,7 +33,7 @@ export interface ReaderSettings {
 
 const MARKS_KEY = "chronos-grace:bible-marks";
 const SETTINGS_KEY = "chronos-grace:bible-settings";
-const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "souer", scroll: true, handsFree: true };
+const DEFAULTS: ReaderSettings = { t: "kjv", b: 43, c: 1, size: 2, spacious: false, jesusColour: true, rate: 1, continuous: true, narrator: "human", reader: "astarinus", scroll: true, handsFree: true };
 
 const read = <T,>(k: string, fallback: T): T => {
   try { const v = localStorage.getItem(k); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }
@@ -49,6 +49,15 @@ try {
   if (saved && !("scroll" in JSON.parse(saved))) settings = { ...settings, scroll: false };
 } catch { /* ignore */ }
 if ((settings.narrator as string) !== "human") settings = { ...settings, narrator: "human" }; // older settings ("daystarius", "phone"): recordings only now
+// The BSB is now read in the aSTARinUS voices too. The old default narrator (Bob Souer) moves to
+// the aSTARinUS voice once; anyone who picks a human narrator afterwards keeps that choice.
+try {
+  if (!localStorage.getItem("chronos-grace:bible-bsb-voice")) {
+    if (settings.reader === "souer") settings = { ...settings, reader: "astarinus" };
+    localStorage.setItem("chronos-grace:bible-bsb-voice", "1");
+    write(SETTINGS_KEY, settings);
+  }
+} catch { /* ignore */ }
 // Listening speed starts at Natural (1) for everyone. Speeds from the old scale (tuned for
 // the phone's voice; 0.95 dragged a human recording) are reset to Natural once.
 if (![0.9, 1, 1.15, 1.3].includes(settings.rate)) settings = { ...settings, rate: 1 };

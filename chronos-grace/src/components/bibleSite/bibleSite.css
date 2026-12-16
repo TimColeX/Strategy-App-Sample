@@ -178,4 +178,46 @@ a { color: inherit; }
 .rs-done-h { font: 800 32px/1.1 Inter, sans-serif; letter-spacing: -.03em; margin-top: 6px; }
 .rs-done-acts { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 22px; }
 .rs-done-acts .bs-next { margin-top: 0; }
-@media (prefers-reduced-motion: reduce) { .rs-hop, .rs-asleep .rs-body, .rs-jump .rs-body, .rs-sparkles { animation: none; } }
+/* Tap reactions (on the wrapper, so the hop carries on underneath) */
+.rs-react { transform-box: view-box; transform-origin: 50px 56px; }
+.rs-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rs-r-wink .rs-react { animation: rs-wink 1.4s ease; }
+@keyframes rs-wink { 20%, 75% { transform: rotate(7deg) scale(1.04); } }
+.rs-r-spin .rs-react { animation: rs-spin 1s cubic-bezier(.45, 0, .3, 1); }
+@keyframes rs-spin { 0% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-10px) rotate(180deg); } 100% { transform: translateY(0) rotate(360deg); } }
+.rs-r-giggle .rs-react { animation: rs-giggle .36s ease-in-out 4; }
+@keyframes rs-giggle { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 50% { transform: translateY(-7px) rotate(3deg); } }
+.rs-r-blush .rs-react { animation: rs-blush 2.1s ease; }
+@keyframes rs-blush { 15%, 80% { transform: rotate(-11deg) translateX(-3px); } }
+.rs-r-stir .rs-react { animation: rs-stir .6s ease; }
+@keyframes rs-stir { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+/* Big moments: a somersault */
+.rs-flip .rs-body { animation: rs-flip 1.45s cubic-bezier(.3, .6, .35, 1); transform-origin: 50px 56px; }
+@keyframes rs-flip {
+  0% { transform: translateY(0) rotate(0deg) scale(1.12, .84); }
+  18% { transform: translateY(4px) rotate(0deg) scale(1.14, .8); }
+  60% { transform: translateY(-34px) rotate(-360deg) scale(1, 1); }
+  82% { transform: translateY(0) rotate(-360deg) scale(1.1, .88); }
+  100% { transform: translateY(0) rotate(-360deg) scale(1, 1); }
+}
+.rs-confetti { position: absolute; left: 50%; top: 38%; width: 0; height: 0; pointer-events: none; }
+.rs-confetti svg { position: absolute; left: 0; top: 0; opacity: 0; animation: rs-fall 2.8s cubic-bezier(.2, .6, .4, 1) forwards; }
+@keyframes rs-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  35% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(calc(var(--s) * .4)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.25), calc(var(--y) * -1 + 260px)) rotate(var(--s)); }
+}
+/* Night: a nightcap, a slow sway, a yawn and a doze; in Night colours it glows */
+.rs-night .rs-body { animation: rs-sway 4.2s ease-in-out infinite; }
+@keyframes rs-sway { 50% { transform: rotate(-3deg) scale(1.01, 1.02); } }
+.rs-yawn { transform-box: view-box; transform-origin: 50px 64px; animation: rs-yawn 1.8s ease-in-out; }
+@keyframes rs-yawn { 0% { transform: scale(.4); } 45%, 70% { transform: scale(1.15); } 100% { transform: scale(.5); } }
+.rs-zzz text { animation: rs-z 2.4s ease-in-out infinite; }
+.rs-zzz text:nth-child(2) { animation-delay: .8s; }
+.rs-zzz text:nth-child(3) { animation-delay: 1.6s; }
+@keyframes rs-z { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-4px); } }
+:root[data-theme="night"] .rs-night { filter: drop-shadow(0 0 6px rgba(245, 176, 65, .5)); }
+@media (prefers-reduced-motion: reduce) {
+  .rs-hop, .rs-asleep .rs-body, .rs-jump .rs-body, .rs-flip .rs-body, .rs-sparkles, .rs-react, .rs-night .rs-body, .rs-yawn, .rs-zzz text { animation: none !important; }
+  .rs-confetti { display: none; }
+}

@@ -108,7 +108,7 @@ export function BibleSite() {
   const chapters = Object.keys(done).length;
   const [starSheet, setStarSheet] = useState(false);
   const [jump, setJump] = useState(0);
-  const [celebrate, setCelebrate] = useState<{ title: string; before: number } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ title: string; before: number; book: string | null } | null>(null);
   const seen = useRef({ key: "", done: false });
   useEffect(() => {
     const key = `${s.b}:${s.c}`, now = !!done[key];
@@ -116,7 +116,10 @@ export function BibleSite() {
     if (now && !seen.current.done) {
       seen.current.done = true;
       setJump((n) => n + 1);
-      if (tab === "scroll" && !reading) setCelebrate({ title: `${bookName(s.b)} ${s.c}`, before: chapters - 1 });
+      if (tab === "scroll" && !reading) {
+        const bp = bookProgress(s.b, done);
+        setCelebrate({ title: `${bookName(s.b)} ${s.c}`, before: chapters - 1, book: bp.done === bp.total ? bookName(s.b) : null });
+      }
     }
   }, [done, s.b, s.c, tab, reading, chapters]);
   const pendingCard = pending && cards.length ? Math.max(0, cardFor(cards, pending)) : null;
@@ -205,6 +208,8 @@ export function BibleSite() {
 
   const here = reading && reading.b === s.b && reading.c === s.c ? reading : null;
   const after = nextInBook(s.b, s.c);
+  // After the end-of-chapter moment, "Next" carries on into the next book when a book is finished.
+  const onward = after ?? (s.b < 66 ? { b: s.b + 1, c: 1 } : null);
 
   return (
     <div className="bs">
@@ -245,8 +250,8 @@ export function BibleSite() {
       {gift && <GiftSheet onClose={() => setGift(false)} />}
       {starSheet && <StarSheet chapters={chapters} onClose={() => setStarSheet(false)} />}
       {celebrate && tab === "scroll" && (
-        <ChapterDone title={celebrate.title} chapters={chapters} before={celebrate.before} next={after ? `${bookName(after.b)} ${after.c}` : null}
-          onNext={() => { setCelebrate(null); if (after) goTo(after.b, after.c); }} onClose={() => setCelebrate(null)} />
+        <ChapterDone title={celebrate.title} chapters={chapters} before={celebrate.before} book={celebrate.book} next={onward ? `${bookName(onward.b)} ${onward.c}` : null}
+          onNext={() => { setCelebrate(null); if (onward) goTo(onward.b, onward.c); }} onClose={() => setCelebrate(null)} />
       )}
       {picker && <Picker b={s.b} c={s.c} onPick={goTo} onClose={() => setPicker(false)} />}
     </div>

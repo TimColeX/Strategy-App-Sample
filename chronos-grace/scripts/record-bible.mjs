@@ -37,7 +37,7 @@ const [lane, lanes] = arg("lane", "1/1").split("/").map(Number);
 const CHAPTERS = (process.argv.includes("--all") ? ALL : arg("chapters", "19:23").split(",").map((s) => s.split(":").map(Number)))
   .filter((_, i) => i % lanes === lane - 1);
 const recorded = new Set(await fetch(`${PUBLIC}/bible/${T}/recorded.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).catch(() => []));
-const has = async (key) => { const r = await fetch(`${PUBLIC}/${key}`, { method: "HEAD" }).catch(() => null); return !!r && r.ok; };
+const has = async (key) => { const r = await steady(`${PUBLIC}/${key}`, { method: "HEAD" }).catch(() => null); return !!r && r.ok; };
 let unsaved = 0;
 const saveRecorded = async () => {
   // Other lanes write it too: merge with the latest copy first.
@@ -49,9 +49,17 @@ const saveRecorded = async () => {
 /** What the narrator says: no italics marks, and LORD/GOD read as words, not letters. */
 const speak = (t) => t.replace(/[⸢⸣⸤⸥[\]]/g, "").replace(/\bLORD\b/g, "Lord").replace(/\bGOD\b/g, "God").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
+/** fetch, retried through network drops (up to ~10 minutes) instead of failing the chapter. */
+async function steady(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await fetch(url, init); }
+    catch (e) { if (attempt >= 8) throw e; await new Promise((r) => setTimeout(r, Math.min(120000, 5000 * 2 ** attempt))); }
+  }
+}
+
 async function fish(text, voice) {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch("https://api.fish.audio/v1/tts", {
+    const res = await steady("https://api.fish.audio/v1/tts", {
       method: "POST",
       headers: { ...bearer("FISH_API_KEY"), "Content-Type": "application/json", model: MODEL },
       body: JSON.stringify({ text, reference_id: voice, format: "mp3", mp3_bitrate: 64, normalize: true, latency: "normal" }),
@@ -62,7 +70,7 @@ async function fish(text, voice) {
   }
 }
 async function put(key, body, type) {
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/r2/buckets/${BUCKET}/objects/${key}`, {
+  const res = await steady(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/r2/buckets/${BUCKET}/objects/${key}`, {
     method: "PUT", headers: { ...bearer("CLOUDFLARE_API_TOKEN"), "Content-Type": type, "Cache-Control": key.endsWith("recorded.json") ? "no-cache" : "public, max-age=604800" }, body,
   });
   if (!res.ok) throw new Error(`r2 ${res.status}: ${(await res.text()).slice(0, 200)}`);

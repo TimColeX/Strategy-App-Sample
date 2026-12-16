@@ -105,7 +105,6 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
     setError("");
     setHeading(null);
     chapterHeading(s.t, s.b, s.c).then((h) => alive && setHeading(h)).catch(() => {});
-    chapterNarrators(s.t, s.b, s.c).then((n) => alive && setNarrators(n)).catch(() => setNarrators(null));
     loadChapter(s.t, s.b, s.c)
       .then((v) => {
         if (!alive) return;
@@ -121,6 +120,12 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.t, s.b, s.c, reloadKey]);
+  // Who reads it (WEB: the aSTARinUS voices or Winfred W. Henson, as chosen).
+  useEffect(() => {
+    let alive = true;
+    chapterNarrators(s.t, s.b, s.c, s.reader).then((n) => alive && setNarrators(n)).catch(() => alive && setNarrators(null));
+    return () => { alive = false; };
+  }, [s.t, s.b, s.c, s.reader, reloadKey]);
 
   // A chapter counts as read once its end has been reached and a fair reading time has
   // passed since it opened (about a second per verse, between 8 and 45 seconds). Once the
@@ -184,10 +189,10 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
     interruptSong(); // a song pauses while the chapter is read aloud
     const fromVerse = rec.timings ? from : 1; // without timings a recording starts at the top
     const after = nextInBook(at.b, at.c);
-    const k = after ? `${set.t}:${after.b}:${after.c}` : "";
+    const k = after ? `${set.t}:${set.reader}:${after.b}:${after.c}` : "";
     if (after && upNext.current.k !== k) {
       upNext.current = { k, rec: undefined };
-      chapterNarrators(set.t, after.b, after.c).then((r) => { if (upNext.current.k === k) upNext.current.rec = r; }).catch(() => { if (upNext.current.k === k) upNext.current.rec = null; });
+      chapterNarrators(set.t, after.b, after.c, set.reader).then((r) => { if (upNext.current.k === k) upNext.current.rec = r; }).catch(() => { if (upNext.current.k === k) upNext.current.rec = null; });
     }
     const jump = (to: { b: number; c: number } | null, r: ChapterNarrators | null | undefined) => {
       if (!to || !r) return false;
@@ -204,7 +209,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
       if (getSettings().continuous && after && nx.k === k) {
         if (jump(after, nx.rec)) return;
         if (nx.rec === undefined) { // still looking it up: carry on as soon as it's known
-          void chapterNarrators(set.t, after.b, after.c).then((r) => { if (!jump(after, r)) end(); }).catch(end);
+          void chapterNarrators(set.t, after.b, after.c, set.reader).then((r) => { if (!jump(after, r)) end(); }).catch(end);
           return;
         }
       }

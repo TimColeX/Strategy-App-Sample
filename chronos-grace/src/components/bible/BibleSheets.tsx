@@ -270,14 +270,24 @@ export function TextSettingsSheet({ onClose }: { onClose: () => void }) {
                   className={`chip justify-center py-2 ${s.reader === r || (r === "souer" && !["hays", "david"].includes(s.reader)) ? "chip-on" : ""}`}>{NARRATOR_NAMES[r]}</button>
               ))}
             </div>
+          ) : s.t === "web" ? (
+            <div className="grid grid-cols-2 gap-2">
+              {["astarinus", "henson"].map((r) => {
+                const on = r === "henson" ? s.reader === "henson" : s.reader !== "henson";
+                return <button key={r} onClick={() => updateSettings({ narrator: "human", reader: r })} aria-pressed={on}
+                  className={`chip justify-center py-2 ${on ? "chip-on" : ""}`}>{r === "henson" ? "Winfred W. Henson" : "aSTARinUS voice"}</button>;
+              })}
+            </div>
           ) : (
-            <p className="text-[14px] text-slate-200">{s.t === "web" ? "Winfred W. Henson" : "The aSTARinUS voice"}</p>
+            <p className="text-[14px] text-slate-200">The aSTARinUS voice</p>
           )}
           <p className="mt-2 text-xs leading-relaxed text-slate-500">
             {s.t === "kjv"
               ? "The whole King James Bible, read in the aSTARinUS voice, with each verse lit as it's read. Choose a female or male voice below."
               : s.t === "web"
-                ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
+                ? (s.reader === "henson"
+                  ? "A human reading of the World English Bible, from a public-domain recording (ebible.org)."
+                  : "The World English Bible in the aSTARinUS voice (female or male below), with each verse lit as it's read. Chapters still being recorded play Winfred W. Henson's reading.")
                 : "Human narrators read the Berean Standard Bible, streamed free from openbible.com."}
           </p>
         </div>

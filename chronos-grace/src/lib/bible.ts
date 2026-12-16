@@ -77,21 +77,35 @@ export interface ChapterNarrators {
 
 /** The first KJV chapters recorded (the whole KJV is now recorded; the bucket's list below is the full one). */
 export const KJV_RECORDED = new Set(["19:23", "43:1", "1:5"]);
-/** KJV chapters with a recording ("book:chapter"), from the audio bucket: all 1,189, in both voices. */
-let kjvRecorded: Promise<Set<string>> | null = null;
-const loadKjvRecorded = () =>
-  (kjvRecorded ??= fetch(`${AUDIO_BASE}/bible/kjv/recorded.json`, { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : []))
-    .then((list: string[]) => new Set([...KJV_RECORDED, ...list]))
-    .catch(() => { kjvRecorded = null; return KJV_RECORDED; }));
+/** Chapters read in the aSTARinUS voices ("book:chapter"), per translation, from the audio bucket's recorded.json. */
+const recordedLists = new Map<Translation, Promise<Set<string>>>();
+const builtIn = (t: Translation) => (t === "kjv" ? KJV_RECORDED : new Set<string>());
+function loadRecorded(t: Translation) {
+  let p = recordedLists.get(t);
+  if (!p) {
+    p = fetch(`${AUDIO_BASE}/bible/${t}/recorded.json`, { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: string[]) => new Set([...builtIn(t), ...list]))
+      .catch(() => { recordedLists.delete(t); return builtIn(t); });
+    recordedLists.set(t, p);
+  }
+  return p;
+}
+/** The aSTARinUS voices (female/male, the same two for every translation), with exact verse timings. */
+const ours = (t: Translation, b: number, c: number, readers: string[]): ChapterNarrators =>
+  ({ bookId: String(b), readers, src: `${AUDIO_BASE}/bible/${t}/{voice}/${b}/${c}.mp3`, timings: `${AUDIO_BASE}/bible/${t}/{voice}/${b}/${c}.json` });
 
-export async function chapterNarrators(t: Translation, b: number, c: number): Promise<ChapterNarrators | null> {
-  // WEB: Winfred W. Henson's public-domain reading (ebible.org), copied to our audio bucket.
-  if (t === "web") return { bookId: String(b), readers: ["henson"], src: `${AUDIO_BASE}/bible/web/${b}/${c}.mp3` };
+/** Who reads a chapter. `prefer` "henson" keeps WEB with Winfred W. Henson's human reading. */
+export async function chapterNarrators(t: Translation, b: number, c: number, prefer?: string): Promise<ChapterNarrators | null> {
+  // WEB: the aSTARinUS voices where recorded (being recorded now); otherwise, or if chosen,
+  // Winfred W. Henson's public-domain reading (ebible.org), copied to our audio bucket.
+  if (t === "web") {
+    const voiced = (await loadRecorded("web")).has(`${b}:${c}`);
+    if (voiced && prefer !== "henson") return ours("web", b, c, ["astarinus", "henson"]);
+    return { bookId: String(b), readers: voiced ? ["henson", "astarinus"] : ["henson"], src: `${AUDIO_BASE}/bible/web/${b}/${c}.mp3` };
+  }
   // KJV: read verse by verse by the aSTARinUS voices (Fish Audio), with exact verse timings.
-  if (t === "kjv") return (await loadKjvRecorded()).has(`${b}:${c}`)
-    ? { bookId: String(b), readers: ["astarinus"], src: `${AUDIO_BASE}/bible/kjv/{voice}/${b}/${c}.mp3`, timings: `${AUDIO_BASE}/bible/kjv/{voice}/${b}/${c}.json` }
-    : null;
+  if (t === "kjv") return (await loadRecorded("kjv")).has(`${b}:${c}`) ? ours("kjv", b, c, ["astarinus"]) : null;
   const a = (await loadBook(t, b)).a;
   if (!a) return null;
   const readers = a.readers ?? a.r?.[c - 1] ?? [];

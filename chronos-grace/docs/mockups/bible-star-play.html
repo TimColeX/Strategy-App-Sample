@@ -1,0 +1,151 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;font-family:Inter,sans-serif}
+#stage{width:540px;height:960px;position:relative;overflow:hidden}
+.top{position:absolute;top:54px;left:0;right:0;text-align:center}
+#lab{font:600 11px Inter;letter-spacing:.3em;text-transform:uppercase}
+#big{font:800 40px/1.1 Inter;letter-spacing:-.03em;margin-top:12px}
+svg{position:absolute;left:0;top:170px;width:540px;height:600px;overflow:visible}
+.bot{position:absolute;bottom:64px;left:40px;right:40px;text-align:center}
+#phase{font:800 28px/1.1 Inter;letter-spacing:-.03em}
+#note{font:400 16px/1.45 Inter;margin-top:10px;min-height:46px}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:22px}.dots i{width:7px;height:7px;border-radius:50%}
+</style></head><body><div id="stage">
+<div class="top"><div id="lab"></div><div id="big"></div></div>
+<svg viewBox="0 0 540 600" id="svg"></svg>
+<div class="bot"><div id="phase"></div><div id="note"></div><div class="dots" id="dots"></div></div>
+</div>
+<script>
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mix=(a,b,t)=>{a=hex(a);b=hex(b);return `rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],t))).join(',')})`};
+const win=(t,a,b)=>clamp((t-a)/(b-a)); // 0..1 progress through [a,b]
+const bump=(t,a,b)=>{const p=win(t,a,b);return Math.sin(Math.PI*p)}; // 0→1→0
+function starPts(cx,cy,R,r){let p=[];for(let i=0;i<10;i++){const a=(-90+i*36)*Math.PI/180,rr=i%2?r:R;p.push(`${cx+rr*Math.cos(a)},${cy+rr*Math.sin(a)}`)}return p.join(' ')}
+const LIGHT='#FCE29C', DARK='#DFA43A', INK='#3A2A12';
+
+const PH=[
+ {t:0,   lab:'Tap reactions', name:'Tap the star', note:'Every tap gets a different little reaction.'},
+ {t:1.4, lab:'Tap reactions', name:'Wink', note:'A quick wink and a grin.'},
+ {t:4.0, lab:'Tap reactions', name:'Spin', note:'A happy twirl on the spot.'},
+ {t:6.5, lab:'Tap reactions', name:'Giggle hops', note:'Eyes squeeze shut, four quick bounces.'},
+ {t:9.2, lab:'Tap reactions', name:'Shy blush', note:'It looks down, leans away and blushes.'},
+ {t:12.2,lab:'Book finished', name:'Genesis, finished', note:'Only for big moments: a whole book, a new stage, every 100 chapters.'},
+ {t:19.6,lab:'Night', name:'Sleepy star', note:'After dark it puts on a nightcap, yawns and drifts off. In Night colours it glows.'},
+ {t:27.2,lab:'Morning', name:'Good morning', note:'At sunrise it stretches, opens its eyes wide and hops.'},
+];
+const TAPS=[1.4,4.0,6.5,9.2];
+const BLINKS=[0.7,3.3,5.8,8.6,11.6,17.8,19.0,30.6,32.3];
+
+// gold confetti: little stars from a burst above the star
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const CONF=[...Array(110)].map(()=>({a:-Math.PI/2+(rnd()-.5)*2.6, v:260+rnd()*380, r:5+rnd()*8, spin:(rnd()-.5)*12, c:['#F5B041','#E2C585','#DFA43A','#FCE29C','#B9B9B4'][Math.floor(rnd()*5)], d:rnd()*.25}));
+const BURST=14.7;
+
+function draw(t){
+  const phase=PH.filter(p=>p.t<=t).pop(), pi=PH.indexOf(phase);
+  // night amount (background)
+  const night=win(t,19.6,20.6)*(1-win(t,27.2,28.2));
+  const bg=mix('#FFFFFF','#0B0B0B',night), fg=mix('#111111','#F2F2F0',night), mute=mix('#6E6E6E','#9A9A96',night), faint=mix('#A6A6A6','#6E6E6E',night);
+  document.getElementById('stage').style.background=bg;
+  const L=document.getElementById('lab');L.textContent=phase.lab;L.style.color=faint;
+  const B=document.getElementById('big');B.style.color=fg;
+  B.textContent= pi===5? 'Genesis ✓' : pi===6? '10:42 pm' : pi===7? '6:58 am' : '';
+  const P=document.getElementById('phase');P.textContent=phase.name;P.style.color=fg;
+  const N=document.getElementById('note');N.textContent=phase.note;N.style.color=mute;
+  document.getElementById('dots').innerHTML=['Tap','Book','Night','Morning'].map((_,i)=>{const on=(i===0&&pi<5)||(i===1&&pi===5)||(i===2&&pi===6)||(i===3&&pi===7);return `<i style="background:${on?fg:mix('#E7E7E5','#333333',night)}"></i>`}).join('');
+
+  const cx=270, base=300;
+  let y=0, sx=1, sy=1, rot=0, lean=0;
+  let eyes='open', eyeH=1, look=0, mouth='smile', mood=.6, open=0, cheek=.55, cap=0, glow=0, yawn=0;
+  // idle hop
+  const hop=(H,T)=>{const ph=(t%T)/T;const h=Math.sin(Math.PI*ph);y=-H*h;if(ph<.12||ph>.88){const q=1-Math.min(ph,1-ph)/.12;sx=1+.06*q*H/20;sy=1-.07*q*H/20}};
+
+  if(pi<5){ // ---- tap reactions
+    hop(10,1.1);
+    if(t>=1.4&&t<3.6){ // wink
+      const k=bump(t,1.5,3.4); eyes=k>.15?'wink':'open'; mood=.6+.4*k; open=k>.3?k:0; y*=.4; rot=6*k; }
+    if(t>=4.0&&t<5.6){ // spin
+      const p=ease(win(t,4.1,5.3)); rot=360*p; y=-30*Math.sin(Math.PI*p); sx=1;sy=1; open=bump(t,4.1,5.3); mood=1; }
+    if(t>=6.5&&t<8.8){ // giggle hops
+      const p=win(t,6.6,8.6); const ph=(p*4)%1; y=-22*Math.sin(Math.PI*ph); sx=1+.05*Math.cos(Math.PI*2*ph); sy=1-.05*Math.cos(Math.PI*2*ph);
+      if(p>0&&p<1){eyes='happy'; open=1; mood=1; rot=Math.sin(t*20)*4;} }
+    if(t>=9.2&&t<12.2){ // shy blush
+      const k=bump(t,9.3,12.0)**.6; y*=1-k; lean=-12*k; look=k; cheek=.55+.45*k; mood=.35; eyes='open'; eyeH=1-.25*k; }
+  } else if(pi===5){ // ---- book finished: crouch, somersault, confetti
+    hop(10,1.1);
+    const crouch=bump(t,13.6,14.4); if(t>13.6&&t<14.4){y=0;sy=1-.18*crouch;sx=1+.12*crouch}
+    if(t>=14.4&&t<15.7){const p=win(t,14.4,15.7); y=-115*Math.sin(Math.PI*p); rot=-360*ease(p); sx=1;sy=1;}
+    if(t>=15.7&&t<16.1){const q=bump(t,15.7,16.1); y=0; sy=1-.16*q; sx=1+.12*q;}
+    if(t>=14.2){eyes=t<16.2&&t>14.4?'happy':'open'; open=1; mood=1; cheek=.9;}
+  } else if(pi===6){ // ---- night
+    hop(5*(1-win(t,22,23)),1.6);
+    cap=ease(win(t,19.9,20.8)); glow=night;
+    yawn=bump(t,21.2,23.0);
+    const drowsy=win(t,23,25.2);
+    if(yawn>0.05){eyes='squeeze'; mouth='yawn'; sy=1+.06*yawn; sx=1-.03*yawn; rot=-4*yawn;}
+    else { eyeH=1-.75*drowsy; mood=.35-.15*drowsy; cheek=.45; rot=Math.sin(t*1.2)*3*drowsy; }
+    if(t>25.2){eyes='closed'; const br=Math.sin(t*1.8)*.025; sy+=br; sx-=br*.5;}
+  } else { // ---- morning
+    cap=1-ease(win(t,27.4,28.0));
+    const st=bump(t,28.2,29.6); sy=1+.22*st; sx=1-.12*st; y=-14*st;
+    if(t<28.3) eyes='closed'; else if(t<29.6){eyes='squeeze';mouth='yawn';yawn=.6*st}
+    else {eyes='wide'; open=1; mood=1; cheek=.8; if(t>30.2){hop(16,.9);} }
+  }
+
+  const cy=base+y;
+  let s=`<defs><radialGradient id="g" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${LIGHT}"/><stop offset="1" stop-color="${DARK}"/></radialGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#F5B041" stop-opacity=".45"/><stop offset=".55" stop-color="#F5B041" stop-opacity=".12"/><stop offset="1" stop-color="#F5B041" stop-opacity="0"/></radialGradient></defs>`;
+  // sunrise rays
+  if(pi===7){const r=ease(win(t,28.4,29.8))*(1-win(t,32.5,33));for(let i=0;i<12;i++){const a=i*30*Math.PI/180+t*.3;const r1=205,r2=205+38*r;s+=`<line x1="${cx+r1*Math.cos(a)}" y1="${cy+r1*Math.sin(a)}" x2="${cx+r2*Math.cos(a)}" y2="${cy+r2*Math.sin(a)}" stroke="#F5B041" stroke-width="7" stroke-linecap="round" opacity="${r*.8}"/>`}}
+  if(glow>0) s+=`<circle cx="${cx}" cy="${cy}" r="${280+8*Math.sin(t*2)}" fill="url(#glow)" opacity="${glow}"/>`;
+  // shadow
+  const sh=1+y/260; s+=`<ellipse cx="${cx}" cy="${base+190}" rx="${110*sh}" ry="${12*sh}" fill="#000" opacity="${(.13-.08*night)*sh}"/>`;
+  // night stars & zzz
+  if(night>0){for(const [x,yy,r] of [[70,60,3],[460,90,2.5],[120,420,2],[430,400,3],[60,250,2],[490,250,2.5],[230,30,2]]) s+=`<circle cx="${x}" cy="${yy}" r="${r}" fill="#F2F2F0" opacity="${night*(.4+.4*Math.sin(t*3+x))}"/>`;}
+  if(pi===6&&t>24.8){for(let k=0;k<3;k++){const p=((t*.45+k/3)%1);s+=`<text x="${cx-150-p*50}" y="${cy-120-p*80}" font-family="Inter" font-weight="800" font-size="${18+p*16}" fill="#9A9A96" opacity="${(1-p)*.9*win(t,24.8,25.6)}">z</text>`}}
+  // tap ripple
+  for(const tp of TAPS){const p=win(t,tp,tp+.6);if(p>0&&p<1){s+=`<circle cx="${cx+40}" cy="${base+20}" r="${18+50*p}" fill="none" stroke="${fg}" stroke-width="3" opacity="${.5*(1-p)}"/><circle cx="${cx+40}" cy="${base+20}" r="16" fill="${fg}" opacity="${.18*(1-p)}"/>`}}
+  // confetti (behind the star)
+  if(pi===5&&t>=BURST){for(const c of CONF){const dt=t-BURST-c.d;if(dt<0)continue;const X=cx+Math.cos(c.a)*c.v*dt*.9, Y=base-60+Math.sin(c.a)*c.v*dt+260*dt*dt;const o=clamp(1-(dt-2.8)/1.2);if(o<=0||Y>620)continue;
+    s+=`<polygon transform="translate(${X} ${Y}) rotate(${c.spin*dt*57})" points="${starPts(0,0,c.r,c.r*.45)}" fill="${c.c}" opacity="${o}"/>`}}
+  // body
+  s+=`<g transform="translate(${cx} ${cy}) rotate(${rot+lean}) scale(${sx} ${sy}) translate(${-cx} ${-cy})">`;
+  const pts=starPts(cx,cy,150,86);
+  s+=`<polygon points="${pts}" fill="url(#g)" stroke="url(#g)" stroke-width="64" stroke-linejoin="round"/>`;
+  s+=`<ellipse cx="${cx-62}" cy="${cy-78}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(-25 ${cx-62} ${cy-78})"/>`;
+  // face
+  const ey=cy-10+look*10, ex=54, ew=24, eh=48;
+  let blink=1; for(const b of BLINKS){const d=Math.abs(t-b); if(d<.11) blink=Math.min(blink,d/.11)}
+  const openEye=(x,h,w=ew,two=false)=>{let o=`<rect x="${x-w/2}" y="${ey-h/2}" width="${w}" height="${h}" rx="${w/2}" fill="${INK}"/>`;
+    if(h>18){o+=`<circle cx="${x+4}" cy="${ey-h*.22+look*6}" r="${two?6.5:5}" fill="#fff"/>`; if(two) o+=`<circle cx="${x-5}" cy="${ey+h*.2}" r="3" fill="#fff"/>`;} return o};
+  const arc=(x,up)=>`<path d="M${x-17} ${ey+(up?6:-2)} q17 ${up?-18:14} 34 0" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  for(const [i,x] of [[0,cx-ex],[1,cx+ex]]){
+    if(eyes==='happy') s+=arc(x,true);
+    else if(eyes==='closed') s+=arc(x,false);
+    else if(eyes==='squeeze') s+=`<path d="M${x-15} ${ey-10} L${x+(i?-1:1)*8} ${ey} L${x-15} ${ey+10}" transform="${i?`translate(${2*x} 0) scale(-1 1)`:''}" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else if(eyes==='wink'&&i===1) s+=arc(x,true);
+    else if(eyes==='wide') s+=openEye(x,58*blink,30,true);
+    else s+=openEye(x,Math.max(7,eh*blink*eyeH));
+    // heavy lids when drowsy
+    if(eyes==='open'&&eyeH<.9) s+=`<rect x="${x-ew/2-3}" y="${ey-eh/2-6}" width="${ew+6}" height="${(eh-eh*eyeH)/2+8}" fill="${DARK}" opacity="0"/>`;
+  }
+  // cheeks
+  for(const x of [cx-92,cx+92]) s+=`<ellipse cx="${x}" cy="${cy+26}" rx="${20+6*(cheek-.55)}" ry="${11+4*(cheek-.55)}" fill="#F08A70" opacity="${cheek*.8}"/>`;
+  // mouth
+  const my=cy+40;
+  if(mouth==='yawn'){const r=8+24*yawn; s+=`<ellipse cx="${cx}" cy="${my+r*.4}" rx="${r*.8}" ry="${r}" fill="${INK}"/><ellipse cx="${cx}" cy="${my+r*1.0}" rx="${r*.5}" ry="${r*.35}" fill="#E86A6A"/>`;}
+  else { const w=18+mood*34, d=mood*26;
+    s+=`<path d="M${cx-w} ${my} Q${cx} ${my+d*2} ${cx+w} ${my}" stroke="${INK}" stroke-width="8" fill="none" stroke-linecap="round" opacity="${1-open}"/>`;
+    if(open>0) s+=`<path d="M${cx-w} ${my-2} Q${cx} ${my+6} ${cx+w} ${my-2} Q${cx} ${my+d*2.6} ${cx-w} ${my-2}Z" fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round" opacity="${open}"/><path d="M${cx-w*.45} ${my+d*1.55} Q${cx} ${my+d*1.15} ${cx+w*.45} ${my+d*1.55} Q${cx} ${my+d*1.95} ${cx-w*.45} ${my+d*1.55}Z" fill="#E86A6A" opacity="${open}"/>`; }
+  // nightcap on the top point
+  if(cap>0){const drop=(1-cap)*-120; const tip=cy-196+drop;
+    s+=`<g opacity="${cap}" transform="translate(0 ${drop})"><path d="M${cx-62} ${cy-150} Q${cx-30} ${cy-250} ${cx+40} ${cy-262} Q${cx+120} ${cy-262} ${cx+142} ${cy-180} Q${cx+80} ${cy-232} ${cx+60} ${cy-150}Z" fill="#7C8794"/>
+    <path d="M${cx-30} ${cy-205} Q${cx+20} ${cy-232} ${cx+70} ${cy-228}" stroke="#A9B2BC" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <rect x="${cx-74}" y="${cy-166}" width="148" height="30" rx="15" fill="#F2F2F0"/><circle cx="${cx+146}" cy="${cy-172}" r="18" fill="#F2F2F0"/></g>`;}
+  s+='</g>';
+  document.getElementById('svg').innerHTML=s;
+}
+window.draw=draw; draw(0);
+</script></body></html>

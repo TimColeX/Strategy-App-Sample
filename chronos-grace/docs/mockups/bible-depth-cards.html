@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;font-family:Inter,sans-serif;color:#111}
+#page{width:1260px;padding:40px 30px 36px;background:#fff}
+h1{font:800 30px Inter;letter-spacing:-.03em;text-align:center}
+.sub{font:400 15px Inter;color:#6E6E6E;text-align:center;margin-top:6px}
+.row{display:flex;gap:30px;justify-content:center;margin-top:30px}
+.col{width:380px}
+.lab{font:600 11px Inter;letter-spacing:.3em;text-transform:uppercase;color:#A6A6A6;text-align:center}
+.name{font:800 22px Inter;letter-spacing:-.02em;text-align:center;margin-top:6px}
+.desc{font:400 13.5px/1.45 Inter;color:#6E6E6E;text-align:center;margin:6px 10px 14px;min-height:40px}
+.phone{width:380px;height:780px;border-radius:44px;border:1px solid #E7E7E5;background:#fff;position:relative;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.06)}
+.top{position:absolute;top:0;left:0;right:0;height:92px;padding:48px 22px 0;display:flex;align-items:center;justify-content:space-between;z-index:5;background:linear-gradient(#fff 70%,rgba(255,255,255,0))}
+.brand{font:800 13px Inter}.brand span{font-weight:400;color:#A6A6A6}
+.chap{font:600 14px Inter}
+.st{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#EFEFED,#B9B9B4)}
+.bar{position:absolute;bottom:0;left:0;right:0;height:110px;z-index:5;background:linear-gradient(rgba(255,255,255,0),#fff 22%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:26px}
+.acts{display:flex;gap:8px;margin-bottom:16px}.acts i{font:500 12px Inter;font-style:normal;border:1px solid #E7E7E5;border-radius:999px;padding:7px 13px;color:#111}
+.tabs{display:flex;gap:34px;font:600 10.5px Inter;letter-spacing:.25em;color:#A6A6A6}.tabs b{color:#111;border-bottom:2px solid #111;padding-bottom:5px}
+.stage{position:absolute;left:0;right:0;top:92px;bottom:110px;perspective:900px}
+.card{position:absolute;left:28px;right:28px;top:50%;height:330px;margin-top:-165px;border-radius:30px;padding:30px 26px;display:flex;flex-direction:column;justify-content:center;will-change:transform,filter}
+.card .v{font:400 20px/1.5 "Source Serif 4",Georgia,serif;letter-spacing:-.005em}
+.card .v sup{font:500 11px Inter;color:#A6A6A6;margin-right:3px;vertical-align:super}
+.card .r{font:600 10.5px Inter;letter-spacing:.25em;text-transform:uppercase;margin-top:18px}
+.card .n{position:absolute;top:24px;left:26px;font:600 10.5px Inter;letter-spacing:.25em;text-transform:uppercase}
+/* A: white cards with a soft shadow */
+.A .card{background:#fff;border:1px solid #EDEDEB;box-shadow:0 18px 50px rgba(0,0,0,.09)}
+.A .card .r,.A .card .n{color:#A6A6A6}
+/* B: same cards on a drum */
+.B .card{background:#FAFAF9;border:1px solid #E7E7E5}
+.B .card .r,.B .card .n{color:#A6A6A6}
+/* C: grey tiles, the centre one dark */
+.C .card .r,.C .card .n{color:inherit;opacity:.55}
+.hint{position:absolute;right:22px;bottom:126px;z-index:6;font:600 10px Inter;letter-spacing:.25em;color:#A6A6A6}
+</style></head><body><div id="page">
+<h1>Bible cards with depth</h1>
+<div class="sub">Swipe up: the next card comes forward sharp; the ones above and below shrink, fade and blur. Greys only.</div>
+<div class="row" id="row"></div>
+</div>
+<script>
+const VERSES=[
+ ['1–2','In the beginning was the Word, and the Word was with God, and the Word was God. The same was in the beginning with God.'],
+ ['3','All things were made by him; and without him was not any thing made that was made.'],
+ ['4–5','In him was life; and the life was the light of men. And the light shineth in darkness; and the darkness comprehended it not.'],
+ ['6–7','There was a man sent from God, whose name was John. The same came for a witness, to bear witness of the Light.'],
+ ['8–9','He was not that Light, but was sent to bear witness of that Light. That was the true Light, which lighteth every man that cometh into the world.'],
+];
+const OPTS=[
+ {k:'A',lab:'Option A',name:'Depth stack',desc:'White cards. The cards above and below peek out smaller, softer and blurred.'},
+ {k:'B',lab:'Option B',name:'Turning drum',desc:'The cards sit on a slow wheel: the ones above and below tilt away as they leave.'},
+ {k:'C',lab:'Option C',name:'Grey tiles',desc:'Like your reference: solid tiles in shades of grey. The card you\u2019re on turns black with white words.'},
+];
+const row=document.getElementById('row');
+row.innerHTML=OPTS.map(o=>`<div class="col"><div class="lab">${o.lab}</div><div class="name">${o.name}</div><div class="desc">${o.desc}</div>
+<div class="phone ${o.k}"><div class="top"><div class="brand">aSTARinUS <span>Bible</span></div><div class="chap">John 1 ⌄</div><div class="st"></div></div>
+<div class="stage">${VERSES.map((v,i)=>`<div class="card" data-i="${i}"><div class="n">Card ${i+1} of 28</div><div class="v">${v[1].replace(/^/,'<sup>'+v[0].split('–')[0]+'</sup>')}</div><div class="r">Verses ${v[0]}</div></div>`).join('')}</div>
+<div class="hint">SWIPE UP</div>
+<div class="bar"><div class="acts"><i>✧ Highlight</i><i>↗ Share</i><i>♡ Support</i></div><div class="tabs"><b>SCROLL</b><span>LISTEN</span><span>SET UP</span></div></div></div></div>`).join('');
+const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const greyMix=(a,b,t)=>{const h=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const x=h(a),y=h(b);return `rgb(${x.map((v,i)=>Math.round(v+(y[i]-v)*t)).join(',')})`};
+// p = current position (0 = card 1 centred, 1 = card 2 ...)
+function layout(p){
+  document.querySelectorAll('.phone').forEach(ph=>{
+    const k=ph.classList[1];
+    ph.querySelectorAll('.card').forEach(c=>{
+      const d=+c.dataset.i-p, a=Math.abs(d);
+      let tf='',blur=0,op=1,z=100-Math.round(a*10);
+      if(k==='A'){const y=d*250, s=1-.16*Math.min(a,2); tf=`translateY(${y}px) scale(${s})`; blur=sm(.15,1,a)*5+Math.max(0,a-1)*3; op=clamp(1-.35*a,0,1);}
+      if(k==='B'){const ang=d*30, s=1-.08*Math.min(a,2); tf=`translateY(${Math.sin(ang*Math.PI/180)*360}px) translateZ(${-(1-Math.cos(ang*Math.PI/180))*360}px) rotateX(${-ang}deg) scale(${s})`; blur=sm(.15,1,a)*4.5+Math.max(0,a-1)*3; op=clamp(1-.4*a,0,1);}
+      if(k==='C'){const y=d*250, s=1-.18*Math.min(a,2); tf=`translateY(${y}px) scale(${s})`; blur=sm(.15,1,a)*5+Math.max(0,a-1)*3; op=clamp(1-.3*a,0,1);
+        const t=sm(.1,.9,a); const tones=['#D9D9D6','#E7E7E5','#CFCFCB','#E2E2DF','#D4D4D0']; c.style.background=greyMix('#111111',tones[+c.dataset.i%5],t); c.style.color=greyMix('#FFFFFF','#3A3A3A',t);
+        c.style.boxShadow=`0 ${24*(1-t)}px ${60*(1-t)}px rgba(0,0,0,${.18*(1-t)})`;}
+      c.style.transform=tf; c.style.filter=blur>.05?`blur(${blur.toFixed(2)}px)`:'none'; c.style.opacity=op; c.style.zIndex=z;
+    });
+  });
+}
+// timeline: rest, swipe, rest ... (each swipe .7s, each rest 1.3s), then back to the start
+function draw(t){ const cycle=2.0, n=3; const T=t%(cycle*n+1.6); let p;
+  if(T<cycle*n){const i=Math.floor(T/cycle), f=T%cycle; p=i+(f<1.3?0:ease((f-1.3)/.7));}
+  else p=n-ease(clamp((T-cycle*n)/1.2))*n;
+  layout(p+1); }
+window.draw=draw; window.layout=layout; layout(1);
+</script></body></html>

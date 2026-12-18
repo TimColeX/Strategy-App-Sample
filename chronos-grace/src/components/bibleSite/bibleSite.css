@@ -31,9 +31,10 @@ a { color: inherit; }
 .bs-prog { position: relative; height: 1px; background: var(--g3); margin: 14px 24px 0; }
 .bs-prog i { position: absolute; left: 0; top: -1px; height: 3px; background: var(--ink); transition: width .3s ease; }
 .bs-meta { display: flex; justify-content: space-between; padding: 12px 24px 0; }
-.bs-cards { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.bs-cards { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; outline: none; }
+.bs-cards.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .bs-cards::-webkit-scrollbar { display: none; }
-.bs-card { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; padding: 18px 22px 22px; }
+.bs-card { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; padding: 18px 22px 22px; }
 /* The verse sits in the middle of the space above the buttons; a card that's too tall grows downward, so the fit check can see it. */
 .bs-body { margin: auto 0; padding: 30px 26px; width: 100%; max-width: 30rem; align-self: center; position: relative;
   background: var(--card); border: 1px solid var(--cardline); border-radius: 28px; box-shadow: var(--cardshadow); will-change: transform, filter; transform-origin: 50% 50%; }

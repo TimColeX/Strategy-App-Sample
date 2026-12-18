@@ -270,16 +270,25 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
   const box = useRef<HTMLDivElement>(null);
   const [card, setCard] = useState(0);
   const placed = useRef(false);
+  const cardRef = useRef(0);
+  cardRef.current = card;
 
-  // Depth: the card you're on is sharp in the middle; the ones above and below are pulled in to
-  // peek out, smaller, fainter and blurred. Driven by the scroll position, so it follows the finger.
-  const raf = useRef(0);
+  // The cards move by our own swipe, not the page's scroll: the cards follow the finger exactly, and on
+  // letting go they glide to the next card in one eased motion (about 0.42 s), so nothing jitters.
+  // `pos` is where we are (0 = first card in the middle, 1.5 = halfway between the second and third).
+  const pos = useRef(0);
+  const heights = useRef<number[]>([]);
+  const anim = useRef(0);
+  const n = cards.length;
+
+  // Depth: the card in the middle is sharp; the ones above and below peek out, smaller, washed out and blurred.
   const depth = useCallback(() => {
     const el = box.current;
     if (!el || !el.clientHeight) return;
-    const H = el.clientHeight, at = el.scrollTop / H;
+    const at = pos.current;
     const secs = el.querySelectorAll<HTMLElement>(".bs-card");
-    const hOf = (i: number) => secs[Math.max(0, Math.min(secs.length - 1, i))]?.querySelector<HTMLElement>(".bs-body")?.offsetHeight ?? 0;
+    const hs = heights.current;
+    const hOf = (i: number) => hs[Math.max(0, Math.min(hs.length - 1, i))] ?? 0;
     const lo = Math.floor(at), f = at - lo;
     const hc = hOf(lo) * (1 - f) + hOf(lo + 1) * f; // the card in the middle (blended mid-swipe)
     const PEEK = 40; // how much of the cards above and below shows past the middle card's edge
@@ -288,62 +297,133 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
       if (!body) return;
       const d = i - at, a = Math.abs(d);
       if (a > 2.2) { body.style.cssText = "visibility:hidden"; return; }
-      const h = body.offsetHeight;
+      const h = hOf(i);
       const D = Math.max(hc * 0.25, hc / 2 + PEEK - 0.42 * h); // a neighbour's centre, from the middle card's centre
       const shown = Math.sign(d) * (a <= 1 ? D * a : D + (a - 1) * 24); // further cards tuck in behind
       const scale = 1 - 0.16 * Math.min(a, 1.5);
       const sm = Math.min(1, Math.max(0, (a - 0.3) / 0.7));
       const blur = sm * sm * (3 - 2 * sm) * 4 + Math.max(0, a - 1) * 3;
-      body.style.cssText = `transform:translateY(${(shown - d * H).toFixed(1)}px) scale(${scale.toFixed(3)});`
-        + `filter:${blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none"};opacity:${a <= 1 ? 1 : Math.max(0, 1 - (a - 1) / 0.5).toFixed(3)};`
+      body.style.cssText = `transform:translate3d(0,${shown.toFixed(2)}px,0) scale(${scale.toFixed(4)});`
+        + `filter:${blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : "none"};opacity:${a <= 1 ? 1 : Math.max(0, 1 - (a - 1) / 0.5).toFixed(3)};`
         + `--fade:${Math.min(0.55, 0.42 * a).toFixed(3)};`
         + `z-index:${10 - Math.round(a * 3)};pointer-events:${a < 0.5 ? "auto" : "none"}`;
     });
   }, []);
+  // Card heights, measured once (not on every frame).
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    heights.current = [...el.querySelectorAll<HTMLElement>(".bs-card")].map((sec) => sec.querySelector<HTMLElement>(".bs-body")?.offsetHeight ?? 0);
+    depth();
+  }, [depth]);
+
+  const settle = useCallback((i: number) => {
+    if (i !== cardRef.current) { setCard(i); onCard(i); }
+  }, [onCard]);
+  /** Glide to card `i` (or jump there with `instant`). */
+  const glide = useCallback((i: number, instant = false) => {
+    cancelAnimationFrame(anim.current);
+    const to = Math.max(0, Math.min(Math.max(0, n - 1), i));
+    settle(to);
+    const from = pos.current;
+    if (instant || Math.abs(to - from) < 0.001 || matchMedia("(prefers-reduced-motion: reduce)").matches) { pos.current = to; depth(); return; }
+    const t0 = performance.now(), dur = 420 + Math.min(260, Math.abs(to - from - 1) * 120);
+    const ease = (t: number) => 1 - Math.pow(1 - t, 4); // fast start, long soft landing
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / dur);
+      pos.current = from + (to - from) * ease(t);
+      depth();
+      if (t < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  }, [n, depth, settle]);
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
   // Back where you were reading, once the cards are ready.
   useEffect(() => {
     if (placed.current || !cards.length || !box.current) return;
     placed.current = true;
     const i = Math.min(start, cards.length - 1);
-    box.current.scrollTop = i * box.current.clientHeight;
+    pos.current = i;
     setCard(i);
-    depth();
-  }, [cards, start, depth]);
+    measure();
+  }, [cards, start, measure]);
 
   // A long passage in large text: shrink that card's text until the card fits the screen.
   useLayoutEffect(() => {
-    const fit = () => box.current?.querySelectorAll<HTMLElement>(".bs-card").forEach((card) => {
-      const v = card.querySelector<HTMLElement>(".bs-verse");
-      if (!v) return;
-      v.style.fontSize = v.dataset.size + "px";
-      for (let px = Number(v.dataset.size), n = 0; card.scrollHeight > card.clientHeight + 1 && px > 14 && n < 30; n++) v.style.fontSize = `${(px -= 0.5)}px`;
-    });
+    const fit = () => {
+      box.current?.querySelectorAll<HTMLElement>(".bs-card").forEach((card) => {
+        const v = card.querySelector<HTMLElement>(".bs-verse");
+        if (!v) return;
+        v.style.fontSize = v.dataset.size + "px";
+        for (let px = Number(v.dataset.size), n = 0; card.scrollHeight > card.clientHeight + 1 && px > 14 && n < 30; n++) v.style.fontSize = `${(px -= 0.5)}px`;
+      });
+      measure();
+    };
     fit();
-    depth();
     window.addEventListener("resize", fit);
     void document.fonts?.ready.then(fit);
     return () => window.removeEventListener("resize", fit);
-  }, [cards, size, depth]);
+  }, [cards, size, measure]);
 
+  // Hands-free: the cards follow the reading aloud.
   useEffect(() => {
-    if (follow < 0 || !box.current) return;
-    box.current.scrollTo({ top: follow * box.current.clientHeight, behavior: "smooth" });
-  }, [follow]);
+    if (follow < 0) return;
+    glide(follow);
+  }, [follow, glide]);
 
-  useLayoutEffect(() => {
+  // The swipe: follow the finger, then on letting go glide one card on (or back), by distance or speed.
+  const drag = useRef<{ id: number; y: number; from: number; live: boolean; last: number; t: number; v: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    drag.current = { id: e.pointerId, y: e.clientY, from: pos.current, live: false, last: e.clientY, t: performance.now(), v: 0 };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const g = drag.current, el = box.current;
+    if (!g || g.id !== e.pointerId || !el) return;
+    const dy = e.clientY - g.y;
+    if (!g.live) {
+      if (Math.abs(dy) < 8) return;
+      g.live = true;
+      cancelAnimationFrame(anim.current);
+      g.from = pos.current; g.y = e.clientY;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("dragging");
+      return;
+    }
+    const now = performance.now(), dt = Math.max(1, now - g.t);
+    g.v = 0.75 * ((e.clientY - g.last) / dt) + 0.25 * g.v; // px per ms, smoothed
+    g.last = e.clientY; g.t = now;
+    let p = g.from - dy / (el.clientHeight * 0.55);
+    if (p < 0) p = -Math.min(0.25, -p * 0.35); // a little give at either end
+    if (p > n - 1) p = n - 1 + Math.min(0.25, (p - (n - 1)) * 0.35);
+    pos.current = p;
     depth();
-    window.addEventListener("resize", depth);
-    return () => window.removeEventListener("resize", depth);
-  }, [cards, size, depth]);
-
-  const onScroll = () => {
-    const el = box.current;
-    if (!el || !el.clientHeight) return;
-    cancelAnimationFrame(raf.current);
-    raf.current = requestAnimationFrame(depth);
-    const i = Math.round(el.scrollTop / el.clientHeight);
-    if (i !== card) { setCard(i); onCard(i); }
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = drag.current;
+    drag.current = null;
+    box.current?.classList.remove("dragging");
+    if (!g || !g.live) return;
+    const base = Math.round(g.from), moved = pos.current - g.from;
+    const fast = Math.abs(g.v) > 0.35 && Math.abs(moved) > 0.06; // a flick (not just a twitch)
+    let to = base;
+    if (moved > 0.15 || (fast && g.v < 0)) to = base + 1;
+    else if (moved < -0.15 || (fast && g.v > 0)) to = base - 1;
+    glide(to);
+    void e;
+  };
+  // Mouse wheel and trackpad: one card per gesture.
+  const wheel = useRef({ acc: 0, until: 0 });
+  const onWheel = (e: React.WheelEvent) => {
+    const w = wheel.current, now = performance.now();
+    if (now < w.until) return;
+    w.acc += e.deltaY;
+    if (Math.abs(w.acc) > 40) { glide(cardRef.current + Math.sign(w.acc)); w.acc = 0; w.until = now + 450; }
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (["ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); glide(cardRef.current + 1); }
+    if (["ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); glide(cardRef.current - 1); }
   };
 
   const total = cards.length;
@@ -354,7 +434,7 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
         <span className="bs-lab bs-g">{total ? `Card ${card + 1} of ${total}` : " "}</span>
         <span className="bs-lab bs-g">{card < total - 1 ? "Swipe up" : chapterDone ? "Read ✓" : " "}</span>
       </div>
-      <div className="bs-cards" ref={box} onScroll={onScroll}>
+      <div className="bs-cards" ref={box} tabIndex={0} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel} onKeyDown={onKey}>
         {failed && <div className="bs-card"><p className="bs-empty">This chapter couldn't load. Check your connection and try again.</p></div>}
         {!failed && !total && <div className="bs-card"><p className="bs-empty">Opening…</p></div>}
         {cards.map((k, i) => (

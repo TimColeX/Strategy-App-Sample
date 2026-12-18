@@ -121,7 +121,7 @@ a { color: inherit; }
 /* Highlight · Share · Support, under each card */
 .bs-hl { background: var(--hl); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .05em; }
 /* One fixed row under the cards: it stays still while the cards move, and acts on the card in the middle. */
-.bs-acts { display: flex; gap: 8px; width: calc(100% - 44px); max-width: 30rem; margin: 6px auto 14px; flex-shrink: 0; position: relative; z-index: 20; }
+.bs-acts { display: flex; gap: 8px; width: calc(100% - 44px); max-width: 30rem; margin: 6px auto 14px; flex-shrink: 0; }
 .bs-acts button { background: var(--bg); flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--g3); border-radius: 999px; padding: 10px 0; font: 500 13.5px Inter, sans-serif; white-space: nowrap; }
 .bs-acts button svg { width: 16px; height: 16px; flex: none; }
 .bs-acts button.on { border-color: var(--ink); }

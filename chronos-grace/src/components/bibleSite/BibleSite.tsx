@@ -284,7 +284,7 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
     const hc = hOf(lo) * (1 - f) + hOf(lo + 1) * f; // the card in the middle (blended mid-swipe)
     const PEEK = 40; // how much of the cards above and below shows past the middle card's edge
     secs.forEach((sec, i) => {
-      const body = sec.querySelector<HTMLElement>(".bs-body"), acts = sec.querySelector<HTMLElement>(".bs-acts");
+      const body = sec.querySelector<HTMLElement>(".bs-body");
       if (!body) return;
       const d = i - at, a = Math.abs(d);
       if (a > 2.2) { body.style.cssText = "visibility:hidden"; return; }
@@ -298,7 +298,6 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
         + `filter:${blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none"};opacity:${a <= 1 ? 1 : Math.max(0, 1 - (a - 1) / 0.5).toFixed(3)};`
         + `--fade:${Math.min(0.55, 0.42 * a).toFixed(3)};`
         + `z-index:${10 - Math.round(a * 3)};pointer-events:${a < 0.5 ? "auto" : "none"}`;
-      if (acts) acts.style.opacity = String(Math.max(0, 1 - a * 2.5));
     });
   }, []);
 
@@ -372,28 +371,29 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
               <span className="bs-lab bs-ref">{k.from === k.to ? `Verse ${k.from}` : `Verses ${k.from}–${k.to}`}</span>
               {i === total - 1 && next && <button className="bs-next" onClick={onNext}>Next · {next} ›</button>}
             </div>
-            {(() => {
-              const lit = k.verses.every((v) => isLit(v.n));
-              return (
-                <div className="bs-acts">
-                  <button className={lit ? "on" : ""} aria-pressed={lit} onClick={() => onHighlight(k.verses.map((v) => v.n))}>
-                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" fill={lit ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-                    {lit ? "Highlighted" : "Highlight"}
-                  </button>
-                  <button onClick={() => onShare(k)}>
-                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    Share
-                  </button>
-                  <button onClick={onSupport}>
-                    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
-                    Support
-                  </button>
-                </div>
-              );
-            })()}
           </section>
         ))}
       </div>
+        {cards[card] && (() => {
+          const k = cards[card];
+          const lit = k.verses.every((v) => isLit(v.n));
+          return (
+            <div className="bs-acts">
+              <button className={lit ? "on" : ""} aria-pressed={lit} onClick={() => onHighlight(k.verses.map((v) => v.n))}>
+                <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" fill={lit ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                {lit ? "Highlighted" : "Highlight"}
+              </button>
+              <button onClick={() => onShare(k)}>
+                <svg viewBox="0 0 24 24" aria-hidden><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                Share
+              </button>
+              <button onClick={onSupport}>
+                <svg viewBox="0 0 24 24" aria-hidden><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+                Support
+              </button>
+            </div>
+          );
+        })()}
     </>
   );
 }

@@ -33,9 +33,22 @@ h1{font:800 30px Inter;letter-spacing:-.03em;text-align:center}
 .B .card .r,.B .card .n{color:#A6A6A6}
 /* C: grey tiles, the centre one dark */
 .C .card .r,.C .card .n{color:inherit;opacity:.55}
+/* Night colours */
+.night,.night #page{background:#0B0B0B;color:#F2F2F0}
+.night .sub,.night .desc{color:#9A9A96}.night .lab{color:#6E6E6E}
+.night .phone{background:#0B0B0B;border-color:#262626;box-shadow:none}
+.night .top{background:linear-gradient(#0B0B0B 70%,rgba(11,11,11,0))}
+.night .bar{background:linear-gradient(rgba(11,11,11,0),#0B0B0B 22%)}
+.night .acts i{border-color:#2E2E2E;color:#F2F2F0}.night .tabs b{color:#F2F2F0;border-color:#F2F2F0}.night .tabs{color:#6E6E6E}
+.night .brand span{color:#6E6E6E}
+.night .st{background:radial-gradient(circle at 38% 30%,#6E6E6E,#3A3A3A)}
+.night .A .card{background:#161616;border-color:#262626;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.night .B .card{background:#131313;border-color:#262626}
+.night .A .card .r,.night .A .card .n,.night .B .card .r,.night .B .card .n{color:#6E6E6E}
+.night .card .v sup{color:#6E6E6E}
 .hint{position:absolute;right:22px;bottom:126px;z-index:6;font:600 10px Inter;letter-spacing:.25em;color:#A6A6A6}
 </style></head><body><div id="page">
-<h1>Bible cards with depth</h1>
+<h1 id="h">Bible cards with depth</h1>
 <div class="sub">Swipe up: the next card comes forward sharp; the ones above and below shrink, fade and blur. Greys only.</div>
 <div class="row" id="row"></div>
 </div>
@@ -47,12 +60,13 @@ const VERSES=[
  ['6–7','There was a man sent from God, whose name was John. The same came for a witness, to bear witness of the Light.'],
  ['8–9','He was not that Light, but was sent to bear witness of that Light. That was the true Light, which lighteth every man that cometh into the world.'],
 ];
+if(location.hash==='#night'){document.body.classList.add('night');}
 const OPTS=[
- {k:'A',lab:'Option A',name:'Depth stack',desc:'White cards. The cards above and below peek out smaller, softer and blurred.'},
+ {k:'A',lab:'Option A',name:'Depth stack',desc:(location.hash==='#night'?'Dark cards on black. ':'White cards. ')+'The cards above and below peek out smaller, softer and blurred.'},
  {k:'B',lab:'Option B',name:'Turning drum',desc:'The cards sit on a slow wheel: the ones above and below tilt away as they leave.'},
- {k:'C',lab:'Option C',name:'Grey tiles',desc:'Like your reference: solid tiles in shades of grey. The card you\u2019re on turns black with white words.'},
+ {k:'C',lab:'Option C',name:'Grey tiles',desc:location.hash==='#night'?'Solid tiles in dark greys. The card you\u2019re on turns white with black words.':'Like your reference: solid tiles in shades of grey. The card you\u2019re on turns black with white words.'},
 ];
-const row=document.getElementById('row');
+const row=document.getElementById('row'); if(location.hash==='#night') document.getElementById('h').textContent='Bible cards with depth \u00b7 Night';
 row.innerHTML=OPTS.map(o=>`<div class="col"><div class="lab">${o.lab}</div><div class="name">${o.name}</div><div class="desc">${o.desc}</div>
 <div class="phone ${o.k}"><div class="top"><div class="brand">aSTARinUS <span>Bible</span></div><div class="chap">John 1 ⌄</div><div class="st"></div></div>
 <div class="stage">${VERSES.map((v,i)=>`<div class="card" data-i="${i}"><div class="n">Card ${i+1} of 28</div><div class="v">${v[1].replace(/^/,'<sup>'+v[0].split('–')[0]+'</sup>')}</div><div class="r">Verses ${v[0]}</div></div>`).join('')}</div>
@@ -71,8 +85,8 @@ function layout(p){
       if(k==='A'){const y=d*250, s=1-.16*Math.min(a,2); tf=`translateY(${y}px) scale(${s})`; blur=sm(.15,1,a)*5+Math.max(0,a-1)*3; op=clamp(1-.35*a,0,1);}
       if(k==='B'){const ang=d*30, s=1-.08*Math.min(a,2); tf=`translateY(${Math.sin(ang*Math.PI/180)*360}px) translateZ(${-(1-Math.cos(ang*Math.PI/180))*360}px) rotateX(${-ang}deg) scale(${s})`; blur=sm(.15,1,a)*4.5+Math.max(0,a-1)*3; op=clamp(1-.4*a,0,1);}
       if(k==='C'){const y=d*250, s=1-.18*Math.min(a,2); tf=`translateY(${y}px) scale(${s})`; blur=sm(.15,1,a)*5+Math.max(0,a-1)*3; op=clamp(1-.3*a,0,1);
-        const t=sm(.1,.9,a); const tones=['#D9D9D6','#E7E7E5','#CFCFCB','#E2E2DF','#D4D4D0']; c.style.background=greyMix('#111111',tones[+c.dataset.i%5],t); c.style.color=greyMix('#FFFFFF','#3A3A3A',t);
-        c.style.boxShadow=`0 ${24*(1-t)}px ${60*(1-t)}px rgba(0,0,0,${.18*(1-t)})`;}
+        const t=sm(.1,.9,a); const N=document.body.classList.contains('night'); const tones=N?['#2A2A2A','#222222','#303030','#262626','#2D2D2D']:['#D9D9D6','#E7E7E5','#CFCFCB','#E2E2DF','#D4D4D0']; c.style.background=greyMix(N?'#F2F2F0':'#111111',tones[+c.dataset.i%5],t); c.style.color=greyMix(N?'#111111':'#FFFFFF',N?'#B9B9B4':'#3A3A3A',t);
+        c.style.boxShadow=N?'none':`0 ${24*(1-t)}px ${60*(1-t)}px rgba(0,0,0,${.18*(1-t)})`;}
       c.style.transform=tf; c.style.filter=blur>.05?`blur(${blur.toFixed(2)}px)`:'none'; c.style.opacity=op; c.style.zIndex=z;
     });
   });

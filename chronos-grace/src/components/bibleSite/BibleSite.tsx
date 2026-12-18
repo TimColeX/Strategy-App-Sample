@@ -271,6 +271,37 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
   const [card, setCard] = useState(0);
   const placed = useRef(false);
 
+  // Depth: the card you're on is sharp in the middle; the ones above and below are pulled in to
+  // peek out, smaller, fainter and blurred. Driven by the scroll position, so it follows the finger.
+  const raf = useRef(0);
+  const depth = useCallback(() => {
+    const el = box.current;
+    if (!el || !el.clientHeight) return;
+    const H = el.clientHeight, at = el.scrollTop / H;
+    const secs = el.querySelectorAll<HTMLElement>(".bs-card");
+    const hOf = (i: number) => secs[Math.max(0, Math.min(secs.length - 1, i))]?.querySelector<HTMLElement>(".bs-body")?.offsetHeight ?? 0;
+    const lo = Math.floor(at), f = at - lo;
+    const hc = hOf(lo) * (1 - f) + hOf(lo + 1) * f; // the card in the middle (blended mid-swipe)
+    const PEEK = 40; // how much of the cards above and below shows past the middle card's edge
+    secs.forEach((sec, i) => {
+      const body = sec.querySelector<HTMLElement>(".bs-body"), acts = sec.querySelector<HTMLElement>(".bs-acts");
+      if (!body) return;
+      const d = i - at, a = Math.abs(d);
+      if (a > 2.2) { body.style.cssText = "visibility:hidden"; return; }
+      const h = body.offsetHeight;
+      const D = Math.max(hc * 0.25, hc / 2 + PEEK - 0.42 * h); // a neighbour's centre, from the middle card's centre
+      const shown = Math.sign(d) * (a <= 1 ? D * a : D + (a - 1) * 24); // further cards tuck in behind
+      const scale = 1 - 0.16 * Math.min(a, 1.5);
+      const sm = Math.min(1, Math.max(0, (a - 0.3) / 0.7));
+      const blur = sm * sm * (3 - 2 * sm) * 4 + Math.max(0, a - 1) * 3;
+      body.style.cssText = `transform:translateY(${(shown - d * H).toFixed(1)}px) scale(${scale.toFixed(3)});`
+        + `filter:${blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none"};opacity:${a <= 1 ? 1 : Math.max(0, 1 - (a - 1) / 0.5).toFixed(3)};`
+        + `--fade:${Math.min(0.55, 0.42 * a).toFixed(3)};`
+        + `z-index:${10 - Math.round(a * 3)};pointer-events:${a < 0.5 ? "auto" : "none"}`;
+      if (acts) acts.style.opacity = String(Math.max(0, 1 - a * 2.5));
+    });
+  }, []);
+
   // Back where you were reading, once the cards are ready.
   useEffect(() => {
     if (placed.current || !cards.length || !box.current) return;
@@ -278,7 +309,8 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
     const i = Math.min(start, cards.length - 1);
     box.current.scrollTop = i * box.current.clientHeight;
     setCard(i);
-  }, [cards, start]);
+    depth();
+  }, [cards, start, depth]);
 
   // A long passage in large text: shrink that card's text until the card fits the screen.
   useLayoutEffect(() => {
@@ -289,19 +321,28 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
       for (let px = Number(v.dataset.size), n = 0; card.scrollHeight > card.clientHeight + 1 && px > 14 && n < 30; n++) v.style.fontSize = `${(px -= 0.5)}px`;
     });
     fit();
+    depth();
     window.addEventListener("resize", fit);
     void document.fonts?.ready.then(fit);
     return () => window.removeEventListener("resize", fit);
-  }, [cards, size]);
+  }, [cards, size, depth]);
 
   useEffect(() => {
     if (follow < 0 || !box.current) return;
     box.current.scrollTo({ top: follow * box.current.clientHeight, behavior: "smooth" });
   }, [follow]);
 
+  useLayoutEffect(() => {
+    depth();
+    window.addEventListener("resize", depth);
+    return () => window.removeEventListener("resize", depth);
+  }, [cards, size, depth]);
+
   const onScroll = () => {
     const el = box.current;
     if (!el || !el.clientHeight) return;
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(depth);
     const i = Math.round(el.scrollTop / el.clientHeight);
     if (i !== card) { setCard(i); onCard(i); }
   };

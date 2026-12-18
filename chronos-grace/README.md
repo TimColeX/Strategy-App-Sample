@@ -182,6 +182,7 @@ Until those are set, Settings → Support aSTARinUS says payments aren't connect
 
 **When people are asked** (`src/lib/monetization.ts`):
 - Always available from Settings.
+- One quiet line at the foot of the **Sunday letter** (never a separate email): "aSTARinUS is free for everyone. If it blesses you, you can support aSTARinUS." It links to `astarinus.com/#support`, which opens Support (tracked as `tip_modal_opened` with source `email`). Sent by `supabase/functions/email-notify` (`layout({ support: true })`).
 - A small, dismissible card after a blessing has been heard to the end, or on a milestone day.
 - Never in someone's first week, and at most once every 30 days.
 

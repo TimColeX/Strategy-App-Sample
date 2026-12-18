@@ -201,6 +201,13 @@ export default function App() {
   }, []);
   // A gift (from Stripe, or recorded by the admin) lights the heart and queues the spoken thank-you.
   useEffect(() => { if (profile) void refreshGift().catch(() => {}); }, [!!profile]);
+  // astarinus.com/#support (the link at the foot of the Sunday letter) opens Support.
+  useEffect(() => {
+    if (location.hash !== "#support") return;
+    history.replaceState(null, "", location.pathname + location.search);
+    setOverlay({ kind: "support", source: "email" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Stripe sends people back to #thank-you after a tip.
   useEffect(() => {
     if (location.hash === "#thank-you") {

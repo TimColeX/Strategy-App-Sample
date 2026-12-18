@@ -52,7 +52,7 @@ const VERSES: [string, string][] = [
 
 // --- Email layout -----------------------------------------------------------
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-function layout(o: { pre: string; title: string; body: string; cta: string; href: string; unsub: string; kindName: string }) {
+function layout(o: { pre: string; title: string; body: string; cta: string; href: string; unsub: string; kindName: string; support?: boolean }) {
   return `<!doctype html><html><body style="margin:0;background:#07090F">
 <span style="display:none;max-height:0;overflow:hidden">${esc(o.pre)}</span>
 <div style="background:#07090F;padding:32px 16px;font-family:Inter,'Segoe UI',Arial,sans-serif;color:#E7E9F2">
@@ -64,6 +64,7 @@ function layout(o: { pre: string; title: string; body: string; cta: string; href
 <p style="margin:26px 0 0;font-style:italic;font-family:Georgia,serif;color:#FFF3D6;font-size:15px">until the day dawn, and the day star arise in your hearts</p>
 <p style="margin:4px 0 0;font-size:11px;color:#F5B041;letter-spacing:.1em">2 PETER 1:19</p>
 </div>
+${o.support ? `<p style="text-align:center;font-size:12px;line-height:1.6;color:#9AA2B8;margin:18px auto 0;max-width:460px">aSTARinUS is free for everyone. If it blesses you, you can <a href="${SITE}/#support" style="color:#F5B041">support aSTARinUS</a>.</p>` : ""}
 <p style="text-align:center;font-size:11px;line-height:1.6;color:#646C84;margin:16px auto 0;max-width:460px">
 aSTARinUS by RADARLADE Solutions.<br>
 <a href="${o.unsub}" style="color:#9AA2B8">Stop ${o.kindName}</a> · <a href="${o.unsub.replace(/\/[a-z]+$/, "/all")}" style="color:#9AA2B8">Stop all emails</a> · <a href="${SITE}/privacy/" style="color:#9AA2B8">Privacy</a></p>
@@ -148,7 +149,7 @@ function compose(d: Due): { subject: string; html: string } {
         body: `<p style="margin:0">Good morning, ${name}. You have lived <b style="color:#FFF3D6">${fmt(day)} days</b>, each one a star in your sky.</p>`
           + verseBlock(ref, text)
           + (next ? `<p style="margin:18px 0 0">Coming up: <b style="color:#FFF3D6">${esc(next.t)}</b>, in ${fmt(next.n - day)} days.</p>` : ""),
-        cta: "Open aSTARinUS", href: SITE, unsub, kindName: "the Sunday letter",
+        cta: "Open aSTARinUS", href: SITE, unsub, kindName: "the Sunday letter", support: true,
       }),
     };
   }

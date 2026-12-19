@@ -171,6 +171,7 @@ export function BibleSite() {
     const end = () => { stopRef.current = null; setReading(null); ambient.duck(false); };
     const release = readChapterHuman({
       bookId: r.bookId, c: at.c, reader: r.readers[0], rate: 1, src: r.src, timings: r.timings, fresh,
+      verseLengths: loadChapter(s.t, at.b, at.c).then((vs) => vs.map((v) => v.text.length)),
       title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => setReading((cur) => (cur ? { ...cur, verse: n } : cur)),
       onDone: () => {

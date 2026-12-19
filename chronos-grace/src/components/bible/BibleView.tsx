@@ -219,6 +219,7 @@ export function BibleView({ active, nav, onShareImage, onSendVerse, onPlan, onHo
     const reader = rec.readers.includes(set.reader) ? set.reader : rec.readers[0];
     const release = readChapterHuman({
       bookId: rec.bookId, c: at.c, reader, rate: set.rate, src: rec.src, timings: rec.timings, from: fromVerse, fresh,
+      verseLengths: loadChapter(set.t, at.b, at.c).then((vs) => vs.map((v) => v.text.length)),
       title: `${bookName(at.b)} ${at.c}`,
       onVerse: (n) => { setReading(n); if (!getSettings().scroll) scrollToVerse(n, true); }, // Scroll mode follows with Hands-free
       onDone: finished,

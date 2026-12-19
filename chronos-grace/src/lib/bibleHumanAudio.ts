@@ -113,6 +113,9 @@ export function readChapterHuman(opts: {
   onPlayState?: (playing: boolean, forBlessing: boolean) => void;
   /** The chapter that will follow, to get ready once this one is properly under way. */
   upNext?: () => { src?: string; timings?: string } | null | undefined;
+  /** Each verse's length in letters. A recording without verse timings (a human reader) then follows
+   *  along by estimate: each verse gets its share of the recording, by length. */
+  verseLengths?: Promise<number[]>;
 }): () => void {
   const me = ++current;
   interrupted = false;
@@ -160,6 +163,19 @@ export function readChapterHuman(opts: {
       if (Array.isArray(list)) starts = list.filter((t) => t.verse && typeof t.start === "number").map((t) => t.start as number);
     })
     .catch(() => {});
+  // No exact timings (a human reading): estimate where each verse starts from its length and the
+  // recording's length, allowing for the reader's opening words and a short pause per verse.
+  let lengths: number[] = [];
+  opts.verseLengths?.then((l) => { lengths = l; }).catch(() => {});
+  let guess: number[] = [];
+  const estimate = () => {
+    const dur = audio.duration;
+    if (!lengths.length || !isFinite(dur) || dur <= 0) return;
+    const lead = Math.min(5, dur * 0.04), tail = Math.min(2, dur * 0.02);
+    const w = lengths.map((n) => n + 30), total = w.reduce((a, b) => a + b, 0);
+    let at = lead;
+    guess = w.map((x) => { const st = at; at += ((dur - lead - tail) * x) / total; return st; });
+  };
   let last = 0, settled = false;
   audio.ontimeupdate = () => {
     if (stopped) return;
@@ -170,9 +186,11 @@ export function readChapterHuman(opts: {
       const n = opts.upNext?.();
       if (n?.src) prepareChapterAudio(n.src.replace("{voice}", voice), n.timings?.replace("{voice}", voice));
     }
-    if (!starts.length) return;
+    if (!starts.length && !guess.length) estimate();
+    const list = starts.length ? starts : guess;
+    if (!list.length) return;
     let n = 0;
-    while (n < starts.length && starts[n] <= audio.currentTime) n++;
+    while (n < list.length && list[n] <= audio.currentTime) n++;
     if (n && n !== last) { last = n; opts.onVerse(n); }
   };
   // Called straight from "ended", so the next chapter starts in the same moment (the

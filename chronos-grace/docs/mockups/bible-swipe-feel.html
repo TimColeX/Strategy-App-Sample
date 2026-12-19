@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;font-family:Inter,sans-serif;color:#111}
+#page{width:1320px;padding:36px 24px 34px;background:#fff}
+h1{font:800 30px Inter;letter-spacing:-.03em;text-align:center}
+.sub{font:400 15px Inter;color:#6E6E6E;text-align:center;margin-top:6px}
+.row{display:flex;gap:24px;justify-content:center;margin-top:26px}
+.col{width:300px}
+.lab{font:600 11px Inter;letter-spacing:.3em;text-transform:uppercase;color:#A6A6A6;text-align:center}
+.name{font:800 20px Inter;letter-spacing:-.02em;text-align:center;margin-top:6px}
+.desc{font:400 13px/1.45 Inter;color:#6E6E6E;text-align:center;margin:6px 6px 14px;min-height:56px}
+.phone{width:300px;height:640px;border-radius:40px;border:1px solid #E7E7E5;background:#fff;position:relative;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.06)}
+.top{position:absolute;top:0;left:0;right:0;padding:40px 18px 0;z-index:5;background:#fff;height:104px}
+.tr{display:flex;align-items:center;justify-content:space-between}
+.brand{font:800 11px Inter}.brand span{font-weight:400;color:#A6A6A6}
+.chap{font:600 12.5px Inter}
+.st{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#FCE29C,#DFA43A)}
+.prog{height:1px;background:#E7E7E5;margin-top:12px;position:relative}.prog i{position:absolute;left:0;top:-1px;height:3px;background:#111}
+.meta{display:flex;justify-content:space-between;margin-top:10px;font:600 9px Inter;letter-spacing:.28em;color:#A6A6A6}
+.bar{position:absolute;bottom:0;left:0;right:0;height:104px;z-index:5;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22px}
+.acts{display:flex;gap:6px;margin-bottom:14px}.acts i{font:500 10.5px Inter;font-style:normal;border:1px solid #E7E7E5;border-radius:999px;padding:6px 11px}
+.tabs{display:flex;gap:26px;font:600 9px Inter;letter-spacing:.25em;color:#A6A6A6}.tabs b{color:#111;border-bottom:2px solid #111;padding-bottom:4px}
+.stage{position:absolute;left:0;right:0;top:104px;bottom:104px;overflow:hidden}
+.card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 24px;background:#fff;will-change:transform,filter,opacity}
+.card .v{font:400 19px/1.5 "Source Serif 4",Georgia,serif}
+.card .v sup{font:500 9px Inter;color:#A6A6A6;margin-right:2px;vertical-align:super}
+.card .r{font:600 9px Inter;letter-spacing:.25em;text-transform:uppercase;margin-top:16px;color:#6E6E6E}
+.finger{position:absolute;right:34px;width:30px;height:30px;border-radius:50%;background:rgba(17,17,17,.12);border:2px solid rgba(17,17,17,.25);z-index:8;opacity:0}
+</style></head><body><div id="page">
+<h1>How the swipe could feel</h1>
+<div class="sub">One card at a time, swiping up and out, as before. Each keeps a touch of blur. Watch the hand-over between verses.</div>
+<div class="row" id="row"></div>
+</div>
+<script>
+const V=[
+ ['1–2','In the beginning was the Word, and the Word was with God, and the Word was God. The same was in the beginning with God.'],
+ ['3','All things were made by him; and without him was not any thing made that was made.'],
+ ['4–5','In him was life; and the life was the light of men. And the light shineth in darkness; and the darkness comprehended it not.'],
+ ['6–7','There was a man sent from God, whose name was John. The same came for a witness, to bear witness of the Light.'],
+];
+const O=[
+ {k:1,name:'Swipe out with focus blur',desc:'The card slides up and off the top, blurring as it goes. The next rises from below, soft at first, sharpening as it lands.'},
+ {k:2,name:'Lift and dissolve',desc:'The card lifts a little, grows slightly and dissolves away. The next drifts up from just below and comes into focus.'},
+ {k:3,name:'Uncover the next card',desc:'The card slides up and away with a soft shadow, uncovering the next one underneath, which comes into focus.'},
+ {k:4,name:'Motion blur only',desc:'The original swipe. Blur only while moving, stronger when fast, and crisp the moment it stops.'},
+];
+document.getElementById('row').innerHTML=O.map(o=>`<div class="col"><div class="lab">Idea ${o.k}${o.k===1?' · my pick':''}</div><div class="name">${o.name}</div><div class="desc">${o.desc}</div>
+<div class="phone" data-k="${o.k}"><div class="top"><div class="tr"><div class="brand">aSTARinUS <span>Bible</span></div><div class="chap">John 1 ⌄</div><div class="st"></div></div><div class="prog"><i></i></div><div class="meta"><span class="cn">CARD 1 OF 28</span><span>SWIPE UP</span></div></div>
+<div class="stage">${V.map((v,i)=>`<div class="card" data-i="${i}"><div class="v"><sup>${v[0].split('–')[0]}</sup>${v[1]}</div><div class="r">Verses ${v[0]}</div></div>`).join('')}</div>
+<div class="finger"></div>
+<div class="bar"><div class="acts"><i>✧ Highlight</i><i>↗ Share</i><i>♡ Support</i></div><div class="tabs"><b>SCROLL</b><span>LISTEN</span><span>SET UP</span></div></div></div></div>`).join('');
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const outQ=t=>1-Math.pow(1-t,4), io=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function setCard(c,ty,sc,bl,op,z,sh){c.style.transform=`translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`;c.style.filter=bl>.05?`blur(${bl.toFixed(2)}px)`:'none';c.style.opacity=op.toFixed(3);c.style.zIndex=z;c.style.boxShadow=sh||'none';c.style.visibility=op<=0.001?'hidden':'visible'}
+// p: position (0 = card 1 ... ), f: progress of the current hand-over, fing: finger y (0..1) or null
+function layout(p){
+  document.querySelectorAll('.phone').forEach(ph=>{
+    const k=+ph.dataset.k, H=ph.querySelector('.stage').clientHeight;
+    const i0=Math.floor(p+1e-6), f=cl(p-i0);
+    ph.querySelector('.cn').textContent=`CARD ${Math.round(p)+1} OF 28`;
+    ph.querySelector('.prog i').style.width=`${(Math.round(p)+1)/28*100}%`;
+    ph.querySelectorAll('.card').forEach(c=>{
+      const i=+c.dataset.i;
+      if(i!==i0&&i!==i0+1){setCard(c,0,1,0,0,0);return}
+      const out=i===i0, g=out?f:1-f; // g: 0 = in the middle, 1 = fully away
+      if(k===1){ if(out) setCard(c,-H*f,1,6*f,1-.7*f,2); else setCard(c,H*(1-f),1,6*(1-f),.3+.7*f,1); }
+      if(k===2){ if(out) setCard(c,-70*f,1+.05*f,9*f,1-f,2); else setCard(c,70*(1-f),.97+.03*f,9*(1-f),f,1); }
+      if(k===3){ if(out) setCard(c,-H*io(f),1,0,1,2,f>0&&f<1?'0 18px 40px rgba(0,0,0,.12)':'none'); else setCard(c,0,.97+.03*f,7*(1-f),.35+.65*f,1); }
+      if(k===4){ const mb=Math.sin(Math.PI*f)*7; if(out) setCard(c,-H*f,1,mb,1,2); else setCard(c,H*(1-f),1,mb,1,1); }
+    });
+  });
+}
+// finger hint
+function finger(fy,show){document.querySelectorAll('.finger').forEach(el=>{el.style.top=`${460-fy*230}px`;el.style.opacity=show?'1':'0'})}
+// timeline: rest 1.1 s, swipe .75 s (finger drags then the card glides), x3, then a pause
+function draw(t){
+  const REST=1.1, SW=.75, C=REST+SW, T=t%(C*3+.8);
+  let p=3, fy=0, show=false;
+  if(T<C*3){const i=Math.floor(T/C), u=T%C; if(u<REST){p=i; if(u>REST-.35){show=true;fy=0}} else {const s=(u-REST)/SW; p=i+outQ(s); show=s<.45; fy=s/.45;}}
+  layout(p); finger(fy,show);
+}
+window.draw=draw; window.layout=layout; layout(0);
+</script></body></html>

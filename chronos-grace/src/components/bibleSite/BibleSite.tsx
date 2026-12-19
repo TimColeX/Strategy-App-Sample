@@ -281,32 +281,22 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
   const anim = useRef(0);
   const n = cards.length;
 
-  // Depth: the card in the middle is sharp; the ones above and below peek out, smaller, washed out and blurred.
+  // Swipe out with focus blur: the verse slides up and off the top, blurring and fading as it goes;
+  // the next rises from below, soft at first, sharp as it lands. One verse at a time, nothing behind.
   const depth = useCallback(() => {
     const el = box.current;
     if (!el || !el.clientHeight) return;
-    const at = pos.current;
-    const secs = el.querySelectorAll<HTMLElement>(".bs-card");
-    const hs = heights.current;
-    const hOf = (i: number) => hs[Math.max(0, Math.min(hs.length - 1, i))] ?? 0;
-    const lo = Math.floor(at), f = at - lo;
-    const hc = hOf(lo) * (1 - f) + hOf(lo + 1) * f; // the card in the middle (blended mid-swipe)
-    const PEEK = 40; // how much of the cards above and below shows past the middle card's edge
-    secs.forEach((sec, i) => {
+    const H = el.clientHeight, at = pos.current;
+    el.querySelectorAll<HTMLElement>(".bs-card").forEach((sec, i) => {
       const body = sec.querySelector<HTMLElement>(".bs-body");
       if (!body) return;
       const d = i - at, a = Math.abs(d);
-      if (a > 2.2) { body.style.cssText = "visibility:hidden"; return; }
-      const h = hOf(i);
-      const D = Math.max(hc * 0.25, hc / 2 + PEEK - 0.42 * h); // a neighbour's centre, from the middle card's centre
-      const shown = Math.sign(d) * (a <= 1 ? D * a : D + (a - 1) * 24); // further cards tuck in behind
-      const scale = 1 - 0.16 * Math.min(a, 1.5);
-      const sm = Math.min(1, Math.max(0, (a - 0.3) / 0.7));
-      const blur = sm * sm * (3 - 2 * sm) * 4 + Math.max(0, a - 1) * 3;
-      body.style.cssText = `transform:translate3d(0,${shown.toFixed(2)}px,0) scale(${scale.toFixed(4)});`
-        + `filter:${blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : "none"};opacity:${a <= 1 ? 1 : Math.max(0, 1 - (a - 1) / 0.5).toFixed(3)};`
-        + `--fade:${Math.min(0.55, 0.42 * a).toFixed(3)};`
-        + `z-index:${10 - Math.round(a * 3)};pointer-events:${a < 0.5 ? "auto" : "none"}`;
+      if (a >= 1) { body.style.cssText = "visibility:hidden"; return; }
+      const blur = 6 * a;
+      const opacity = d < 0 ? 1 - 0.7 * a : 0.3 + 0.7 * (1 - a); // leaving fades more; arriving starts faint
+      body.style.cssText = `transform:translate3d(0,${(d * H).toFixed(2)}px,0);`
+        + `filter:${blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : "none"};opacity:${opacity.toFixed(3)};`
+        + `z-index:${d <= 0 ? 2 : 1};pointer-events:${a < 0.5 ? "auto" : "none"}`;
     });
   }, []);
   // Card heights, measured once (not on every frame).
@@ -394,7 +384,7 @@ function Scroll({ cards, failed, size, start, follow, onCard, next, onNext, chap
     const now = performance.now(), dt = Math.max(1, now - g.t);
     g.v = 0.75 * ((e.clientY - g.last) / dt) + 0.25 * g.v; // px per ms, smoothed
     g.last = e.clientY; g.t = now;
-    let p = g.from - dy / (el.clientHeight * 0.55);
+    let p = g.from - dy / el.clientHeight; // the verse moves with the finger, one to one
     if (p < 0) p = -Math.min(0.25, -p * 0.35); // a little give at either end
     if (p > n - 1) p = n - 1 + Math.min(0.25, (p - (n - 1)) * 0.35);
     pos.current = p;

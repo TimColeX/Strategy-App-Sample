@@ -127,3 +127,13 @@ body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior: none
   .giver-pulse { animation: giver-glow 3s ease-in-out infinite; }
   .giver-halo::before { animation: none; opacity: 0; }
 }
+
+/* Home count: digits roll up with a quick blur when they change (TimeCount.tsx). */
+.tc-roll { display: inline-flex; }
+.tc-slot { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0.06em 0; margin: -0.06em 0; }
+.tc-slot > span { display: block; }
+.tc-in { animation: tc-in 340ms cubic-bezier(.33, 1, .68, 1) backwards; }
+.tc-out { position: absolute; inset: 0.06em 0 auto 0; animation: tc-out 340ms cubic-bezier(.33, 1, .68, 1) both; }
+@keyframes tc-in { from { transform: translateY(100%); filter: blur(3px); opacity: .2; } 55% { filter: blur(2px); } to { transform: none; filter: none; opacity: 1; } }
+@keyframes tc-out { from { transform: translateY(0); filter: blur(0); opacity: 1; } 45% { filter: blur(2.5px); } to { transform: translateY(-100%); filter: blur(3px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tc-in, .tc-out { animation: none; } .tc-out { display: none; } }

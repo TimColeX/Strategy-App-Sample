@@ -69,6 +69,7 @@ import { playChime } from "./lib/chime";
 import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } from "./components/BibleMoments";
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
+import { RollingNumber, useCountMode, useCountText } from "./components/TimeCount";
 import { ChurchHomeCard, ChurchPostSheet, ChurchProfileCard, ChurchesPanel, FollowSheet, PastorWord } from "./components/ChurchFollow";
 import { cachedFeed, churchBySlug, followingOn, homePosts, loadFeed, pastorWord, pendingFollow, setPendingFollow, type ChurchInfo, type FeedPost, type FollowedChurch } from "./lib/churchFollow";
 
@@ -489,6 +490,11 @@ export default function App() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [dayNumber, justOnboarded]);
+
+  // --- Tap the day number: days → hours → minutes → seconds ---
+  const countMode = useCountMode();
+  const countShown = useCountText(countMode.mode, birth, shownDay);
+  const count = { ...countMode, nextLabel: countMode.modes[(countMode.modes.indexOf(countMode.mode) + 1) % 4] };
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 2600); };
 
@@ -1071,16 +1077,28 @@ export default function App() {
                   className="glass-soft grid h-11 w-11 place-items-center rounded-full text-slate-300 transition active:scale-95"><IconHeart width={21} height={21} /></button>
               </div>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
-                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">Day</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">{found ? "Day" : count.label}</p>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.p key={found ? `f${found.dayNumber}` : "today"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
                     className={`text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] tabular-nums transition-[color,text-shadow] duration-[1500ms] ${visiting && !found ? "text-[#FFF3D6] [text-shadow:0_0_28px_rgba(245,176,65,0.75),0_0_8px_rgba(255,243,214,0.6)]" : "text-[#F3E3BC] [text-shadow:0_0_24px_rgba(245,176,65,0.25)]"}`}>
-                    {fmt(found ? found.dayNumber : shownDay)}
+                    {found ? fmt(found.dayNumber) : (
+                      <button type="button" onClick={count.next} aria-label={`${count.label} ${countShown}. Tap to count in ${count.nextLabel}`}
+                        className="pointer-events-auto inline-flex h-[1.05em] items-end justify-center align-bottom">
+                        <span className={count.mode === "minutes" ? "text-[0.72em]" : count.mode === "seconds" ? "text-[0.58em]" : undefined}>
+                          <RollingNumber text={countShown} />
+                        </span>
+                      </button>
+                    )}
                   </motion.p>
                 </AnimatePresence>
                 <p className="mt-0.5 text-[11px] text-slate-400">{found ? `${found.when} · ${formatDate(found.date)}` : eveMs > 0
                   ? <>{formatAge(age)} · <span className="text-gold">{eveMs >= 3600_000 ? `${Math.floor(eveMs / 3600_000)}h ${Math.floor((eveMs % 3600_000) / 60_000)}m` : `${Math.ceil(eveMs / 60_000)} min`} until {today.y + 1}</span></>
                   : formatAge(age)}</p>
+                {!found && (
+                  <div aria-hidden className="mt-1.5 flex justify-center gap-[5px]">
+                    {count.modes.map((m) => <i key={m} className={`h-1 w-1 rounded-full transition-colors duration-300 ${m === count.mode ? "bg-gold" : "bg-white/20"}`} />)}
+                  </div>
+                )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}
                 {(found || view === "today" || skyMoved) && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">

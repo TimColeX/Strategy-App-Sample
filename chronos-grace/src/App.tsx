@@ -1083,7 +1083,7 @@ export default function App() {
                     className={`text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] tabular-nums transition-[color,text-shadow] duration-[1500ms] ${visiting && !found ? "text-[#FFF3D6] [text-shadow:0_0_28px_rgba(245,176,65,0.75),0_0_8px_rgba(255,243,214,0.6)]" : "text-[#F3E3BC] [text-shadow:0_0_24px_rgba(245,176,65,0.25)]"}`}>
                     {found ? fmt(found.dayNumber) : (
                       <button type="button" onClick={count.next} aria-label={`${count.label} ${countShown}. Tap to count in ${count.nextLabel}`}
-                        className="pointer-events-auto inline-flex h-[1.05em] items-end justify-center align-bottom">
+                        className="pointer-events-auto inline-flex h-[1.05em] items-center justify-center align-bottom">
                         <span className={count.mode === "minutes" ? "text-[0.72em]" : count.mode === "seconds" ? "text-[0.58em]" : undefined}>
                           <RollingNumber text={countShown} />
                         </span>

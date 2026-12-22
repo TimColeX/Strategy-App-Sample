@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home time count ideas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200;9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#F5B041; --cream:#F3E3BC; --label:rgba(232,213,168,.75); --sub:#94a3b8; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background:#05070c; color:#e2e8f0; font-family:'DM Sans',system-ui,sans-serif; padding:28px 16px 40px; }
+  h1 { font-weight:400; font-size:20px; text-align:center; color:#F3E3BC; letter-spacing:.02em; }
+  .intro { text-align:center; color:#94a3b8; font-size:13px; margin:6px auto 26px; max-width:46rem; }
+  .row { display:flex; flex-wrap:wrap; justify-content:center; gap:22px; }
+  .opt { width:300px; }
+  .opt h2 { font-size:14px; font-weight:500; color:#F3E3BC; margin-bottom:3px; }
+  .opt p.d { font-size:12px; color:#94a3b8; line-height:1.4; min-height:34px; margin-bottom:10px; }
+  .phone { position:relative; width:300px; height:330px; border-radius:30px; overflow:hidden; border:1px solid rgba(255,255,255,.08);
+    background:
+      radial-gradient(60% 45% at 18% 78%, rgba(120,70,190,.45), transparent 70%),
+      radial-gradient(55% 40% at 85% 70%, rgba(40,90,190,.40), transparent 70%),
+      radial-gradient(50% 35% at 60% 100%, rgba(245,140,60,.30), transparent 70%),
+      linear-gradient(#070a14, #0b1124 60%, #12122a); }
+  .stars { position:absolute; inset:0; }
+  .top { position:absolute; inset:0; padding:16px 12px; display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:start; }
+  .col { display:flex; flex-direction:column; gap:8px; }
+  .btn { width:44px; height:44px; border-radius:50%; background:rgba(34,40,52,.62); border:1px solid rgba(255,255,255,.08); display:grid; place-items:center; color:#E8D5A8; }
+  .btn svg { width:19px; height:19px; }
+  .mid { text-align:center; padding-top:4px; position:relative; }
+  .mid::before { content:""; position:absolute; left:50%; top:50%; width:100%; height:160%; transform:translate(-50%,-50%); z-index:-1; border-radius:50%;
+    background:radial-gradient(closest-side, rgba(7,9,15,.6), transparent); }
+  .lab { font-size:10px; font-weight:500; letter-spacing:.5em; text-transform:uppercase; color:var(--label); padding-left:.5em; }
+  .big { font-size:42px; font-weight:200; line-height:1.05; letter-spacing:.02em; color:var(--cream); text-shadow:0 0 24px rgba(245,176,65,.25); font-variant-numeric:tabular-nums; }
+  .big.mid-size { font-size:30px; }
+  .big.sm-size { font-size:22px; padding-top:6px; }
+  .sub { font-size:11px; color:var(--sub); margin-top:2px; font-variant-numeric:tabular-nums; }
+  .sub .g { color:var(--gold); }
+  .pill { display:inline-block; margin-top:10px; border-radius:99px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.06); padding:4px 11px; font-size:11.5px; color:#cbd5e1; }
+  .tick { margin-top:7px; display:flex; justify-content:center; gap:10px; }
+  .tick .u { text-align:center; }
+  .tick .n { font-size:17px; font-weight:300; color:var(--cream); font-variant-numeric:tabular-nums; }
+  .tick .k { font-size:8.5px; letter-spacing:.3em; text-transform:uppercase; color:var(--label); padding-left:.3em; }
+  .tick .colon { font-size:15px; color:rgba(243,227,188,.4); padding-top:1px; }
+  .dots { display:flex; justify-content:center; gap:5px; margin-top:7px; }
+  .dots i { width:4px; height:4px; border-radius:50%; background:rgba(255,255,255,.22); }
+  .dots i.on { background:var(--gold); }
+  .hint { position:absolute; left:0; right:0; bottom:16px; text-align:center; font-size:10.5px; color:rgba(148,163,184,.75); }
+  .tap { position:absolute; width:34px; height:34px; border-radius:50%; border:1.5px solid rgba(245,176,65,.7); left:50%; top:62px; margin-left:-17px; opacity:0; pointer-events:none; }
+  /* rolling digits */
+  .roll { display:inline-flex; }
+  .slot { position:relative; display:inline-block; overflow:hidden; height:1.12em; vertical-align:bottom; }
+  .slot span { display:block; text-align:center; will-change:transform, filter; }
+  .slot .b { position:absolute; left:0; right:0; top:0; }
+  .sep { display:inline-block; }
+  .card { position:absolute; left:14px; right:14px; bottom:44px; height:62px; border-radius:18px; background:rgba(34,40,52,.5); border:1px solid rgba(255,255,255,.06);
+    display:flex; align-items:center; gap:10px; padding:0 14px; }
+  .card .pl { width:30px; height:30px; border-radius:50%; background:var(--gold); }
+  .card .t { font-size:9px; letter-spacing:.25em; color:var(--label); }
+  .card .v { font-size:11px; color:#cbd5e1; margin-top:3px; }
+  .foot { text-align:center; color:#64748b; font-size:11px; margin-top:26px; }
+</style>
+</head>
+<body>
+<h1>A time count on Home: four ideas</h1>
+<p class="intro">Same Home as today: dark sky, gold numbers, small grey line. Each idea adds hours, minutes and seconds. Digits roll up with a quick blur when they change, like your example.</p>
+<div class="row" id="row"></div>
+<p class="foot">Mockup only. Nothing in the app has changed.</p>
+
+<script>
+// Day 18,483 → 18,482 full days lived, plus the time so far today.
+const START = 18482 * 86400 + 7 * 3600 + 9 * 60 + 32; // seconds alive at t=0
+const DUR = 0.34; // roll time in seconds
+
+const OPTS = [
+  { id: "a", title: "A · Live small print", d: "The line under the day number keeps ticking: years, days, then today's hours, minutes and seconds." },
+  { id: "b", title: "B · Tap the day number", d: "Tap the big number to switch it: days → hours → minutes → seconds. The label changes too." },
+  { id: "c", title: "C · A small clock under", d: "Day number stays as it is. A quiet row of hours, minutes and seconds sits just below." },
+  { id: "d", title: "D · Seconds alive pill", d: "A pill in the small print shows every second you've been given, counting up." },
+];
+
+const ICON = {
+  mark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4l2.3 5 5.2.5-4 3.6 1.2 5.2L12 15.6 7.3 18.3l1.2-5.2-4-3.6 5.2-.5z"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 10v4h3l4 3V7l-4 3zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>',
+};
+
+function starsSvg(seed) {
+  let s = seed, out = "";
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 70; i++) out += `<circle cx="${(r()*300).toFixed(1)}" cy="${(r()*330).toFixed(1)}" r="${(r()*0.9+0.2).toFixed(2)}" fill="#fff" opacity="${(r()*0.6+0.2).toFixed(2)}"/>`;
+  return `<svg class="stars" viewBox="0 0 300 330">${out}</svg>`;
+}
+
+const row = document.getElementById("row");
+for (const o of OPTS) {
+  row.insertAdjacentHTML("beforeend", `<div class="opt"><h2>${o.title}</h2><p class="d">${o.d}</p>
+    <div class="phone">${starsSvg(o.id.charCodeAt(0) * 7)}
+      <div class="top">
+        <div class="col"><div class="btn">${ICON.mark}</div><div class="btn">${ICON.heart}</div></div>
+        <div class="mid" id="m-${o.id}"></div>
+        <div class="col"><div class="btn">${ICON.star}</div><div class="btn">${ICON.sound}</div></div>
+      </div>
+      <div class="card"><div class="pl"></div><div><div class="t">TODAY · PSALM 116:12</div><div class="v">What shall I render unto the Lord…</div></div></div>
+      ${o.id === "b" ? '<div class="tap" id="tap"></div><div class="hint">Tap the number to change it</div>' : ""}
+    </div></div>`);
+}
+
+const fmt = (n) => Math.floor(n).toLocaleString("en-US");
+const p2 = (n) => String(Math.floor(n)).padStart(2, "0");
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+
+// Render a string where each character rolls when it changes.
+// prev/next strings are aligned right; p = progress 0..1 of the current roll.
+function roll(prev, next, p) {
+  const L = Math.max(prev.length, next.length);
+  prev = prev.padStart(L, "\u0000"); next = next.padStart(L, "\u0000");
+  let h = '<span class="roll">';
+  for (let i = 0; i < L; i++) {
+    const a = prev[i], b = next[i];
+    if (b === "\u0000") continue;
+    if (!/[0-9]/.test(b) || a === b || p >= 1) {
+      h += /[0-9]/.test(b) ? `<span class="slot"><span>${b}</span></span>` : b === " " ? "&nbsp;" : `<span class="sep">${b}</span>`;
+      continue;
+    }
+    const e = ease(p), blur = Math.sin(Math.PI * p) * 3.2;
+    h += `<span class="slot"><span style="transform:translateY(${-e * 100}%);filter:blur(${blur.toFixed(2)}px);opacity:${1 - e}">${/[0-9]/.test(a) ? a : "&nbsp;"}</span>` +
+         `<span class="b" style="transform:translateY(${(1 - e) * 100}%);filter:blur(${blur.toFixed(2)}px);opacity:${0.2 + 0.8 * e}">${b}</span></span>`;
+  }
+  return h + "</span>";
+}
+
+// Value at time t, plus the value just before the last change, plus progress since the change.
+function at(t) {
+  const s = START + Math.floor(t);
+  return { now: s, before: s - 1, p: Math.min(1, (t - Math.floor(t)) / DUR) };
+}
+const today = (s) => s % 86400;
+const clock = (s) => `${Math.floor(today(s) / 3600)}h ${p2((today(s) % 3600) / 60)}m ${p2(today(s) % 60)}s`;
+
+// B: modes switch every 3 seconds in the video.
+const MODES = [
+  { lab: "Day", v: (s) => fmt(Math.floor(s / 86400) + 1), cls: "" },
+  { lab: "Hours", v: (s) => fmt(s / 3600), cls: "mid-size" },
+  { lab: "Minutes", v: (s) => fmt(s / 60), cls: "mid-size" },
+  { lab: "Seconds", v: (s) => fmt(s), cls: "sm-size" },
+];
+
+function draw(t) {
+  const { now, before, p } = at(t);
+
+  document.getElementById("m-a").innerHTML =
+    `<p class="lab">Day</p><p class="big">18,483</p>` +
+    `<p class="sub">50 years, 221 days · ${roll(clock(before), clock(now), p)}</p>`;
+
+  const mi = Math.floor(t / 3) % 4, sw = (t % 3) / DUR;
+  const m = MODES[mi], pm = MODES[(mi + 3) % 4];
+  let big;
+  if (t >= 3 && sw < 1) big = roll(pm.v(now), m.v(now), sw);
+  else big = roll(m.v(before), m.v(now), p);
+  document.getElementById("m-b").innerHTML =
+    `<p class="lab">${m.lab}</p><p class="big ${m.cls}">${big}</p>` +
+    `<p class="sub">50 years, 221 days</p>` +
+    `<div class="dots">${MODES.map((_, i) => `<i class="${i === mi ? "on" : ""}"></i>`).join("")}</div>`;
+  const tap = document.getElementById("tap");
+  const tp = (t % 3) / 0.5;
+  if (t >= 2.6 && t % 3 >= 2.6) { const q = (t % 3 - 2.6) / 0.4; tap.style.opacity = 1 - q; tap.style.transform = `scale(${0.6 + q * 0.8})`; }
+  else if (t >= 3 && tp < 1) { tap.style.opacity = 0; }
+  else tap.style.opacity = 0;
+
+  const u = (k, f) => `<div class="u"><div class="n">${roll(f(before), f(now), p)}</div><div class="k">${k}</div></div>`;
+  document.getElementById("m-c").innerHTML =
+    `<p class="lab">Day</p><p class="big">18,483</p><p class="sub">50 years, 221 days</p>` +
+    `<div class="tick">${u("hrs", (s) => p2(today(s) / 3600))}<span class="colon">:</span>${u("min", (s) => p2((today(s) % 3600) / 60))}<span class="colon">:</span>${u("sec", (s) => p2(today(s) % 60))}</div>`;
+
+  document.getElementById("m-d").innerHTML =
+    `<p class="lab">Day</p><p class="big">18,483</p><p class="sub">50 years, 221 days</p>` +
+    `<span class="pill"><span style="color:var(--gold)">✦</span> ${roll(fmt(before), fmt(now), p)} seconds</span>`;
+}
+window.draw = draw;
+if (!location.hash.includes("still")) {
+  const t0 = performance.now();
+  const loop = () => { draw((performance.now() - t0) / 1000); requestAnimationFrame(loop); };
+  loop();
+} else draw(0.999);
+</script>
+</body>
+</html>

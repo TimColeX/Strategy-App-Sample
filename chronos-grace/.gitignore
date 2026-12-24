@@ -5,3 +5,4 @@ dist
 dist-single
 public/bible
 tsconfig.tsbuildinfo
+supabase/.temp

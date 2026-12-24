@@ -28,19 +28,19 @@ function festiveMessage(now = new Date()): string | null {
 /** Send someone the app itself (no Circle invite): Profile's "Share aSTARinUS", and Church and Work groups. */
 export function shareApp(kind: "church" | "work" | "everyone" = "everyone") { return share((kind === "everyone" && festiveMessage()) || MESSAGES[kind]); }
 
-/** Christmas: open WhatsApp with a greeting link signed with the person's first name. */
+/** Christmas: the phone's share options with a greeting link signed with the person's first name. */
 export function sendChristmasGreeting(name: string) {
   const first = name.trim().split(/\s+/)[0]?.slice(0, 30) ?? "";
   const link = `${SITE}/christmas/${first ? `?from=${encodeURIComponent(first)}` : ""}`;
-  const text = `${first ? `Merry Christmas from ${first}! 🌟` : "Merry Christmas! 🌟"}\nA Christmas greeting for you:\n${link}`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  return share(`${first ? `${first} sent you a Christmas greeting 🌟` : "A Christmas greeting for you 🌟"}\n${link}`);
 }
 
-async function share(text: string) {
+/** The phone's own share options (the person picks the app); with none, the message is copied. */
+async function share(text: string): Promise<"shared" | "cancelled" | "copied" | "failed"> {
   if ("share" in navigator) {
-    try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+    try { await navigator.share({ text }); return "shared"; } catch (e) { if ((e as Error).name === "AbortError") return "cancelled"; }
   }
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  try { await navigator.clipboard.writeText(text); return "copied"; } catch { return "failed"; }
 }
 
 /** Apple Maps on iPhone and iPad, Google Maps everywhere else. */

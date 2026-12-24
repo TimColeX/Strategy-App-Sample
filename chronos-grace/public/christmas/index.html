@@ -30,7 +30,7 @@ main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:c
 .space{height:min(34vh,300px);flex-shrink:0}
 .k{font:500 11px 'DM Sans';letter-spacing:.38em;text-transform:uppercase;color:var(--gold);padding-left:.38em}
 h1{font:300 clamp(2.5rem,12vw,3.4rem)/1.05 Fraunces,Georgia,serif;color:var(--star);margin-top:12px}
-.from{margin-top:10px;font:400 15px 'DM Sans';color:var(--label);min-height:1.4em}
+.from{margin-bottom:14px;font:italic 300 17px Fraunces,Georgia,serif;color:var(--label)}.from:empty{display:none}
 .verse{margin-top:18px;font:italic 300 clamp(1.15rem,5vw,1.35rem)/1.5 Fraunces,Georgia,serif;color:rgba(243,227,188,.92)}
 .ref{margin-top:8px;font:500 11px 'DM Sans';letter-spacing:.22em;color:var(--sub)}
 .panel{margin-top:auto;width:100%;padding-top:28px}
@@ -42,7 +42,6 @@ input::placeholder{color:rgba(148,163,184,.7)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;text-decoration:none}
 .gold{background:var(--gold);color:#07090F}
 .ghost{background:transparent;border:1px solid rgba(255,255,255,.14);color:var(--cream);font-weight:500}
-.more{background:none;border:0;color:var(--sub);font-size:13px;margin-top:8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .app{display:block;margin-top:14px;border-radius:20px;padding:14px 16px;text-decoration:none;border:1px solid rgba(245,176,65,.28);background:rgba(245,176,65,.07);text-align:left}
 .app b{display:block;font:500 14px 'DM Sans';color:var(--gold)}
 .app span{display:block;font:400 12px/1.4 'DM Sans';color:var(--sub);margin-top:3px}
@@ -57,9 +56,9 @@ body.og main{display:none}
 <main>
   <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
   <div class="space"></div>
+  <p class="from" id="from"></p>
   <div class="k">Christmas</div>
   <h1>Merry Christmas</h1>
-  <p class="from" id="from"></p>
   <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
   <p class="ref">LUKE 2:11 · KJV</p>
 
@@ -69,8 +68,7 @@ body.og main{display:none}
       <p>Add your name and send this page to anyone.</p>
       <label for="name" style="position:absolute;left:-9999px">Your name</label>
       <input id="name" maxlength="30" autocomplete="given-name" placeholder="Your name">
-      <a class="btn gold" id="wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
-      <button class="more" id="other" type="button">More ways to send</button>
+      <button class="btn gold" id="send" type="button">Send this greeting</button>
     </div>
     <a class="app" href="/">
       <b>See every day of your life as a star ✦</b>
@@ -85,19 +83,20 @@ body.og main{display:none}
   var params = new URLSearchParams(location.search);
   var clean = function(s){ return (s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 30); };
   var from = clean(params.get("from"));
-  if (from) document.getElementById("from").textContent = "from " + from;
+  if (from) document.getElementById("from").textContent = from + " sent you a Christmas greeting ✦";
   if (params.has("og")) document.body.classList.add("og");
 
-  var input = document.getElementById("name"), wa = document.getElementById("wa");
+  var input = document.getElementById("name");
   try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
   var link = function(){ var n = clean(input.value); return "https://astarinus.com/christmas/" + (n ? "?from=" + encodeURIComponent(n) : ""); };
-  var message = function(){ var n = clean(input.value); return (n ? "Merry Christmas from " + n + "! 🌟" : "Merry Christmas! 🌟") + "\nA Christmas greeting for you:\n" + link(); };
-  var update = function(){ wa.href = "https://wa.me/?text=" + encodeURIComponent(message()); try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} };
+  var message = function(){ var n = clean(input.value); return (n ? n + " sent you a Christmas greeting 🌟" : "A Christmas greeting for you 🌟") + "\n" + link(); };
+  var update = function(){ try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} };
   input.addEventListener("input", update); update();
   var toast = function(t){ var el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); setTimeout(function(){ el.classList.remove("on"); }, 2200); };
-  document.getElementById("other").addEventListener("click", function(){
+  // The phone's own share options, so people pick their app; with none, the greeting is copied.
+  document.getElementById("send").addEventListener("click", function(){
     if (navigator.share) { navigator.share({ text: message() }).catch(function(){}); return; }
-    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ toast("Copied. Paste it anywhere."); }, function(){ toast(link()); });
+    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ toast("Greeting copied. Paste it anywhere."); }, function(){ toast(link()); });
   });
 
   // The sky: stars, a warm glow over the hills, the Bethlehem star rising and settling, then gold stars drifting down.

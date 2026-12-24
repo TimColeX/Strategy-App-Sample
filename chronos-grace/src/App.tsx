@@ -1131,8 +1131,8 @@ export default function App() {
                 {christmas && !found && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex justify-center gap-1.5">
                     <button onClick={() => void shareChristmas()} className="whitespace-nowrap rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11.5px] text-gold">✦ Christmas card</button>
-                    <button onClick={() => { sendChristmasGreeting(profile?.name ?? ""); track("share", { kind: "sent_to_someone" }); }}
-                      aria-label="Send a Christmas greeting on WhatsApp" className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11.5px] text-slate-200">Greet on WhatsApp</button>
+                    <button onClick={() => void sendChristmasGreeting(profile?.name ?? "").then((r) => { if (r === "shared" || r === "copied") track("share", { kind: "sent_to_someone" }); if (r === "copied") flash("Greeting copied. Paste it anywhere."); })}
+                      aria-label="Send a Christmas greeting" className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11.5px] text-slate-200">Send a greeting</button>
                   </motion.div>
                 )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}

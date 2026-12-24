@@ -159,7 +159,7 @@ export function SettingsView({ church, profile, onConfirmAccount, onSave, onRese
             <span aria-hidden className="text-gold">›</span>
           </button>
         )}
-        <button onClick={() => void shareApp()} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
+        <button onClick={() => void shareApp().then((r) => { if (r === "copied") flash("Message copied. Paste it anywhere."); })} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left">
           <span className="flex items-center gap-3">
             <IconShare width={20} height={20} className="text-gold" />
             <span>

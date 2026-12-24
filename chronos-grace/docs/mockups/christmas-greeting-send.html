@@ -24,7 +24,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .serif{font-family:Fraunces,serif;font-weight:300}
 </style></head><body>
 <h1>Christmas greeting: a smaller “send your own”</h1>
-<p class="sub">The greeting fills the screen; sending your own is one small link that opens a sheet. A and B use the torn-paper page from the app's cards.</p>
+<p class="sub">The greeting fills the screen; sending your own is one small link that opens a sheet, with room for a personal message. A, B and D use the torn-paper page from the app's cards.</p>
 <div class="row">
  <div class="col"><div class="lab">A · PAPER CARD + LINK</div><div class="desc">Sky and star above, the greeting handwritten on torn paper. One quiet gold link under it.</div>
   <div class="ph" id="a"><canvas></canvas>
@@ -32,11 +32,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
    <div class="abs" style="top:262px;font:500 10.5px 'DM Sans';letter-spacing:.22em;color:#a8742a">ROTIMI WISHES YOU</div>
    <div class="abs hand" style="top:290px;font-size:27px">Merry Christmas</div>
    <div class="abs hand" style="top:362px;font-size:12.5px;line-height:2.05;padding:0 28px">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</div>
-   <div class="abs ref" style="top:492px">LUKE 2:11 · KJV</div>
-   <div class="abs" style="top:548px"><span class="link" style="color:#a8742a">✦ Send your own greeting</span></div>
-   <div class="abs" style="top:598px;font:500 9px 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5)">aSTARinUS</div>
+   <div class="abs ref" style="top:470px">LUKE 2:11 · KJV</div>
+   <div class="abs hand" style="top:500px;font-size:11px;line-height:1.9;padding:0 30px;color:#5a4128">Wishing you and the family a blessed Christmas! ✨</div>
+   <div class="abs" style="top:566px"><span class="link" style="color:#a8742a">✦ Send your own greeting</span></div>
+   <div class="abs" style="top:604px;font:500 9px 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5)">aSTARinUS</div>
   </div></div>
- <div class="col"><div class="lab">B · A, AFTER TAPPING THE LINK</div><div class="desc">A sheet slides up with the name and the send button. “Not now” closes it. Nothing else changes.</div>
+ <div class="col"><div class="lab">B · A, AFTER TAPPING THE LINK</div><div class="desc">A sheet slides up: your name, an optional personal message, and the send button. “Not now” closes it.</div>
   <div class="ph" id="b"><canvas></canvas>
    <div class="abs mark" style="top:26px">a<b style="font-weight:500">STAR</b><i>in</i>US</div>
    <div class="abs" style="top:262px;font:500 10.5px 'DM Sans';letter-spacing:.22em;color:#a8742a">ROTIMI WISHES YOU</div>
@@ -44,8 +45,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
    <div style="position:absolute;inset:0;background:rgba(0,0,0,.35)"></div>
    <div class="sheet"><div class="grab"></div>
     <div style="color:#FFF3D6;font:500 14.5px 'DM Sans';text-align:center">Send your own Christmas greeting</div>
-    <div style="color:#94a3b8;font-size:11.5px;text-align:center;margin-top:3px">Your name goes at the top of their page</div>
-    <div class="in">Rotimi</div><div class="btn">Send this greeting</div>
+    <div style="color:#94a3b8;font-size:11.5px;text-align:center;margin-top:3px">Your name and message go on their card</div>
+    <div class="in">Rotimi</div><div class="in" style="height:62px;align-items:flex-start;padding-top:10px;line-height:1.35">Wishing you and the family a blessed Christmas! ✨</div><div style="text-align:right;color:#64748b;font-size:10px;margin-top:3px">Optional · 120 letters</div><div class="btn">Send this greeting</div>
     <div style="text-align:center;color:#94a3b8;font-size:12px;margin-top:10px">Not now</div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:11.5px;color:#F5B041;text-align:center">See every day of your life as a star ✦</div>
    </div>
@@ -59,13 +60,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
    <div class="abs" style="top:474px;font:500 9.5px 'DM Sans';letter-spacing:.22em;color:#94a3b8">LUKE 2:11 · KJV</div>
    <div class="abs" style="top:566px"><span class="pill">✦ Send your own</span></div>
   </div></div>
- <div class="col"><div class="lab">D · PAPER, SIGNED, “PASS IT ON”</div><div class="desc">Like a real card: signed “with love, Rotimi” in handwriting. A small round button in the corner passes it on.</div>
+ <div class="col"><div class="lab">D · PAPER, SIGNED, “PASS IT ON”</div><div class="desc">Like a real card: their message, then “with love, Rotimi”, in handwriting. A small round button passes it on.</div>
   <div class="ph" id="d"><canvas></canvas>
    <div class="abs mark" style="top:26px">a<b style="font-weight:500">STAR</b><i>in</i>US</div>
    <div class="abs hand" style="top:262px;font-size:27px">Merry Christmas</div>
    <div class="abs hand" style="top:332px;font-size:12.5px;line-height:2.05;padding:0 28px">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</div>
-   <div class="abs ref" style="top:460px">LUKE 2:11 · KJV</div>
-   <div class="hand" style="position:absolute;right:34px;top:498px;font-size:13px;text-align:right;line-height:1.9">with love,<br>Rotimi</div>
+   <div class="abs ref" style="top:444px">LUKE 2:11 · KJV</div>
+   <div class="hand" style="position:absolute;left:30px;right:30px;top:472px;font-size:11.5px;line-height:1.9;color:#5a4128">Wishing you and the family a blessed Christmas! ✨</div>
+   <div class="hand" style="position:absolute;right:34px;top:528px;font-size:13px;text-align:right;line-height:1.9">with love,<br>Rotimi</div>
    <div style="position:absolute;left:22px;bottom:24px;display:flex;align-items:center;gap:8px"><span style="width:40px;height:40px;border-radius:50%;background:#2e2218;color:#F5B041;display:grid;place-items:center;font-size:17px">↗</span><span style="font:500 11.5px 'DM Sans';color:#2e2218">Pass it on</span></div>
   </div></div>
 </div>

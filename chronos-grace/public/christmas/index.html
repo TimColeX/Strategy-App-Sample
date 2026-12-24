@@ -154,7 +154,9 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
   var cleanMsg = function(s){ return (s || "").replace(/<[^>]*>?/g, " ").replace(/[<>{}\[\]\\\u0000-\u001f]/g, " ").replace(LINKISH, "").replace(/\s+/g, " ").trim().slice(0, 120); };
   // The message rides after "#" (link previews fetch only the part before it, so the address they ask for stays short).
   var hashMsg = function(){ var h = location.hash.replace(/^#/, ""); if (h.slice(0, 2) !== "m=") return ""; try { return decodeURIComponent(h.slice(2).replace(/\+/g, " ")); } catch (e) { return ""; } };
-  var from = clean(params.get("from")), note = cleanMsg(hashMsg() || params.get("msg"));
+  // A saved card (short link astarinus.com/christmas/<code>) arrives filled in by the site; older links carry it themselves.
+  var saved = window.__card && typeof window.__card === "object" ? window.__card : null;
+  var from = clean(saved ? saved.from : params.get("from")), note = cleanMsg(saved ? saved.msg : (hashMsg() || params.get("msg")));
   if (from) document.getElementById("who").textContent = from + " sent you a Christmas card";
   if (params.has("og")) document.body.classList.add("og");
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -330,7 +332,18 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
   render(from, note);
   var input = document.getElementById("name"), msgIn = document.getElementById("msg"), count = document.getElementById("count");
   try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
-  var link = function(){ var n = clean(input.value), m = cleanMsg(msgIn.value), q = [];
+  // A short link: the card is saved while the sender looks at the preview, so Send is instant.
+  // If saving fails or isn't done yet, the card goes as a longer link that carries the words itself.
+  var short = null, shortFor = null, draftKey = function(){ return clean(input.value) + "\n" + cleanMsg(msgIn.value); };
+  function saveCard(){
+    var n = clean(input.value), m = cleanMsg(msgIn.value), k = draftKey();
+    if (shortFor === k || (!n && !m) || !window.fetch) return;
+    short = null; shortFor = k;
+    fetch("/api/card", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: n, msg: m }) })
+      .then(function(r){ return r.json(); }).then(function(d){ if (shortFor === k && d && /^[A-Za-z0-9]{7}$/.test(d.code || "")) short = d.code; }, function(){ if (shortFor === k) shortFor = null; });
+  }
+  var link = function(){ var n = clean(input.value), m = cleanMsg(msgIn.value);
+    if (short && shortFor === draftKey()) return "https://astarinus.com/christmas/" + short;
     var enc = function(x){ return encodeURIComponent(x.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')).replace(/%20/g, "+").replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/%3F/g, "?").replace(/%2F/g, "/").replace(/%40/g, "@"); };
     return "https://astarinus.com/christmas/" + (n ? "?from=" + enc(n) : "") + (m ? "#m=" + enc(m) : ""); };
   var message = function(){ var n = clean(input.value); return (n ? n + " sent you a Christmas card 🌟" : "A Christmas card for you 🌟") + "\n" + link(); };
@@ -353,7 +366,7 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
   function endPreview(){ document.body.classList.remove("previewing"); render(from, note); }
   document.getElementById("send").addEventListener("click", function(){
     closeSheet(); document.body.classList.add("previewing");
-    render(clean(input.value), cleanMsg(msgIn.value));
+    render(clean(input.value), cleanMsg(msgIn.value)); saveCard();
     setTimeout(function(){ document.getElementById("pvsend").focus({ preventScroll: true }); }, 360);
   });
   document.getElementById("pvedit").addEventListener("click", function(){ endPreview(); openSheet(); });

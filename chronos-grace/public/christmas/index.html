@@ -43,10 +43,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 .ref{margin-top:.6em;font:600 .7em 'DM Sans';letter-spacing:.22em;color:#a8742a}
 .note{text-wrap:balance;margin-top:1.3em;font-size:1em;line-height:2;color:#2a1d12;max-width:22rem;overflow-wrap:anywhere}
 .sign{align-self:flex-end;margin:.7em 6px 0 0;text-align:right;font-size:1.02em;line-height:1.9;color:#2a1d12}
-.who-wrote{margin-top:auto;padding-top:10px;font:400 .62em 'DM Sans';color:rgba(46,34,24,.45)}
+.card-brand{margin-top:auto;padding:12px 16px 4px;font:500 .6em 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5);text-decoration:none}
 .note:empty,.sign:empty{display:none}
-.content::after{content:"";margin-top:auto}
-.who-wrote:not([hidden])~*{display:none}
+.verse{margin-bottom:0}
 #pocket{z-index:4;pointer-events:none}
 #pocket svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #seal,.half{position:fixed;z-index:6;width:64px;height:64px;margin:-32px 0 0 -32px;border:0;background:center/contain no-repeat;pointer-events:none}
@@ -55,8 +54,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 @keyframes glow{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
 .make{position:fixed;z-index:6;left:50%;bottom:calc(env(safe-area-inset-bottom) + 3.4vh);transform:translate(-50%,10px);display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--gold);color:#07090F;font:600 14px 'DM Sans';cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .6s,transform .6s}
 body.done .make{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.brand{position:fixed;z-index:6;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 6px);text-align:center;font:500 9px 'DM Sans';letter-spacing:.3em;color:rgba(232,201,138,.55);text-decoration:none;opacity:0;transition:opacity .6s}
-body.done .brand{opacity:1}
 /* The cover: words above and below the sealed envelope. Tapping anywhere opens it. */
 .cover{position:fixed;inset:0;z-index:7;width:100%;border:0;background:transparent;cursor:pointer;color:inherit}
 .cover .who{position:absolute;left:24px;right:24px;font:italic 300 clamp(1.3rem,6vw,1.6rem)/1.35 Fraunces,Georgia,serif;color:var(--star)}
@@ -91,7 +88,7 @@ body.sending .scrim{opacity:1;pointer-events:auto}body.sending .sheet{transform:
 .pv-row button{flex:1;height:48px;border-radius:24px;font:600 15px 'DM Sans';cursor:pointer}
 .pv-edit{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--cream)}
 .pv-send{background:var(--gold);border:0;color:#07090F}
-body.previewing .pv-tag{opacity:1}body.previewing .pv-bar{transform:none}body.previewing .make,body.previewing .brand,body.previewing .who-wrote{visibility:hidden}
+body.previewing .pv-tag{opacity:1}body.previewing .pv-bar{transform:none}body.previewing .make{visibility:hidden}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:10;pointer-events:none}
 .toast.on{opacity:1}
 body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.og #sealGlow{display:none}
@@ -112,7 +109,7 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
       <p class="ref">LUKE 2:11 · KJV</p>
       <p class="note hand" id="note"></p>
       <p class="sign hand" id="sign"></p>
-      <p class="who-wrote" id="wrote" hidden></p>
+      <a class="card-brand" href="/" aria-label="aSTARinUS: see every day of your life as a star">aSTARinUS</a>
     </div>
   </div>
 </div>
@@ -128,7 +125,6 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
 </button>
 <button class="mute" id="mute" type="button" aria-label="Turn the music off">♪</button>
 <button class="make" id="pass" type="button">✦ Make your own card</button>
-<a class="brand" href="/">aSTARinUS</a>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true">
   <div class="grab"></div>
@@ -164,10 +160,9 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
 
   // Writes a card's name and message (the one received, or the sender's draft in preview).
   function render(name, msg){
-    var sign = $("sign"), wroteEl = $("wrote");
+    var sign = $("sign");
     sign.textContent = ""; if (name) { sign.innerHTML = "with love,<br>"; sign.appendChild(document.createTextNode(name)); }
     $("note").textContent = msg || "";
-    wroteEl.hidden = !msg; wroteEl.textContent = msg ? (name ? "The message was written by " + name + "." : "The message was written by the sender.") : "";
     fit();
   }
 

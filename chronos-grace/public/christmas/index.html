@@ -19,37 +19,58 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Homemade+Apple&display=swap" rel="stylesheet">
 <style>
-:root{--gold:#F5B041;--cream:#F3E3BC;--star:#FFF3D6;--label:rgba(232,213,168,.78);--sub:#94a3b8}
+:root{--gold:#F5B041;--cream:#F3E3BC;--star:#FFF3D6;--sub:#94a3b8}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:#07090F;color:var(--cream);font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100dvh}
-button,input{font:inherit;color:inherit}
+html,body{height:100%;overflow:hidden;background:#07090F;color:var(--cream);font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
 canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-html,body{height:100%;overflow:hidden}
-main{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:34rem;margin:0 auto;overflow:hidden}
-/* The sky: the star settles above "Merry Christmas". */
-.sky{flex:0 0 37%;position:relative}
-.sky h1{position:absolute;left:12px;right:12px;margin:0;font:300 clamp(2.2rem,min(11vw,6.4vh),3.3rem)/1.05 Fraunces,Georgia,serif;color:#FFF3D6;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.5)}
-/* The torn page: a gold sheet under a cream page, both with ragged tops, and the card handwritten on it. */
-.torn{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;filter:drop-shadow(0 -5px 9px rgba(0,0,0,.55))}
-.torn .layer{position:absolute;left:0;right:0;bottom:0}
-.l1{top:-20px;background:#fbf7ee}.l2{top:-17px;background:#e3b25c}.l3{top:-4px;background:#fdfbf6}
-.paper{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fbf6ec;padding:clamp(26px,4.6vh,42px) 24px calc(env(safe-area-inset-bottom) + clamp(12px,2.2vh,20px));color:#2e2218;overflow:hidden;font-size:var(--fs,16px)}
-.paper::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(90,64,32,.22),rgba(90,64,32,.07) 22px,rgba(90,64,32,0) 70px),linear-gradient(90deg,rgba(0,0,0,.08),transparent 18%,transparent 82%,rgba(0,0,0,.07)),var(--grain,none)}
-.paper > *{position:relative}
+.title{position:fixed;left:12px;right:12px;z-index:1;text-align:center;font:300 clamp(2.2rem,min(11vw,6.4vh),3.3rem)/1.05 Fraunces,Georgia,serif;color:#FFF3D6;text-shadow:0 2px 18px rgba(0,0,0,.5);opacity:0;pointer-events:none}
+/* The envelope and the card are placed and moved by the script, frame by frame. */
+.el{position:fixed;left:0;top:0;transform-origin:0 0;will-change:transform}
+#envBack{z-index:1;background:linear-gradient(#661c1c,#521616);border-radius:7px;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+#flap{z-index:5;clip-path:polygon(0 0,100% 0,50% 100%);-webkit-clip-path:polygon(0 0,100% 0,50% 100%)}
+#flap.out{background:linear-gradient(#9a3131,#8a2a2a)}
+#flap.in{z-index:2;background-color:#d9a84a;background-size:18px 16px}
+#flapEdge{z-index:5;pointer-events:none}
+#cardClip{position:fixed;inset:0;z-index:3;pointer-events:none}
+#card{background:#faf4e6;filter:drop-shadow(0 8px 16px rgba(0,0,0,.45));transform-origin:50% 0;pointer-events:auto}
+#card .grainy{position:absolute;inset:0;background:var(--grain,none),radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(90,64,32,.13))}
+#card .line{position:absolute;inset:9px;border:1px solid rgba(200,150,60,.8);pointer-events:none}
+.content{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 22px 8px;color:#2a1d12;overflow:hidden;font-size:var(--fs,16px)}
 .hand{font-family:'Homemade Apple','Segoe Script',cursive;font-weight:400}
 .verse{margin-top:auto;text-wrap:balance;font:italic 300 1.06em/1.5 Fraunces,Georgia,serif;color:#7a5a32;max-width:22rem}
 .ref{margin-top:.6em;font:600 .7em 'DM Sans';letter-spacing:.22em;color:#a8742a}
 .note{text-wrap:balance;margin-top:1.3em;font-size:1em;line-height:2;color:#2a1d12;max-width:22rem;overflow-wrap:anywhere}
 .sign{align-self:flex-end;margin:.7em 6px 0 0;text-align:right;font-size:1.02em;line-height:1.9;color:#2a1d12}
+.who-wrote{margin-top:auto;padding-top:10px;font:400 .62em 'DM Sans';color:rgba(46,34,24,.45)}
 .note:empty,.sign:empty{display:none}
-.foot{margin-top:auto;padding-top:14px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.make{display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:21px;border:0;background:#2e2218;color:#F5B041;font:500 13.5px 'DM Sans';cursor:pointer;box-shadow:0 4px 12px rgba(46,34,24,.25);white-space:nowrap}
-.brand{font:500 10px 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5);text-decoration:none}
-.who-wrote{margin-top:8px;font:400 10.5px 'DM Sans';color:rgba(46,34,24,.45)}
-/* The sheet for sending your own */
-.scrim{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:34rem;margin:0 auto;background:#141a28;border-radius:24px 24px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid rgba(255,255,255,.1);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);text-align:center}
+.content::after{content:"";margin-top:auto}
+.who-wrote:not([hidden])~*{display:none}
+#pocket{z-index:4;pointer-events:none}
+#pocket svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#seal,.half{position:fixed;z-index:6;width:64px;height:64px;margin:-32px 0 0 -32px;border:0;background:center/contain no-repeat;pointer-events:none}
+.half{opacity:0}
+#sealGlow{position:fixed;z-index:5;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,130,.38),rgba(255,210,130,0) 65%);pointer-events:none;animation:glow 2.6s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+.make{position:fixed;z-index:6;left:50%;bottom:calc(env(safe-area-inset-bottom) + 3.4vh);transform:translate(-50%,10px);display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--gold);color:#07090F;font:600 14px 'DM Sans';cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .6s,transform .6s}
+body.done .make{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.brand{position:fixed;z-index:6;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 6px);text-align:center;font:500 9px 'DM Sans';letter-spacing:.3em;color:rgba(232,201,138,.55);text-decoration:none;opacity:0;transition:opacity .6s}
+body.done .brand{opacity:1}
+/* The cover: words above and below the sealed envelope. Tapping anywhere opens it. */
+.cover{position:fixed;inset:0;z-index:7;width:100%;border:0;background:transparent;cursor:pointer;color:inherit}
+.cover .who{position:absolute;left:24px;right:24px;font:italic 300 clamp(1.3rem,6vw,1.6rem)/1.35 Fraunces,Georgia,serif;color:var(--star)}
+.cover .tap{position:absolute;left:0;right:0;font:600 11.5px 'DM Sans';letter-spacing:.34em;color:var(--gold);padding-left:.34em;animation:pulse 2.6s ease-in-out infinite}
+.cover .snd{position:absolute;left:0;right:0;font:400 12px 'DM Sans';color:var(--sub)}
+.cover span{transition:opacity .6s}
+.cover.gone{pointer-events:none}.cover.gone span{opacity:0;animation:none}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.mute{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(20,26,40,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--cream);font-size:16px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s ease 1s}
+body.open .mute{opacity:1;pointer-events:auto}
+.mute.off{color:rgba(148,163,184,.6);text-decoration:line-through}
+/* The sheet for making your own */
+.scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:9;max-width:34rem;margin:0 auto;background:#141a28;border-radius:24px 24px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid rgba(255,255,255,.1);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);text-align:center}
 body.sending .scrim{opacity:1;pointer-events:auto}body.sending .sheet{transform:none}
 .grab{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 14px}
 .sheet h2{font:500 16px 'DM Sans';color:var(--star)}
@@ -60,63 +81,54 @@ body.sending .scrim{opacity:1;pointer-events:auto}body.sending .sheet{transform:
 .sheet ::placeholder{color:rgba(148,163,184,.7)}
 .count{text-align:right;font:400 11px 'DM Sans';color:#64748b;margin-top:4px}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;background:var(--gold);color:#07090F}
-/* Preview: the sender sees their own card on the page before sending it. */
-.pv-tag{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 16px);left:14px;height:30px;padding:0 12px;border-radius:15px;display:flex;align-items:center;background:rgba(245,176,65,.16);border:1px solid rgba(245,176,65,.5);color:var(--gold);font:600 11px 'DM Sans';letter-spacing:.16em;opacity:0;pointer-events:none;transition:opacity .3s}
-.pv-bar{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:34rem;margin:0 auto;background:#141a28;border-radius:22px 22px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -14px 34px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);text-align:center}
+.later{background:none;border:0;color:var(--sub);font:400 13px 'DM Sans';margin-top:10px;padding:6px 14px;cursor:pointer}
+.app{display:block;margin-top:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);font:500 13px 'DM Sans';color:var(--gold);text-decoration:none}
+/* Preview: the sender sees their own card before sending it. */
+.pv-tag{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 16px);left:14px;height:30px;padding:0 12px;border-radius:15px;display:flex;align-items:center;background:rgba(245,176,65,.16);border:1px solid rgba(245,176,65,.5);color:var(--gold);font:600 11px 'DM Sans';letter-spacing:.16em;opacity:0;pointer-events:none;transition:opacity .3s}
+.pv-bar{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:34rem;margin:0 auto;background:#141a28;border-radius:22px 22px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -14px 34px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);text-align:center}
 .pv-bar p{font:400 12.5px 'DM Sans';color:var(--sub)}
 .pv-row{display:flex;gap:10px;margin-top:10px}
 .pv-row button{flex:1;height:48px;border-radius:24px;font:600 15px 'DM Sans';cursor:pointer}
 .pv-edit{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--cream)}
 .pv-send{background:var(--gold);border:0;color:#07090F}
-body.previewing .pv-tag{opacity:1}body.previewing .pv-bar{transform:none}body.previewing .foot,body.previewing .who-wrote{display:none}body.previewing .paper{padding-bottom:calc(env(safe-area-inset-bottom) + 124px)}
-.later{background:none;border:0;color:var(--sub);font:400 13px 'DM Sans';margin-top:10px;padding:6px 14px;cursor:pointer}
-.app{display:block;margin-top:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);font:500 13px 'DM Sans';color:var(--gold);text-decoration:none}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
+body.previewing .pv-tag{opacity:1}body.previewing .pv-bar{transform:none}body.previewing .make,body.previewing .brand,body.previewing .who-wrote{visibility:hidden}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:10;pointer-events:none}
 .toast.on{opacity:1}
-body.og main,body.og .cover{display:none}
-main{transition:opacity 1.4s ease .6s}
-body.closed main{opacity:0;pointer-events:none}
-.cover{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;border:0;background:radial-gradient(70% 50% at 50% 45%,rgba(30,26,60,.35),rgba(7,9,15,.55));cursor:pointer;text-align:center;padding:24px;transition:opacity .7s ease}
-.cover.gone{opacity:0;pointer-events:none}
-.seal{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,226,160,.28),rgba(255,210,140,.06) 60%,transparent 70%);animation:breathe 2.6s ease-in-out infinite}
-.seal svg{width:40px;height:56px;filter:drop-shadow(0 0 10px rgba(255,220,150,.7))}
-@keyframes breathe{0%,100%{transform:scale(.94);opacity:.85}50%{transform:scale(1.06);opacity:1}}
-.cover .who{font:italic 300 clamp(1.3rem,6vw,1.6rem)/1.35 Fraunces,Georgia,serif;color:var(--star);max-width:22rem}
-.cover .tap{font:500 12px 'DM Sans';letter-spacing:.34em;text-transform:uppercase;color:var(--gold);padding-left:.34em;animation:pulse 2.6s ease-in-out infinite}
-.cover .snd{font:400 12px 'DM Sans';color:var(--sub);margin-top:-10px}
-@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
-.mute{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(20,26,40,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--cream);font-size:16px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s ease 1s}
-body.open .mute{opacity:1;pointer-events:auto}
-.mute.off{color:rgba(148,163,184,.6);text-decoration:line-through}
-@media (prefers-reduced-motion:reduce){.seal,.cover .tap{animation:none}}
+body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.og #sealGlow{display:none}
+@media (prefers-reduced-motion:reduce){.cover .tap,#sealGlow{animation:none}}
 </style>
 </head>
-<body class="closed">
+<body>
 <canvas id="sky" aria-hidden="true"></canvas>
-<button class="cover" id="cover" type="button" aria-label="Open your Christmas card">
-  <span class="seal" aria-hidden="true"><svg viewBox="-20 -25 40 59"><path fill="#FFF6DE" d="M0 -25 Q3.2 -3.2 20 0 Q3.2 3.2 0 34 Q-3.2 3.2 -20 0 Q-3.2 -3.2 0 -25Z"/></svg></span>
-  <span class="who" id="who">A Christmas card for you</span>
-  <span class="tap">Tap to open</span>
-  <span class="snd">Best with sound on</span>
-</button>
-<button class="mute" id="mute" type="button" aria-label="Turn the music off">♪</button>
-<main>
-  <div class="sky" id="skyArea"><h1 id="title">Merry Christmas</h1></div>
-  <div class="torn">
-    <div class="layer l1" id="l1"></div><div class="layer l2" id="l2"></div><div class="layer l3" id="l3"></div>
-    <div class="paper" id="paper">
+<h1 class="title" id="title">Merry Christmas</h1>
+<div class="el" id="envBack"></div>
+<div class="el out" id="flap"></div>
+<svg class="el" id="flapEdge" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0 L50 100 L100 0" fill="none" stroke="rgba(227,178,92,.6)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>
+<div id="cardClip">
+  <div class="el" id="card">
+    <div class="grainy"></div><div class="line"></div>
+    <div class="content" id="content">
       <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
       <p class="ref">LUKE 2:11 · KJV</p>
       <p class="note hand" id="note"></p>
       <p class="sign hand" id="sign"></p>
-      <div class="foot">
-        <button class="make" id="pass" type="button">✦ Make your own card</button>
-        <a class="brand" href="/">aSTARinUS</a>
-      </div>
       <p class="who-wrote" id="wrote" hidden></p>
     </div>
   </div>
-</main>
+</div>
+<div class="el" id="pocket" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">
+  <path d="M0 10 L50 50 L100 10 L100 100 L0 100Z" fill="#8a2a2a"/><path d="M0 100 L50 50 L100 100Z" fill="#7a2222"/>
+  <path d="M0 10 L50 50 L100 10" fill="none" stroke="rgba(227,178,92,.55)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg></div>
+<div id="sealGlow" aria-hidden="true"></div>
+<div id="seal" aria-hidden="true"></div><div class="half" id="halfL" aria-hidden="true"></div><div class="half" id="halfR" aria-hidden="true"></div>
+<button class="cover" id="cover" type="button" aria-label="Open your Christmas card">
+  <span class="who" id="who">A Christmas card for you</span>
+  <span class="tap" id="tapHint">TAP THE SEAL TO OPEN</span>
+  <span class="snd" id="sndHint">Best with sound on</span>
+</button>
+<button class="mute" id="mute" type="button" aria-label="Turn the music off">♪</button>
+<button class="make" id="pass" type="button">✦ Make your own card</button>
+<a class="brand" href="/">aSTARinUS</a>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true">
   <div class="grab"></div>
@@ -146,29 +158,179 @@ body.open .mute{opacity:1;pointer-events:auto}
   var cleanMsg = function(s){ return (s || "").replace(/<[^>]*>?/g, " ").replace(/[<>{}\[\]\\\u0000-\u001f]/g, " ").replace(LINKISH, "").replace(/\s+/g, " ").trim().slice(0, 120); };
   var from = clean(params.get("from")), note = cleanMsg(params.get("msg"));
   if (from) document.getElementById("who").textContent = from + " sent you a Christmas card";
-  // Writes a card's name and message on the page (the one received, or the sender's draft in preview).
-  function render(name, msg){
-    var sign = document.getElementById("sign"), noteEl = document.getElementById("note"), wroteEl = document.getElementById("wrote");
-    sign.textContent = ""; if (name) { sign.innerHTML = "with love,<br>"; sign.appendChild(document.createTextNode(name)); }
-    noteEl.textContent = msg || "";
-    wroteEl.hidden = !msg; wroteEl.textContent = msg ? (name ? "The message was written by " + name + "." : "The message was written by the sender.") : "";
-    if (window.__fit) window.__fit();
-  }
-  render(from, note);
   if (params.has("og")) document.body.classList.add("og");
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var $ = function(id){ return document.getElementById(id); };
 
-  // The ragged tops of the gold sheet and the page, made fresh for each card.
-  (function(){
-    var r = Math.random;
-    function edge(depth, amp){ var pts = [], off = 0;
-      for (var x = 0; x <= 100.01; x += 0.8 + r() * 1.6){ off += (r() - .5) * amp; off *= .85; pts.push(x.toFixed(2) + "% " + Math.max(0, depth + off + Math.sin(x / 9) * amp * .8).toFixed(1) + "px"); }
-      return "polygon(" + pts.join(",") + ",100% 100%,0% 100%)"; }
-    [["l1", 9, 6.5], ["l2", 10, 6.5], ["l3", 7, 5], ["paper", 7, 4.6]].forEach(function(e){ var el = document.getElementById(e[0]), c = edge(e[1], e[2]); el.style.clipPath = c; el.style.webkitClipPath = c; });
+  // Writes a card's name and message (the one received, or the sender's draft in preview).
+  function render(name, msg){
+    var sign = $("sign"), wroteEl = $("wrote");
+    sign.textContent = ""; if (name) { sign.innerHTML = "with love,<br>"; sign.appendChild(document.createTextNode(name)); }
+    $("note").textContent = msg || "";
+    wroteEl.hidden = !msg; wroteEl.textContent = msg ? (name ? "The message was written by " + name + "." : "The message was written by the sender.") : "";
+    fit();
+  }
+
+  // Pictures made once: the gold star seal, the lining's star pattern, the card's rough edge and paper grain.
+  function starPath(c, x, y, R){ var b = R * .16; c.beginPath(); c.moveTo(x, y - R * 1.25); c.quadraticCurveTo(x + b, y - b, x + R, y); c.quadraticCurveTo(x + b, y + b, x, y + R * 1.6); c.quadraticCurveTo(x - b, y + b, x - R, y); c.quadraticCurveTo(x - b, y - b, x, y - R * 1.25); }
+  var sealUrl = (function(){ var n = document.createElement("canvas"); n.width = n.height = 160; var c = n.getContext("2d"), x = 80, y = 80, R = 44;
+    c.save(); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 14; c.shadowOffsetY = 5; c.fillStyle = "#c4902f"; c.beginPath();
+    for (var i = 0; i <= 48; i++){ var a = i / 48 * Math.PI * 2, rr = R * 1.25 + Math.sin(a * 7) * 3 + Math.sin(a * 13) * 1.5; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.fill(); c.restore();
+    var gr = c.createRadialGradient(x - 14, y - 14, 4, x, y, R * 1.1); gr.addColorStop(0, "#f4cd72"); gr.addColorStop(1, "#a8742a"); c.fillStyle = gr; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+    c.strokeStyle = "rgba(110,70,20,.5)"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R * .8, 0, 7); c.stroke();
+    c.fillStyle = "#7a4e14"; starPath(c, x, y, R * .42); c.fill(); return n.toDataURL(); })();
+  ["seal", "halfL", "halfR"].forEach(function(id){ $(id).style.backgroundImage = "url(" + sealUrl + ")"; });
+  $("halfL").style.clipPath = $("halfL").style.webkitClipPath = "inset(0 51% 0 0)";
+  $("halfR").style.clipPath = $("halfR").style.webkitClipPath = "inset(0 0 0 51%)";
+  var liningUrl = (function(){ var n = document.createElement("canvas"); n.width = 36; n.height = 32; var c = n.getContext("2d"); c.fillStyle = "rgba(255,240,200,.55)";
+    [[9, 8], [27, 24]].forEach(function(p){ c.beginPath(); for (var k = 0; k < 10; k++){ var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 1.6 : 3.8; c.lineTo(p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr); } c.fill(); }); return n.toDataURL(); })();
+  (function(){ var r = Math.random, pts = [], j = function(){ return (r() * 2.6).toFixed(1); };
+    for (var x = 0; x < 100; x += 1.2 + r()) pts.push(x.toFixed(1) + "% " + j() + "px");
+    for (var y = 0; y < 100; y += 1 + r()) pts.push("calc(100% - " + j() + "px) " + y.toFixed(1) + "%");
+    for (x = 100; x > 0; x -= 1.2 + r()) pts.push(x.toFixed(1) + "% calc(100% - " + j() + "px)");
+    for (y = 100; y > 0; y -= 1 + r()) pts.push(j() + "px " + y.toFixed(1) + "%");
+    var poly = "polygon(" + pts.join(",") + ")"; $("card").style.clipPath = poly; $("card").style.webkitClipPath = poly;
     var n = document.createElement("canvas"); n.width = n.height = 140; var c = n.getContext("2d");
     for (var i = 0; i < 2600; i++){ c.fillStyle = "rgba(90,64,32," + (r() * .06).toFixed(3) + ")"; c.fillRect(r() * 140, r() * 140, 1.4, 1.4); }
-    document.getElementById("paper").style.setProperty("--grain", "url(" + n.toDataURL() + ")");
-  })();
+    $("card").style.setProperty("--grain", "url(" + n.toDataURL() + ")"); })();
 
+  // Where everything sits once the card is open (L), and where the sealed envelope sits on the cover (C).
+  var W, H, L, C;
+  function layout(){
+    W = innerWidth; H = innerHeight;
+    var ew = Math.min(W - 16, 544), envH = Math.max(140, Math.min(190, H * .22));
+    var cardW = Math.min(W - 44, 500), cardTop = Math.round(H * .30);
+    var starY = Math.max(64, cardTop * .3);
+    L = { ex: (W - ew) / 2, ew: ew, eh: envH, ey: H - envH, cardW: cardW, cardTop: cardTop, starY: starY };
+    L.cardH = Math.round(L.ey + envH * .58 - cardTop);
+    L.visible = Math.round(L.ey + envH * .1 - 8 - cardTop);
+    var cw = Math.min(W - 52, 380), ch = cw * .66;
+    C = { ex: (W - cw) / 2, ew: cw, eh: ch, ey: Math.round(H * .5 - ch * .42) };
+    var card = $("card"); card.style.width = cardW + "px"; card.style.height = L.cardH + "px"; $("content").style.height = L.visible + "px";
+    var title = $("title"); title.style.top = ((starY + 34 + cardTop - 8) / 2 - title.offsetHeight / 2) + "px";
+    var who = $("who"); who.style.top = (C.ey - 40 - who.offsetHeight) + "px";
+    $("tapHint").style.top = (C.ey + C.eh + 46) + "px"; $("sndHint").style.top = (C.ey + C.eh + 72) + "px";
+    fit(); place(lastT);
+  }
+  function fit(){ var p = $("content"); if (!p) return; var fs = Math.min(18.5, Math.max(13, innerWidth / 21));
+    p.style.setProperty("--fs", fs + "px");
+    while (p.scrollHeight > p.clientHeight + 1 && fs > 10.5){ fs -= .5; p.style.setProperty("--fs", fs + "px"); } }
+
+  // The opening, as a function of seconds since the tap (t < 0: still sealed).
+  var clamp = function(x){ return Math.max(0, Math.min(1, x)); }, seg = function(t, a, b){ return clamp((t - a) / (b - a)); };
+  var ease = function(x){ return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }, lerp = function(a, b, k){ return a + (b - a) * k; };
+  var lastT = -1;
+  function box(el, x, y, w, h){ el.style.width = w + "px"; el.style.height = h + "px"; el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
+  function place(t){
+    lastT = t; if (!L) return;
+    var crack = seg(t, 0, .9), open = ease(seg(t, .5, 1.3)), move = ease(seg(t, 1.2, 3.0)), rise = ease(seg(t, 1.2, 3.1));
+    var ex = lerp(C.ex, L.ex, move), ew = lerp(C.ew, L.ew, move), ey = lerp(C.ey, L.ey, move), eh = lerp(C.eh, L.eh, move), mid = ex + ew / 2;
+    box($("envBack"), ex, ey, ew, eh);
+    box($("pocket"), ex, ey, ew, eh);
+    // The flap folds from pointing down (sealed) to pointing up (open), showing its gold lining.
+    var apex = lerp(ey + eh * .58, ey - eh * .55, open), up = apex < ey, flap = $("flap"), fh = Math.abs(apex - ey);
+    flap.className = "el " + (up ? "in" : "out"); flap.style.backgroundImage = up ? "url(" + liningUrl + ")" : "";
+    box(flap, ex + (up ? 6 : 0), up ? apex : ey, ew - (up ? 12 : 0), Math.max(.01, fh));
+    flap.style.clipPath = flap.style.webkitClipPath = up ? "polygon(50% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,50% 100%)";
+    var edge = $("flapEdge"); edge.style.display = up ? "none" : ""; box(edge, ex, ey, ew, Math.max(.01, fh));
+    // The card rises out of the envelope; nothing of it shows below the envelope's bottom edge.
+    var card = $("card"), k = lerp(ew - 34, L.cardW, move) / L.cardW, cy = lerp(ey + 16, L.cardTop, rise);
+    card.style.opacity = up ? 1 : 0;
+    card.style.transform = "translate(" + (mid - L.cardW / 2).toFixed(1) + "px," + cy.toFixed(1) + "px) scale(" + k.toFixed(4) + ")";
+    var cut = Math.max(0, H - (ey + eh - 2)); $("cardClip").style.clipPath = $("cardClip").style.webkitClipPath = "inset(0 0 " + cut.toFixed(1) + "px 0)";
+    // The seal glows until the tap, then cracks in two and falls away.
+    var sx = mid, sy = C.ey + C.eh * .58;
+    $("seal").style.left = $("halfL").style.left = $("halfR").style.left = $("sealGlow").style.left = sx + "px";
+    $("seal").style.top = $("halfL").style.top = $("halfR").style.top = $("sealGlow").style.top = sy + "px";
+    $("seal").style.opacity = t < 0 ? 1 : 0; $("sealGlow").style.display = t < 0 ? "" : "none";
+    [["halfL", -1], ["halfR", 1]].forEach(function(h){ var el = $(h[0]); el.style.opacity = t < 0 ? 0 : 1 - seg(t, .45, 1);
+      el.style.transform = "translate(" + (h[1] * (4 + crack * 26)).toFixed(1) + "px," + (crack * crack * 110).toFixed(1) + "px) rotate(" + (h[1] * crack * .9).toFixed(3) + "rad)"; });
+    $("title").style.opacity = seg(t, 2.6, 3.7);
+    $("title").style.transform = "translateY(" + (6 * (1 - seg(t, 2.6, 3.7))).toFixed(1) + "px)";
+  }
+
+  // The sky: stars, a warm glow low down, the Bethlehem star rising and settling, then gold stars drifting down.
+  var cv = $("sky"), g = cv.getContext("2d"), dpr;
+  var seed = 7, rnd = function(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var stars = [], flakes = [];
+  for (var i = 0; i < 220; i++) stars.push({ x: rnd(), y: rnd() * .85, r: rnd() * 1.1 + .25, o: rnd() * .6 + .2, p: rnd() * 6 });
+  for (var j = 0; j < 44; j++) flakes.push({ x: rnd(), v: .045 + rnd() * .06, p: rnd() * 6, r: 2.5 + rnd() * 3.5, o: .35 + rnd() * .5, s: (rnd() - .5) * 2, y0: -rnd() });
+  function size(){ dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); layout(); }
+  addEventListener("resize", size); size(); if (document.fonts) document.fonts.ready.then(layout);
+  function bethlehem(x, y, r, o){
+    var gr = g.createRadialGradient(x, y, 0, x, y, r * 3.6); gr.addColorStop(0, "rgba(255,230,170," + .6 * o + ")"); gr.addColorStop(.35, "rgba(255,210,140," + .18 * o + ")"); gr.addColorStop(1, "rgba(255,200,120,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 3.6, 0, 7); g.fill(); g.globalAlpha = o; g.fillStyle = "#FFF6DE"; starPath(g, x, y, r); g.fill(); g.globalAlpha = 1;
+  }
+  function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  var tap = null, rung = false, STAR = 3.0, LAND = 6.4;
+  // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
+  var AUDIO = "https://audio.astarinus.com/";
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var music = null, bell = null, bellUrl = null, muted = false, fade = 0;
+  function wav(len, fill){ var sr = 22050, n = Math.round(len * sr), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    var str = function(o, t){ for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, fill(i / sr))) * 0x7fff, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); }
+  // The app's bell: three soft partials ringing out over a second and a half.
+  function bellWave(t){ var P = .09, lo = .0001, g = t < .02 ? lo * Math.pow(P / lo, t / .02) : t < 1.6 ? P * Math.pow(lo / P, (t - .02) / 1.58) : 0;
+    return (Math.sin(2 * Math.PI * 1318.5 * t) + .35 * Math.sin(2 * Math.PI * 1975.5 * t) + .15 * Math.sin(2 * Math.PI * 2637 * t)) * g; }
+  function startSound(){
+    try {
+      music = new Audio(); music.setAttribute("playsinline", ""); music.loop = true; music.preload = "auto";
+      // iPhone ignores a page's volume, so it gets the quieter copy of the soundtrack; elsewhere it fades in to the app's level.
+      music.src = AUDIO + (ios ? "ambient-quiet.mp3" : "ambient.mp3");
+      if (!ios) { music.volume = 0; var iv = setInterval(function(){ fade = Math.min(1, fade + .05); if (!muted) music.volume = .14 * fade; if (fade >= 1) clearInterval(iv); }, 200); }
+      music.play().catch(function(){});
+      bell = new Audio(); bell.setAttribute("playsinline", "");
+      bell.src = wav(.2, function(){ return 0; }); bell.play().catch(function(){});
+      bellUrl = wav(1.7, bellWave);
+    } catch (e) {}
+  }
+  function ring(){ if (muted || !bell || document.hidden) return; try { bell.pause(); bell.src = bellUrl; bell.currentTime = 0; bell.play().catch(function(){}); } catch (e) {} }
+  var muteBtn = document.getElementById("mute");
+  muteBtn.addEventListener("click", function(){
+    muted = !muted; muteBtn.classList.toggle("off", muted); muteBtn.setAttribute("aria-label", muted ? "Turn the music on" : "Turn the music off");
+    if (!music) return; if (muted) music.pause(); else { if (!ios) music.volume = .14 * fade; music.play().catch(function(){}); }
+  });
+  document.addEventListener("visibilitychange", function(){ if (!music || muted) return; if (document.hidden) music.pause(); else music.play().catch(function(){}); });
+  var cover = $("cover");
+  cover.addEventListener("click", function(){
+    if (tap !== null) return;
+    startSound(); tap = performance.now() - (reduce ? 20000 : 0);
+    if (reduce) setTimeout(ring, 600);
+    cover.classList.add("gone"); document.body.classList.add("open");
+    setTimeout(function(){ document.body.classList.add("done"); cover.remove(); }, reduce ? 50 : 7000);
+  });
+  function frame(now){
+    var t = tap === null ? -1 : (now - tap) / 1000;
+    place(t);
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#06080f"); bg.addColorStop(.65, "#0c1128"); bg.addColorStop(1, "#191030");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
+    for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(now / 625 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
+    if (t < 0){ g.fillStyle = "rgba(7,9,15,.3)"; g.fillRect(0, 0, W, H); }
+    // The Bethlehem star: from the right edge, in an arc, to above "Merry Christmas".
+    var tx = W / 2, ty = L.starY, x0 = W * 1.04, y0 = L.cardTop - 10, ft = t - STAR, p = ease(clamp(ft / (LAND - STAR)));
+    var pos = function(q){ return [x0 + (tx - x0) * q, y0 + (ty - y0) * q - Math.sin(Math.PI * q) * H * .09]; };
+    if (ft > 0){
+      for (var k = 1; k < 16 && p < 1; k++){ var q = ease(clamp((ft - k * .045) / (LAND - STAR))); if (q <= 0) continue; var qp = pos(q);
+        g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qp[0], qp[1], 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
+      var sp = pos(p); bethlehem(sp[0], sp[1], p < 1 ? 12 : 19 + 1.3 * Math.sin(t * 2), Math.min(1, ft * 1.5));
+    }
+    var landed = t - LAND;
+    if (landed > 0 && !rung && !reduce){ rung = true; ring(); }
+    if (landed > 0 && landed < 1.6){ var b = landed / 1.6; g.strokeStyle = "rgba(255,213,138," + .7 * (1 - b) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 12 + 90 * (1 - Math.pow(1 - b, 3)), 0, 7); g.stroke(); }
+    if (landed > 0){ var fade = Math.min(1, landed);
+      for (var f = 0; f < flakes.length; f++){ var fl = flakes[f], y = ((fl.y0 + landed * fl.v) % 1.15) * H; if (y < -10) continue;
+        g.save(); g.translate(fl.x * W + Math.sin(t * .8 + fl.p) * 14, y); g.rotate(t * fl.s + fl.p); g.globalAlpha = fl.o * fade; g.fillStyle = "#F5B041"; g.beginPath();
+        for (var n = 0; n < 10; n++){ var a = -Math.PI / 2 + n * Math.PI / 5, rr = n % 2 ? fl.r * .45 : fl.r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); g.restore(); } }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  render(from, note);
   var input = document.getElementById("name"), msgIn = document.getElementById("msg"), count = document.getElementById("count");
   try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
   var link = function(){ var n = clean(input.value), m = cleanMsg(msgIn.value), q = [];
@@ -203,97 +365,6 @@ body.open .mute{opacity:1;pointer-events:auto}
     (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ endPreview(); toast("Card link copied. Paste it anywhere."); }, function(){ toast(link()); });
   });
 
-  // The sky: stars, a warm glow low down, the Bethlehem star rising and settling, then gold stars drifting down.
-  var cv = document.getElementById("sky"), g = cv.getContext("2d"), W, H, dpr;
-  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var seed = 7, rnd = function(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  var stars = [], flakes = [];
-  for (var i = 0; i < 220; i++) stars.push({ x: rnd(), y: rnd() * .85, r: rnd() * 1.1 + .25, o: rnd() * .6 + .2, p: rnd() * 6 });
-  for (var j = 0; j < 44; j++) flakes.push({ x: rnd(), v: .045 + rnd() * .06, p: rnd() * 6, r: 2.5 + rnd() * 3.5, o: .35 + rnd() * .5, s: (rnd() - .5) * 2, y0: -rnd() });
-  function size(){ dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
-  addEventListener("resize", size); size();
-  var ease = function(t){ return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
-  function bethlehem(x, y, r, o){
-    var gr = g.createRadialGradient(x, y, 0, x, y, r * 3.6); gr.addColorStop(0, "rgba(255,230,170," + .6 * o + ")"); gr.addColorStop(.35, "rgba(255,210,140," + .18 * o + ")"); gr.addColorStop(1, "rgba(255,200,120,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 3.6, 0, 7); g.fill();
-    var b = r * .16; g.globalAlpha = o; g.fillStyle = "#FFF6DE"; g.beginPath();
-    g.moveTo(x, y - r * 1.25); g.quadraticCurveTo(x + b, y - b, x + r, y); g.quadraticCurveTo(x + b, y + b, x, y + r * 1.7); g.quadraticCurveTo(x - b, y + b, x - r, y); g.quadraticCurveTo(x - b, y - b, x, y - r * 1.25); g.fill(); g.globalAlpha = 1;
-  }
-  function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
-  // The star settles in the gap between the wordmark and the greeting, whatever the screen height.
-  var titleEl = document.getElementById("title"), skyEl = document.getElementById("skyArea"), target = null;
-  // The star sits in the upper part of the sky; "Merry Christmas" is centred between the star and the top of the page.
-  function aim(){ var S = skyEl.getBoundingClientRect().height, starY = Math.max(64, S * 0.3), starBottom = starY + 34;
-    titleEl.style.top = ((starBottom + S - 10) / 2 - titleEl.offsetHeight / 2) + "px";
-    target = { y: starY, start: S - 30 }; fit(); }
-  window.__fit = function(){ fit(); };
-  function fit(){ var p = document.getElementById("paper"), fs = Math.min(18.5, Math.max(13, innerWidth / 21));
-    p.style.setProperty("--fs", fs + "px");
-    while (p.scrollHeight > p.clientHeight + 1 && fs > 10.5){ fs -= .5; p.style.setProperty("--fs", fs + "px"); } }
-  addEventListener("resize", aim); aim(); if (document.fonts) document.fonts.ready.then(aim);
-  var t0 = null, rung = false;
-  // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
-  var AUDIO = "https://audio.astarinus.com/";
-  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var music = null, bell = null, bellUrl = null, muted = false, fade = 0;
-  function wav(len, fill){ var sr = 22050, n = Math.round(len * sr), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-    var str = function(o, t){ for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, fill(i / sr))) * 0x7fff, true);
-    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); }
-  // The app's bell: three soft partials ringing out over a second and a half.
-  function bellWave(t){ var P = .09, lo = .0001, g = t < .02 ? lo * Math.pow(P / lo, t / .02) : t < 1.6 ? P * Math.pow(lo / P, (t - .02) / 1.58) : 0;
-    return (Math.sin(2 * Math.PI * 1318.5 * t) + .35 * Math.sin(2 * Math.PI * 1975.5 * t) + .15 * Math.sin(2 * Math.PI * 2637 * t)) * g; }
-  function startSound(){
-    try {
-      music = new Audio(); music.setAttribute("playsinline", ""); music.loop = true; music.preload = "auto";
-      // iPhone ignores a page's volume, so it gets the quieter copy of the soundtrack; elsewhere it fades in to the app's level.
-      music.src = AUDIO + (ios ? "ambient-quiet.mp3" : "ambient.mp3");
-      if (!ios) { music.volume = 0; var iv = setInterval(function(){ fade = Math.min(1, fade + .05); if (!muted) music.volume = .14 * fade; if (fade >= 1) clearInterval(iv); }, 200); }
-      music.play().catch(function(){});
-      bell = new Audio(); bell.setAttribute("playsinline", "");
-      bell.src = wav(.2, function(){ return 0; }); bell.play().catch(function(){});
-      bellUrl = wav(1.7, bellWave);
-    } catch (e) {}
-  }
-  function ring(){ if (muted || !bell || document.hidden) return; try { bell.pause(); bell.src = bellUrl; bell.currentTime = 0; bell.play().catch(function(){}); } catch (e) {} }
-  var muteBtn = document.getElementById("mute");
-  muteBtn.addEventListener("click", function(){
-    muted = !muted; muteBtn.classList.toggle("off", muted); muteBtn.setAttribute("aria-label", muted ? "Turn the music on" : "Turn the music off");
-    if (!music) return; if (muted) music.pause(); else { if (!ios) music.volume = .14 * fade; music.play().catch(function(){}); }
-  });
-  document.addEventListener("visibilitychange", function(){ if (!music || muted) return; if (document.hidden) music.pause(); else music.play().catch(function(){}); });
-  var cover = document.getElementById("cover");
-  cover.addEventListener("click", function(){
-    if (t0 !== null) return;
-    startSound();
-    t0 = performance.now(); if (reduce) setTimeout(ring, 600);
-    cover.classList.add("gone"); document.body.classList.remove("closed"); document.body.classList.add("open");
-    setTimeout(function(){ cover.remove(); }, 800);
-  });
-  function frame(now){
-    var t = t0 === null ? 0 : reduce ? 10 : (now - t0) / 1000;
-    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#06080f"); bg.addColorStop(.65, "#0c1128"); bg.addColorStop(1, "#191030");
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
-    for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(now / 625 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
-    // the star's path: from the horizon on the right, up in an arc, settling above the words
-    var tx = W / 2, ty = target.y, y0 = target.start, p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
-    var sx = W * 1.02 + (tx - W * 1.02) * p, sy = y0 + (ty - y0) * p - Math.sin(Math.PI * p) * H * .1;
-    for (var k = 1; k < 16 && p < 1; k++){ var q = ease(Math.min(1, Math.max(0, (t - .5 - k * .045) / 3.4))); if (q <= 0) continue;
-      var qx = W * 1.02 + (tx - W * 1.02) * q, qy = y0 + (ty - y0) * q - Math.sin(Math.PI * q) * H * .1; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
-    var landed = t - 3.9;
-    if (landed > 0 && !rung && !reduce) { rung = true; ring(); }
-    if (landed > 0 && landed < 1.6){ var b = landed / 1.6; g.strokeStyle = "rgba(255,213,138," + .7 * (1 - b) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 12 + 90 * (1 - Math.pow(1 - b, 3)), 0, 7); g.stroke(); }
-    bethlehem(sx, sy, (p < 1 ? 12 : 19 + 1.3 * Math.sin(t * 2)) , Math.min(1, t * 1.5));
-    if (landed > 0){ var fade = Math.min(1, landed / 1);
-      for (var f = 0; f < flakes.length; f++){ var fl = flakes[f], y = ((fl.y0 + landed * fl.v) % 1.15) * H; if (y < -10) continue;
-        g.save(); g.translate(fl.x * W + Math.sin(t * .8 + fl.p) * 14, y); g.rotate(t * fl.s + fl.p); g.globalAlpha = fl.o * fade; g.fillStyle = "#F5B041"; g.beginPath();
-        for (var n = 0; n < 10; n++){ var a = -Math.PI / 2 + n * Math.PI / 5, rr = n % 2 ? fl.r * .45 : fl.r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); g.restore(); } }
-    if (!reduce || t0 === null || t < 10) requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
 })();
 </script>
 </body>

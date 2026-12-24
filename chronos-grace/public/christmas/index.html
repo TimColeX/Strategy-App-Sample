@@ -25,28 +25,28 @@ html,body{background:#07090F;color:var(--cream);font-family:'DM Sans',system-ui,
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
 canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-.mark{font:500 13px 'DM Sans';letter-spacing:.32em;text-align:center;padding-top:calc(env(safe-area-inset-top) + 28px)}.mark .s{color:#E8C98A;font-weight:300}.mark .b{color:#FFF8E7}
-main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;max-width:34rem;margin:0 auto}
-.space{height:max(170px,min(36vh,330px));flex-shrink:0}
+html,body{height:100%;overflow:hidden}
+main{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:34rem;margin:0 auto;overflow:hidden}
+/* The sky: the star settles above "Merry Christmas". */
+.sky{flex:0 0 37%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 16px clamp(18px,3.4vh,30px)}
+.sky h1{font:300 clamp(2.2rem,min(11vw,6.4vh),3.3rem)/1.05 Fraunces,Georgia,serif;color:#FFF3D6;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 /* The torn page: a gold sheet under a cream page, both with ragged tops, and the card handwritten on it. */
-.torn{position:relative;flex:1;display:flex;flex-direction:column;filter:drop-shadow(0 -5px 9px rgba(0,0,0,.55))}
+.torn{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;filter:drop-shadow(0 -5px 9px rgba(0,0,0,.55))}
 .torn .layer{position:absolute;left:0;right:0;bottom:0}
 .l1{top:-20px;background:#fbf7ee}.l2{top:-17px;background:#e3b25c}.l3{top:-4px;background:#fdfbf6}
-.paper{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fbf6ec;padding:46px 26px calc(env(safe-area-inset-bottom) + 22px);color:#2e2218}
+.paper{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fbf6ec;padding:clamp(26px,4.6vh,42px) 24px calc(env(safe-area-inset-bottom) + clamp(12px,2.2vh,20px));color:#2e2218;overflow:hidden;font-size:var(--fs,16px)}
 .paper::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(90,64,32,.22),rgba(90,64,32,.07) 22px,rgba(90,64,32,0) 70px),linear-gradient(90deg,rgba(0,0,0,.08),transparent 18%,transparent 82%,rgba(0,0,0,.07)),var(--grain,none)}
 .paper > *{position:relative}
 .hand{font-family:'Homemade Apple','Segoe Script',cursive;font-weight:400}
-.paper h1{font-size:clamp(1.75rem,8.6vw,2.4rem);line-height:1.5;color:#2e2218}
-.verse{text-wrap:balance;margin-top:14px;font-size:clamp(.88rem,4vw,1.02rem);line-height:2.05;max-width:22rem}
-.ref{margin-top:12px;font:600 11px 'DM Sans';letter-spacing:.22em;color:#a8742a}
-.note{text-wrap:balance;margin-top:20px;font-size:clamp(.86rem,3.9vw,1rem);line-height:2;color:#5a4128;max-width:22rem;overflow-wrap:anywhere}
-.sign{align-self:flex-end;margin:16px 6px 0 0;text-align:right;font-size:clamp(.9rem,4vw,1.05rem);line-height:1.9;color:#2e2218}
+.verse{margin-top:auto;text-wrap:balance;font:italic 300 1.06em/1.5 Fraunces,Georgia,serif;color:#7a5a32;max-width:22rem}
+.ref{margin-top:.6em;font:600 .7em 'DM Sans';letter-spacing:.22em;color:#a8742a}
+.note{text-wrap:balance;margin-top:1.3em;font-size:1em;line-height:2;color:#2a1d12;max-width:22rem;overflow-wrap:anywhere}
+.sign{align-self:flex-end;margin:.7em 6px 0 0;text-align:right;font-size:1.02em;line-height:1.9;color:#2a1d12}
 .note:empty,.sign:empty{display:none}
-.foot{margin-top:auto;padding-top:30px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.pass{display:flex;align-items:center;gap:10px;background:none;border:0;cursor:pointer;color:#2e2218;font:500 13px 'DM Sans'}
-.pass span:first-child{width:44px;height:44px;border-radius:50%;background:#2e2218;color:#F5B041;display:grid;place-items:center;font-size:18px;box-shadow:0 4px 12px rgba(46,34,24,.25)}
+.foot{margin-top:auto;padding-top:14px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.make{display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:21px;border:0;background:#2e2218;color:#F5B041;font:500 13.5px 'DM Sans';cursor:pointer;box-shadow:0 4px 12px rgba(46,34,24,.25);white-space:nowrap}
 .brand{font:500 10px 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5);text-decoration:none}
-.who-wrote{margin-top:10px;font:400 10.5px 'DM Sans';color:rgba(46,34,24,.45)}
+.who-wrote{margin-top:8px;font:400 10.5px 'DM Sans';color:rgba(46,34,24,.45)}
 /* The sheet for sending your own */
 .scrim{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:34rem;margin:0 auto;background:#141a28;border-radius:24px 24px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid rgba(255,255,255,.1);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);text-align:center}
@@ -92,18 +92,16 @@ body.open .mute{opacity:1;pointer-events:auto}
 </button>
 <button class="mute" id="mute" type="button" aria-label="Turn the music off">♪</button>
 <main>
-  <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
-  <div class="space"></div>
+  <div class="sky" id="skyArea"><h1 id="title">Merry Christmas</h1></div>
   <div class="torn">
     <div class="layer l1" id="l1"></div><div class="layer l2" id="l2"></div><div class="layer l3" id="l3"></div>
     <div class="paper" id="paper">
-      <h1 class="hand">Merry Christmas</h1>
-      <p class="verse hand">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
+      <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
       <p class="ref">LUKE 2:11 · KJV</p>
       <p class="note hand" id="note"></p>
       <p class="sign hand" id="sign"></p>
       <div class="foot">
-        <button class="pass" id="pass" type="button"><span aria-hidden="true">↗</span><span>Pass it on</span></button>
+        <button class="make" id="pass" type="button">✦ Make your own card</button>
         <a class="brand" href="/">aSTARinUS</a>
       </div>
       <p class="who-wrote" id="wrote" hidden></p>
@@ -113,8 +111,8 @@ body.open .mute{opacity:1;pointer-events:auto}
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true">
   <div class="grab"></div>
-  <h2 id="sheet-title">Send your own Christmas card</h2>
-  <p class="hint">Your name and message go on their card</p>
+  <h2 id="sheet-title">Make your own Christmas card</h2>
+  <p class="hint">A new card with your name and message, to send to anyone</p>
   <label for="name" style="position:absolute;left:-9999px">Your name</label>
   <input id="name" maxlength="30" autocomplete="given-name" placeholder="Your name">
   <label for="msg" style="position:absolute;left:-9999px">A message (optional)</label>
@@ -196,9 +194,13 @@ body.open .mute{opacity:1;pointer-events:auto}
   }
   function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   // The star settles in the gap between the wordmark and the greeting, whatever the screen height.
-  var markEl = document.querySelector(".mark"), gapEl = document.querySelector(".space"), target = null;
-  function aim(){ var a = markEl.getBoundingClientRect().bottom, b = gapEl.getBoundingClientRect().bottom; target = { y: a + (b - a) * 0.5, start: b - 24 }; }
-  addEventListener("resize", aim); aim();
+  var titleEl = document.getElementById("title"), skyEl = document.getElementById("skyArea"), target = null;
+  function aim(){ var top = Math.max(20, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0) + 18, b = titleEl.getBoundingClientRect().top;
+    target = { y: top + (b - top) * 0.5, start: skyEl.getBoundingClientRect().bottom - 30 }; fit(); }
+  function fit(){ var p = document.getElementById("paper"), fs = Math.min(18.5, Math.max(13, innerWidth / 21));
+    p.style.setProperty("--fs", fs + "px");
+    while (p.scrollHeight > p.clientHeight + 1 && fs > 10.5){ fs -= .5; p.style.setProperty("--fs", fs + "px"); } }
+  addEventListener("resize", aim); aim(); if (document.fonts) document.fonts.ready.then(aim);
   var t0 = null, rung = false;
   // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
   var AUDIO = "https://audio.astarinus.com/";

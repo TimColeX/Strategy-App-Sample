@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Star prayer mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Source+Serif+4:ital,wght@1,400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;font-family:Inter,sans-serif}
+#stage{width:540px;height:960px;position:relative;overflow:hidden;background:#fff}
+.top{position:absolute;top:48px;left:0;right:0;text-align:center}
+#lab{font:600 11px Inter;letter-spacing:.3em;text-transform:uppercase;color:#A6A6A6}
+#big{font:800 34px/1.1 Inter;letter-spacing:-.03em;margin-top:10px;color:#111}
+#bubble{position:absolute;left:46px;right:46px;top:150px;min-height:150px;border-radius:26px;background:#F4F4F2;padding:22px 26px;transition:none}
+#bubble:after{content:"";position:absolute;left:50%;bottom:-16px;margin-left:-16px;border:16px solid transparent;border-top-color:#F4F4F2;border-bottom:0}
+#who{font:600 10px Inter;letter-spacing:.25em;text-transform:uppercase;color:#A6A6A6;margin-bottom:10px}
+#words{font:400 22px/1.45 'Source Serif 4',Georgia,serif;font-style:italic;color:#111}
+#words span{transition:none}
+svg{position:absolute;left:0;top:300px;width:540px;height:480px;overflow:visible}
+.bot{position:absolute;bottom:56px;left:40px;right:40px;text-align:center}
+#phase{font:800 26px/1.1 Inter;letter-spacing:-.03em;color:#111}
+#note{font:400 15px/1.45 Inter;margin-top:8px;min-height:44px;color:#6E6E6E}
+#streak{display:inline-block;margin-top:14px;border-radius:99px;background:#F4F4F2;padding:6px 14px;font:500 13px Inter;color:#3A3A3A}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:16px}.dots i{width:7px;height:7px;border-radius:50%}
+</style></head><body><div id="stage">
+<div class="top"><div id="lab">Genesis 3</div><div id="big">Today's prayer</div></div>
+<div id="bubble"><div id="who">Star</div><div id="words"></div></div>
+<svg viewBox="0 0 540 480" id="svg"></svg>
+<div class="bot"><div id="phase"></div><div id="note"></div><div id="streak"></div><div class="dots" id="dots"></div></div>
+</div>
+<script>
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const win=(t,a,b)=>clamp((t-a)/(b-a)), bump=(t,a,b)=>Math.sin(Math.PI*win(t,a,b));
+function starPts(cx,cy,R,r){let p=[];for(let i=0;i<10;i++){const a=(-90+i*36)*Math.PI/180,rr=i%2?r:R;p.push(`${cx+rr*Math.cos(a)},${cy+rr*Math.sin(a)}`)}return p.join(' ')}
+const LIGHT='#FCE29C', DARK='#DFA43A', INK='#3A2A12';
+
+// Timeline (seconds)
+const TAP1=2.2, LEAD=[2.6,6.4], PRAY=[6.8,15.6], SIGN=[16.0,19.4], TAP2=21.4, END=24.5;
+const PH=[
+ {t:0,    name:'A soft glow says it\'s waiting', note:'Until the first tap of the day, the star glows gently. No notification.'},
+ {t:TAP1, name:'1 · A playful lead-in', note:'2–3 seconds of personality before the prayer.'},
+ {t:PRAY[0], name:'2 · The prayer, sincere', note:'Eyes closed, still and warm. Words light up as the star\'s voice speaks them.'},
+ {t:SIGN[0], name:'3 · A cheeky sign-off', note:'A wink and a giggle. Then the streak goes up.'},
+ {t:20.6, name:'Later taps', note:'Taps after today\'s prayer get the usual reactions, so it never repeats.'},
+];
+const LINES={
+  lead:'Ooh, you found me! Okay, okay… points together…',
+  pray:'Dear God, thank You for today. Help my friend be kind, and brave, and full of light. Amen.',
+  sign:'Amen! …Did I do it right?',
+};
+const BLINKS=[0.9,4.1,17.6,22.8];
+
+function words(text, p){ // reveal and light up words with progress p
+  const w=text.split(' '), n=w.length, k=p*n;
+  return w.map((x,i)=>{const on=i<k, cur=i<k&&i>=k-1; return `<span style="color:${on?(cur?'#B07A1E':'#111'):'#C9C9C6'}">${x}</span>`}).join(' ');
+}
+
+function draw(t){
+  const phase=PH.filter(p=>p.t<=t).pop(), pi=PH.indexOf(phase);
+  document.getElementById('phase').textContent=phase.name;
+  document.getElementById('note').textContent=phase.note;
+  document.getElementById('streak').textContent = t>=SIGN[1]-0.6 ? '🙏 8 days praying with Star' : '🙏 7 days praying with Star';
+  document.getElementById('dots').innerHTML=[0,1,2,3,4].map(i=>`<i style="background:${i===pi?'#111':'#E7E7E5'}"></i>`).join('');
+
+  // bubble
+  const B=document.getElementById('bubble'), W=document.getElementById('words');
+  let bo=0, txt='';
+  if(t>=LEAD[0]&&t<SIGN[1]+0.8){ bo=win(t,LEAD[0],LEAD[0]+.3)*(1-win(t,SIGN[1]+.3,SIGN[1]+.8)); }
+  if(t<PRAY[0]) txt=words(LINES.lead, win(t,LEAD[0],LEAD[1]-.6));
+  else if(t<SIGN[0]) txt=words(LINES.pray, win(t,PRAY[0],PRAY[1]-.6));
+  else txt=words(LINES.sign, win(t,SIGN[0],SIGN[1]-1.2));
+  W.innerHTML=txt; B.style.opacity=bo; B.style.transform=`translateY(${(1-bo)*10}px) scale(${.96+.04*bo})`;
+  document.getElementById('who').textContent = t>=PRAY[0]&&t<SIGN[0] ? 'Star is praying' : 'Star';
+
+  const cx=270, base=230;
+  let y=0, sx=1, sy=1, rot=0, eyes='open', eyeH=1, mood=.6, open=0, cheek=.55, glow=0, hands=0;
+  const hop=(H,T)=>{const ph=(t%T)/T;y=-H*Math.sin(Math.PI*ph);if(ph<.12||ph>.88){const q=1-Math.min(ph,1-ph)/.12;sx=1+.06*q*H/20;sy=1-.07*q*H/20}};
+
+  if(t<TAP1){ hop(6,1.4); glow=.55+.25*Math.sin(t*3); }
+  else if(t<PRAY[0]){ // lead-in: surprised hop, chatty
+    const sur=bump(t,TAP1,TAP1+.8); y=-40*sur; eyes=t<TAP1+1.2?'wide':'open'; mood=.9;
+    if(t>TAP1+.8){ hop(8,.7); open=.35+.35*Math.abs(Math.sin(t*9)); rot=Math.sin(t*3)*5; }
+    hands=win(t,LEAD[1]-1.4,LEAD[1]-.4); glow=.4*(1-win(t,TAP1,TAP1+.5));
+  } else if(t<SIGN[0]){ // praying: still, eyes closed, soft glow, tiny breathing
+    eyes='closed'; mood=.45; cheek=.5; hands=1; glow=.35+.1*Math.sin(t*1.6);
+    const br=Math.sin(t*1.7)*.02; sy=1+br; sx=1-br*.5; y=-3*Math.sin(t*1.2);
+    open=.18*Math.max(0,Math.sin(t*8))*(1-win(t,PRAY[1]-.8,PRAY[1])); // mouth moves gently while speaking
+  } else if(t<20.6){ // sign-off: wink, giggle hops
+    hands=1-win(t,SIGN[0],SIGN[0]+.5);
+    if(t<17.6){eyes='wink'; open=.6; mood=1; rot=6*bump(t,SIGN[0],17.6);}
+    else { const p=win(t,17.6,19.4), ph=(p*3)%1; y=-18*Math.sin(Math.PI*ph); eyes='happy'; open=1; mood=1; cheek=.9; rot=Math.sin(t*18)*3; }
+  } else { // later tap: spin
+    hop(8,1.1);
+    if(t>=TAP2&&t<TAP2+1.4){const p=ease(win(t,TAP2,TAP2+1.2)); rot=360*p; y=-30*Math.sin(Math.PI*p); sx=1;sy=1; open=bump(t,TAP2,TAP2+1.2); mood=1;}
+  }
+
+  const cy=base+y;
+  let s=`<defs><radialGradient id="g" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${LIGHT}"/><stop offset="1" stop-color="${DARK}"/></radialGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#F5B041" stop-opacity=".5"/><stop offset=".55" stop-color="#F5B041" stop-opacity=".14"/><stop offset="1" stop-color="#F5B041" stop-opacity="0"/></radialGradient></defs>`;
+  if(glow>0) s+=`<circle cx="${cx}" cy="${cy}" r="${250+8*Math.sin(t*2)}" fill="url(#glow)" opacity="${glow}"/>`;
+  const sh=1+y/260; s+=`<ellipse cx="${cx}" cy="${base+190}" rx="${110*sh}" ry="${12*sh}" fill="#000" opacity="${.12*sh}"/>`;
+  for(const tp of [TAP1,TAP2]){const p=win(t,tp,tp+.6);if(p>0&&p<1){s+=`<circle cx="${cx+40}" cy="${base+20}" r="${18+50*p}" fill="none" stroke="#111" stroke-width="3" opacity="${.5*(1-p)}"/><circle cx="${cx+40}" cy="${base+20}" r="16" fill="#111" opacity="${.18*(1-p)}"/>`}}
+  // praying sparkles
+  if(t>=PRAY[0]&&t<SIGN[0]+.6){const o=win(t,PRAY[0],PRAY[0]+.8)*(1-win(t,SIGN[0],SIGN[0]+.6));for(let k=0;k<5;k++){const p=((t*.28+k/5)%1);const x=cx+(k%2?1:-1)*(120+30*k%60), yy=cy+40-p*240;s+=`<polygon points="${starPts(x,yy,9,4)}" fill="#F5B041" opacity="${o*(1-p)*.9}"/>`}}
+
+  s+=`<g transform="translate(${cx} ${cy}) rotate(${rot}) scale(${sx} ${sy}) translate(${-cx} ${-cy})">`;
+  s+=`<polygon points="${starPts(cx,cy,150,86)}" fill="url(#g)" stroke="url(#g)" stroke-width="64" stroke-linejoin="round"/>`;
+  s+=`<ellipse cx="${cx-62}" cy="${cy-78}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(-25 ${cx-62} ${cy-78})"/>`;
+  const ey=cy-10, ex=54, ew=24, eh=48;
+  let blink=1; for(const b of BLINKS){const d=Math.abs(t-b); if(d<.11) blink=Math.min(blink,d/.11)}
+  const openEye=(x,h,w=ew,two=false)=>{let o=`<rect x="${x-w/2}" y="${ey-h/2}" width="${w}" height="${h}" rx="${w/2}" fill="${INK}"/>`;
+    if(h>18){o+=`<circle cx="${x+4}" cy="${ey-h*.22}" r="${two?6.5:5}" fill="#fff"/>`; if(two) o+=`<circle cx="${x-5}" cy="${ey+h*.2}" r="3" fill="#fff"/>`;} return o};
+  const arc=(x,up)=>`<path d="M${x-17} ${ey+(up?6:-2)} q17 ${up?-18:14} 34 0" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  for(const [i,x] of [[0,cx-ex],[1,cx+ex]]){
+    if(eyes==='happy') s+=arc(x,true);
+    else if(eyes==='closed') s+=arc(x,false);
+    else if(eyes==='wink'&&i===1) s+=arc(x,true);
+    else if(eyes==='wide') s+=openEye(x,58*blink,30,true);
+    else s+=openEye(x,Math.max(7,eh*blink*eyeH));
+  }
+  for(const x of [cx-92,cx+92]) s+=`<ellipse cx="${x}" cy="${cy+26}" rx="${20+6*(cheek-.55)}" ry="${11+4*(cheek-.55)}" fill="#F08A70" opacity="${cheek*.8}"/>`;
+  const my=cy+40, w=18+mood*34, d=mood*26;
+  s+=`<path d="M${cx-w} ${my} Q${cx} ${my+d*2} ${cx+w} ${my}" stroke="${INK}" stroke-width="8" fill="none" stroke-linecap="round" opacity="${1-open}"/>`;
+  if(open>0) s+=`<path d="M${cx-w} ${my-2} Q${cx} ${my+6} ${cx+w} ${my-2} Q${cx} ${my+d*2.6} ${cx-w} ${my-2}Z" fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round" opacity="${open}"/>`;
+  // little "hands" (the two lower side points' tips) meeting in front: drawn as two small rounded mitts
+  if(hands>0){const gap=lerp(110,10,ease(hands)), hy=cy+100;
+    s+=`<g opacity="${hands}"><ellipse cx="${cx-gap/2-14}" cy="${hy}" rx="20" ry="26" fill="url(#g)" stroke="${DARK}" stroke-width="3" transform="rotate(${lerp(-40,-12,hands)} ${cx-gap/2-14} ${hy})"/>
+    <ellipse cx="${cx+gap/2+14}" cy="${hy}" rx="20" ry="26" fill="url(#g)" stroke="${DARK}" stroke-width="3" transform="rotate(${lerp(40,12,hands)} ${cx+gap/2+14} ${hy})"/></g>`;}
+  s+='</g>';
+  document.getElementById('svg').innerHTML=s;
+}
+window.draw=draw; window.END=END;
+if(location.hash==='#still') draw(11); else { const t0=performance.now(); const loop=()=>{draw(((performance.now()-t0)/1000)%END); requestAnimationFrame(loop)}; loop(); }
+</script></body></html>

@@ -48,11 +48,33 @@ input::placeholder{color:rgba(148,163,184,.7)}
 .foot{margin-top:16px;font:400 11px 'DM Sans';color:rgba(148,163,184,.6)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
 .toast.on{opacity:1}
-body.og main{display:none}
+body.og main,body.og .cover{display:none}
+main{transition:opacity 1.4s ease .6s}
+body.closed main{opacity:0;pointer-events:none}
+.cover{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;border:0;background:radial-gradient(70% 50% at 50% 45%,rgba(30,26,60,.35),rgba(7,9,15,.55));cursor:pointer;text-align:center;padding:24px;transition:opacity .7s ease}
+.cover.gone{opacity:0;pointer-events:none}
+.seal{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,226,160,.28),rgba(255,210,140,.06) 60%,transparent 70%);animation:breathe 2.6s ease-in-out infinite}
+.seal svg{width:40px;height:56px;filter:drop-shadow(0 0 10px rgba(255,220,150,.7))}
+@keyframes breathe{0%,100%{transform:scale(.94);opacity:.85}50%{transform:scale(1.06);opacity:1}}
+.cover .who{font:italic 300 clamp(1.3rem,6vw,1.6rem)/1.35 Fraunces,Georgia,serif;color:var(--star);max-width:22rem}
+.cover .tap{font:500 12px 'DM Sans';letter-spacing:.34em;text-transform:uppercase;color:var(--gold);padding-left:.34em;animation:pulse 2.6s ease-in-out infinite}
+.cover .snd{font:400 12px 'DM Sans';color:var(--sub);margin-top:-10px}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.mute{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(20,26,40,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--cream);font-size:16px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s ease 1s}
+body.open .mute{opacity:1;pointer-events:auto}
+.mute.off{color:rgba(148,163,184,.6);text-decoration:line-through}
+@media (prefers-reduced-motion:reduce){.seal,.cover .tap{animation:none}}
 </style>
 </head>
-<body>
+<body class="closed">
 <canvas id="sky" aria-hidden="true"></canvas>
+<button class="cover" id="cover" type="button" aria-label="Open your Christmas greeting">
+  <span class="seal" aria-hidden="true"><svg viewBox="-20 -25 40 59"><path fill="#FFF6DE" d="M0 -25 Q3.2 -3.2 20 0 Q3.2 3.2 0 34 Q-3.2 3.2 -20 0 Q-3.2 -3.2 0 -25Z"/></svg></span>
+  <span class="who" id="who">A Christmas greeting for you</span>
+  <span class="tap">Tap to open</span>
+  <span class="snd">Best with sound on</span>
+</button>
+<button class="mute" id="mute" type="button" aria-label="Turn the music off">♪</button>
 <main>
   <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
   <div class="space"></div>
@@ -83,7 +105,7 @@ body.og main{display:none}
   var params = new URLSearchParams(location.search);
   var clean = function(s){ return (s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 30); };
   var from = clean(params.get("from"));
-  if (from) document.getElementById("from").textContent = from + " sent you a Christmas greeting ✦";
+  if (from) { document.getElementById("from").textContent = from + " sent you a Christmas greeting ✦"; document.getElementById("who").textContent = from + " sent you a Christmas greeting"; }
   if (params.has("og")) document.body.classList.add("og");
 
   var input = document.getElementById("name");
@@ -119,19 +141,60 @@ body.og main{display:none}
   // The star settles in the gap between the wordmark and "Christmas", whatever the screen height.
   var markEl = document.querySelector(".mark"), kEl = document.querySelector(".k");
   function starY(){ var a = markEl.getBoundingClientRect().bottom, b = kEl.getBoundingClientRect().top; return a + (b - a) * 0.42; }
-  var t0 = performance.now();
+  var t0 = null, rung = false;
+  // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
+  var AUDIO = "https://audio.astarinus.com/";
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var music = null, bell = null, bellUrl = null, muted = false, fade = 0;
+  function wav(len, fill){ var sr = 22050, n = Math.round(len * sr), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    var str = function(o, t){ for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, fill(i / sr))) * 0x7fff, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); }
+  // The app's bell: three soft partials ringing out over a second and a half.
+  function bellWave(t){ var P = .09, lo = .0001, g = t < .02 ? lo * Math.pow(P / lo, t / .02) : t < 1.6 ? P * Math.pow(lo / P, (t - .02) / 1.58) : 0;
+    return (Math.sin(2 * Math.PI * 1318.5 * t) + .35 * Math.sin(2 * Math.PI * 1975.5 * t) + .15 * Math.sin(2 * Math.PI * 2637 * t)) * g; }
+  function startSound(){
+    try {
+      music = new Audio(); music.setAttribute("playsinline", ""); music.loop = true; music.preload = "auto";
+      // iPhone ignores a page's volume, so it gets the quieter copy of the soundtrack; elsewhere it fades in to the app's level.
+      music.src = AUDIO + (ios ? "ambient-quiet.mp3" : "ambient.mp3");
+      if (!ios) { music.volume = 0; var iv = setInterval(function(){ fade = Math.min(1, fade + .05); if (!muted) music.volume = .14 * fade; if (fade >= 1) clearInterval(iv); }, 200); }
+      music.play().catch(function(){});
+      bell = new Audio(); bell.setAttribute("playsinline", "");
+      bell.src = wav(.2, function(){ return 0; }); bell.play().catch(function(){});
+      bellUrl = wav(1.7, bellWave);
+    } catch (e) {}
+  }
+  function ring(){ if (muted || !bell || document.hidden) return; try { bell.pause(); bell.src = bellUrl; bell.currentTime = 0; bell.play().catch(function(){}); } catch (e) {} }
+  var muteBtn = document.getElementById("mute");
+  muteBtn.addEventListener("click", function(){
+    muted = !muted; muteBtn.classList.toggle("off", muted); muteBtn.setAttribute("aria-label", muted ? "Turn the music on" : "Turn the music off");
+    if (!music) return; if (muted) music.pause(); else { if (!ios) music.volume = .14 * fade; music.play().catch(function(){}); }
+  });
+  document.addEventListener("visibilitychange", function(){ if (!music || muted) return; if (document.hidden) music.pause(); else music.play().catch(function(){}); });
+  var cover = document.getElementById("cover");
+  cover.addEventListener("click", function(){
+    if (t0 !== null) return;
+    startSound();
+    t0 = performance.now(); if (reduce) setTimeout(ring, 600);
+    cover.classList.add("gone"); document.body.classList.remove("closed"); document.body.classList.add("open");
+    setTimeout(function(){ cover.remove(); }, 800);
+  });
   function frame(now){
-    var t = reduce ? 10 : (now - t0) / 1000;
+    var t = t0 === null ? 0 : reduce ? 10 : (now - t0) / 1000;
     var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#06080f"); bg.addColorStop(.65, "#0c1128"); bg.addColorStop(1, "#191030");
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
-    for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(t * 1.6 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
+    for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(now / 625 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
     // the star's path: from the horizon on the right, up in an arc, settling above the words
     var tx = W / 2, ty = starY(), p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
     var sx = W * .95 + (tx - W * .95) * p, sy = H * .9 + (ty - H * .9) * p - Math.sin(Math.PI * p) * H * .14;
     for (var k = 1; k < 16 && p < 1; k++){ var q = ease(Math.min(1, Math.max(0, (t - .5 - k * .045) / 3.4))); if (q <= 0) continue;
       var qx = W * .95 + (tx - W * .95) * q, qy = H * .9 + (ty - H * .9) * q - Math.sin(Math.PI * q) * H * .14; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
     var landed = t - 3.9;
+    if (landed > 0 && !rung && !reduce) { rung = true; ring(); }
     if (landed > 0 && landed < 1.6){ var b = landed / 1.6; g.strokeStyle = "rgba(255,213,138," + .7 * (1 - b) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 12 + 90 * (1 - Math.pow(1 - b, 3)), 0, 7); g.stroke(); }
     bethlehem(sx, sy, (p < 1 ? 13 : 22 + 1.5 * Math.sin(t * 2)) , Math.min(1, t * 1.5));
     if (landed > 0){ var fade = Math.min(1, landed / 1);
@@ -140,7 +203,7 @@ body.og main{display:none}
         for (var n = 0; n < 10; n++){ var a = -Math.PI / 2 + n * Math.PI / 5, rr = n % 2 ? fl.r * .45 : fl.r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); g.restore(); } }
     // hills
     g.fillStyle = "#05070c"; g.beginPath(); g.moveTo(0, H * .9); g.quadraticCurveTo(W * .3, H * .84, W * .56, H * .885); g.quadraticCurveTo(W * .82, H * .93, W, H * .87); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
-    if (!reduce) requestAnimationFrame(frame);
+    if (!reduce || t0 === null || t < 10) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 })();

@@ -20,7 +20,7 @@ const MESSAGES = {
 /** Festive days: from 20 to 31 December the app is shared with the Christmas greeting page; in New Year week with a New Year line. */
 function festiveMessage(now = new Date()): string | null {
   const m = now.getMonth() + 1, d = now.getDate();
-  if (m === 12 && d >= 20) return `Merry Christmas! 🌟 Here's a Christmas greeting for you, and ${APP_NAME}, where every day of your life is a star:\n${SITE}/christmas/`;
+  if (m === 12 && d >= 20) return `Merry Christmas! 🌟 Here's a Christmas card for you, and ${APP_NAME}, where every day of your life is a star:\n${SITE}/christmas/`;
   if (m === 1 && d <= 7) return `Happy New Year! ✨ I'm starting the year on ${APP_NAME}: every day of your life as a star, and a chapter of the Bible a day if you like. Join me!\n${SITE}`;
   return null;
 }
@@ -32,7 +32,7 @@ export function shareApp(kind: "church" | "work" | "everyone" = "everyone") { re
 export function sendChristmasGreeting(name: string) {
   const first = name.trim().split(/\s+/)[0]?.slice(0, 30) ?? "";
   const link = `${SITE}/christmas/${first ? `?from=${encodeURIComponent(first)}` : ""}`;
-  return share(`${first ? `${first} sent you a Christmas greeting 🌟` : "A Christmas greeting for you 🌟"}\n${link}`);
+  return share(`${first ? `${first} sent you a Christmas card 🌟` : "A Christmas card for you 🌟"}\n${link}`);
 }
 
 /** The phone's own share options (the person picks the app); with none, the message is copied. */

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#07090F">
 <title>Merry Christmas · aSTARinUS</title>
 <meta name="description" content="For unto you is born this day in the city of David a Saviour, which is Christ the Lord. Luke 2:11">
-<meta property="og:title" content="A Christmas greeting for you ✨">
+<meta property="og:title" content="A Christmas card for you ✨">
 <meta property="og:description" content="“For unto you is born this day… a Saviour, which is Christ the Lord.” Luke 2:11">
 <meta property="og:image" content="https://astarinus.com/christmas/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Homemade+Apple&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#F5B041;--cream:#F3E3BC;--star:#FFF3D6;--label:rgba(232,213,168,.78);--sub:#94a3b8}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -25,26 +25,43 @@ html,body{background:#07090F;color:var(--cream);font-family:'DM Sans',system-ui,
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
 canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 28px);max-width:30rem;margin:0 auto}
-.mark{font:500 13px 'DM Sans';letter-spacing:.32em}.mark .s{color:#E8C98A;font-weight:300}.mark .b{color:#FFF8E7}
-.space{height:min(34vh,300px);flex-shrink:0}
-h1{font:300 clamp(2.5rem,12vw,3.4rem)/1.05 Fraunces,Georgia,serif;color:var(--star);margin-top:12px}
-.from{margin-bottom:2px;font:italic 300 20px Fraunces,Georgia,serif;color:var(--label)}.from:empty{display:none}
-.verse{margin-top:18px;font:italic 300 clamp(1.15rem,5vw,1.35rem)/1.5 Fraunces,Georgia,serif;color:rgba(243,227,188,.92)}
-.ref{margin-top:8px;font:500 11px 'DM Sans';letter-spacing:.22em;color:var(--sub)}
-.panel{margin-top:auto;width:100%;padding-top:28px}
-.card{border-radius:24px;padding:18px 16px 16px;background:rgba(20,26,40,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.08)}
-.card h2{font:500 15px 'DM Sans';color:var(--star)}
-.card p{font:400 12.5px/1.45 'DM Sans';color:var(--sub);margin-top:4px}
-input{margin-top:12px;width:100%;height:46px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);padding:0 14px;font-size:16px;color:var(--star)}
-input::placeholder{color:rgba(148,163,184,.7)}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;text-decoration:none}
-.gold{background:var(--gold);color:#07090F}
-.ghost{background:transparent;border:1px solid rgba(255,255,255,.14);color:var(--cream);font-weight:500}
-.app{display:block;margin-top:14px;border-radius:20px;padding:14px 16px;text-decoration:none;border:1px solid rgba(245,176,65,.28);background:rgba(245,176,65,.07);text-align:left}
-.app b{display:block;font:500 14px 'DM Sans';color:var(--gold)}
-.app span{display:block;font:400 12px/1.4 'DM Sans';color:var(--sub);margin-top:3px}
-.foot{margin-top:16px;font:400 11px 'DM Sans';color:rgba(148,163,184,.6)}
+.mark{font:500 13px 'DM Sans';letter-spacing:.32em;text-align:center;padding-top:calc(env(safe-area-inset-top) + 28px)}.mark .s{color:#E8C98A;font-weight:300}.mark .b{color:#FFF8E7}
+main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;max-width:34rem;margin:0 auto}
+.space{height:max(170px,min(36vh,330px));flex-shrink:0}
+/* The torn page: a gold sheet under a cream page, both with ragged tops, and the card handwritten on it. */
+.torn{position:relative;flex:1;display:flex;flex-direction:column;filter:drop-shadow(0 -5px 9px rgba(0,0,0,.55))}
+.torn .layer{position:absolute;left:0;right:0;bottom:0}
+.l1{top:-20px;background:#fbf7ee}.l2{top:-17px;background:#e3b25c}.l3{top:-4px;background:#fdfbf6}
+.paper{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fbf6ec;padding:46px 26px calc(env(safe-area-inset-bottom) + 22px);color:#2e2218}
+.paper::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(90,64,32,.22),rgba(90,64,32,.07) 22px,rgba(90,64,32,0) 70px),linear-gradient(90deg,rgba(0,0,0,.08),transparent 18%,transparent 82%,rgba(0,0,0,.07)),var(--grain,none)}
+.paper > *{position:relative}
+.hand{font-family:'Homemade Apple','Segoe Script',cursive;font-weight:400}
+.paper h1{font-size:clamp(1.75rem,8.6vw,2.4rem);line-height:1.5;color:#2e2218}
+.verse{text-wrap:balance;margin-top:14px;font-size:clamp(.88rem,4vw,1.02rem);line-height:2.05;max-width:22rem}
+.ref{margin-top:12px;font:600 11px 'DM Sans';letter-spacing:.22em;color:#a8742a}
+.note{text-wrap:balance;margin-top:20px;font-size:clamp(.86rem,3.9vw,1rem);line-height:2;color:#5a4128;max-width:22rem;overflow-wrap:anywhere}
+.sign{align-self:flex-end;margin:16px 6px 0 0;text-align:right;font-size:clamp(.9rem,4vw,1.05rem);line-height:1.9;color:#2e2218}
+.note:empty,.sign:empty{display:none}
+.foot{margin-top:auto;padding-top:30px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pass{display:flex;align-items:center;gap:10px;background:none;border:0;cursor:pointer;color:#2e2218;font:500 13px 'DM Sans'}
+.pass span:first-child{width:44px;height:44px;border-radius:50%;background:#2e2218;color:#F5B041;display:grid;place-items:center;font-size:18px;box-shadow:0 4px 12px rgba(46,34,24,.25)}
+.brand{font:500 10px 'DM Sans';letter-spacing:.3em;color:rgba(46,34,24,.5);text-decoration:none}
+.who-wrote{margin-top:10px;font:400 10.5px 'DM Sans';color:rgba(46,34,24,.45)}
+/* The sheet for sending your own */
+.scrim{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:34rem;margin:0 auto;background:#141a28;border-radius:24px 24px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid rgba(255,255,255,.1);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);text-align:center}
+body.sending .scrim{opacity:1;pointer-events:auto}body.sending .sheet{transform:none}
+.grab{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 14px}
+.sheet h2{font:500 16px 'DM Sans';color:var(--star)}
+.sheet .hint{font:400 12.5px 'DM Sans';color:var(--sub);margin-top:4px}
+.sheet input,.sheet textarea{display:block;margin-top:12px;width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);padding:12px 14px;font:400 16px 'DM Sans';color:var(--star);text-align:left}
+.sheet input{height:48px}
+.sheet textarea{height:84px;resize:none;line-height:1.4}
+.sheet ::placeholder{color:rgba(148,163,184,.7)}
+.count{text-align:right;font:400 11px 'DM Sans';color:#64748b;margin-top:4px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;background:var(--gold);color:#07090F}
+.later{background:none;border:0;color:var(--sub);font:400 13px 'DM Sans';margin-top:10px;padding:6px 14px;cursor:pointer}
+.app{display:block;margin-top:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);font:500 13px 'DM Sans';color:var(--gold);text-decoration:none}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
 .toast.on{opacity:1}
 body.og main,body.og .cover{display:none}
@@ -67,9 +84,9 @@ body.open .mute{opacity:1;pointer-events:auto}
 </head>
 <body class="closed">
 <canvas id="sky" aria-hidden="true"></canvas>
-<button class="cover" id="cover" type="button" aria-label="Open your Christmas greeting">
+<button class="cover" id="cover" type="button" aria-label="Open your Christmas card">
   <span class="seal" aria-hidden="true"><svg viewBox="-20 -25 40 59"><path fill="#FFF6DE" d="M0 -25 Q3.2 -3.2 20 0 Q3.2 3.2 0 34 Q-3.2 3.2 -20 0 Q-3.2 -3.2 0 -25Z"/></svg></span>
-  <span class="who" id="who">A Christmas greeting for you</span>
+  <span class="who" id="who">A Christmas card for you</span>
   <span class="tap">Tap to open</span>
   <span class="snd">Best with sound on</span>
 </button>
@@ -77,49 +94,91 @@ body.open .mute{opacity:1;pointer-events:auto}
 <main>
   <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
   <div class="space"></div>
-  <p class="from" id="from"></p>
-  <h1>Merry Christmas</h1>
-  <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
-  <p class="ref">LUKE 2:11 · KJV</p>
-
-  <div class="panel">
-    <div class="card">
-      <h2>Send your own Christmas greeting</h2>
-      <p>Add your name and send this page to anyone.</p>
-      <label for="name" style="position:absolute;left:-9999px">Your name</label>
-      <input id="name" maxlength="30" autocomplete="given-name" placeholder="Your name">
-      <button class="btn gold" id="send" type="button">Send this greeting</button>
+  <div class="torn">
+    <div class="layer l1" id="l1"></div><div class="layer l2" id="l2"></div><div class="layer l3" id="l3"></div>
+    <div class="paper" id="paper">
+      <h1 class="hand">Merry Christmas</h1>
+      <p class="verse hand">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
+      <p class="ref">LUKE 2:11 · KJV</p>
+      <p class="note hand" id="note"></p>
+      <p class="sign hand" id="sign"></p>
+      <div class="foot">
+        <button class="pass" id="pass" type="button"><span aria-hidden="true">↗</span><span>Pass it on</span></button>
+        <a class="brand" href="/">aSTARinUS</a>
+      </div>
+      <p class="who-wrote" id="wrote" hidden></p>
     </div>
-    <a class="app" href="/">
-      <b>See every day of your life as a star ✦</b>
-      <span>aSTARinUS lights up each day you've been given, with a verse and a blessing. Free, no download needed.</span>
-    </a>
-    <p class="foot">aSTARinUS by RADARLADE Solutions</p>
   </div>
 </main>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true">
+  <div class="grab"></div>
+  <h2 id="sheet-title">Send your own Christmas card</h2>
+  <p class="hint">Your name and message go on their card</p>
+  <label for="name" style="position:absolute;left:-9999px">Your name</label>
+  <input id="name" maxlength="30" autocomplete="given-name" placeholder="Your name">
+  <label for="msg" style="position:absolute;left:-9999px">A message (optional)</label>
+  <textarea id="msg" maxlength="120" placeholder="Add a message (optional)"></textarea>
+  <div class="count" id="count">120 letters</div>
+  <button class="btn" id="send" type="button">Send this card</button>
+  <button class="later" id="later" type="button">Not now</button>
+  <a class="app" href="/">See every day of your life as a star ✦</a>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function(){
   var params = new URLSearchParams(location.search);
   var clean = function(s){ return (s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 30); };
-  var from = clean(params.get("from"));
-  if (from) { document.getElementById("from").textContent = from + " wishes you"; document.getElementById("who").textContent = from + " sent you a Christmas greeting"; }
+  // A message: plain words only, no web links, at most 120 letters.
+  var LINKISH = /(https?:\/\/|www\.)\S*|\b[\w-]+(\.[\w-]+)*\.(com|net|org|info|biz|io|co|uk|ng|gh|ke|za|us|ca|app|me|ly|xyz|link|site|online|shop|tk|ru|cn)\b\S*/gi;
+  var cleanMsg = function(s){ return (s || "").replace(/<[^>]*>?/g, " ").replace(/[<>{}\[\]\\\u0000-\u001f]/g, " ").replace(LINKISH, "").replace(/\s+/g, " ").trim().slice(0, 120); };
+  var from = clean(params.get("from")), note = cleanMsg(params.get("msg"));
+  if (from) { document.getElementById("sign").innerHTML = "with love,<br>"; document.getElementById("sign").appendChild(document.createTextNode(from)); document.getElementById("who").textContent = from + " sent you a Christmas card"; }
+  if (note) {
+    document.getElementById("note").textContent = note;
+    var wrote = document.getElementById("wrote"); wrote.hidden = false; wrote.textContent = from ? "The message was written by " + from + "." : "The message was written by the sender.";
+  }
   if (params.has("og")) document.body.classList.add("og");
 
-  var input = document.getElementById("name");
+  // The ragged tops of the gold sheet and the page, made fresh for each card.
+  (function(){
+    var r = Math.random;
+    function edge(depth, amp){ var pts = [], off = 0;
+      for (var x = 0; x <= 100.01; x += 0.8 + r() * 1.6){ off += (r() - .5) * amp; off *= .85; pts.push(x.toFixed(2) + "% " + Math.max(0, depth + off + Math.sin(x / 9) * amp * .8).toFixed(1) + "px"); }
+      return "polygon(" + pts.join(",") + ",100% 100%,0% 100%)"; }
+    [["l1", 9, 6.5], ["l2", 10, 6.5], ["l3", 7, 5], ["paper", 7, 4.6]].forEach(function(e){ var el = document.getElementById(e[0]), c = edge(e[1], e[2]); el.style.clipPath = c; el.style.webkitClipPath = c; });
+    var n = document.createElement("canvas"); n.width = n.height = 140; var c = n.getContext("2d");
+    for (var i = 0; i < 2600; i++){ c.fillStyle = "rgba(90,64,32," + (r() * .06).toFixed(3) + ")"; c.fillRect(r() * 140, r() * 140, 1.4, 1.4); }
+    document.getElementById("paper").style.setProperty("--grain", "url(" + n.toDataURL() + ")");
+  })();
+
+  var input = document.getElementById("name"), msgIn = document.getElementById("msg"), count = document.getElementById("count");
   try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
-  var link = function(){ var n = clean(input.value); return "https://astarinus.com/christmas/" + (n ? "?from=" + encodeURIComponent(n) : ""); };
-  var message = function(){ var n = clean(input.value); return (n ? n + " sent you a Christmas greeting 🌟" : "A Christmas greeting for you 🌟") + "\n" + link(); };
-  var update = function(){ try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} };
-  input.addEventListener("input", update); update();
-  var toast = function(t){ var el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); setTimeout(function(){ el.classList.remove("on"); }, 2200); };
+  var link = function(){ var n = clean(input.value), m = cleanMsg(msgIn.value), q = [];
+    if (n) q.push("from=" + encodeURIComponent(n)); if (m) q.push("msg=" + encodeURIComponent(m));
+    return "https://astarinus.com/christmas/" + (q.length ? "?" + q.join("&") : ""); };
+  var message = function(){ var n = clean(input.value); return (n ? n + " sent you a Christmas card 🌟" : "A Christmas card for you 🌟") + "\n" + link(); };
+  input.addEventListener("input", function(){ try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} });
+  msgIn.addEventListener("input", function(){
+    var left = 120 - msgIn.value.length;
+    count.textContent = LINKISH.test(msgIn.value) ? "Web links can't be added" : left + (left === 1 ? " letter left" : " letters left");
+    LINKISH.lastIndex = 0;
+  });
+  var toast = function(t){ var el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); setTimeout(function(){ el.classList.remove("on"); }, 2400); };
+  var sheet = document.getElementById("sheet");
+  function openSheet(){ document.body.classList.add("sending"); sheet.setAttribute("aria-hidden", "false"); setTimeout(function(){ (input.value ? msgIn : input).focus({ preventScroll: true }); }, 380); }
+  function closeSheet(){ document.body.classList.remove("sending"); sheet.setAttribute("aria-hidden", "true"); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
+  document.getElementById("pass").addEventListener("click", openSheet);
+  document.getElementById("later").addEventListener("click", closeSheet);
+  document.getElementById("scrim").addEventListener("click", closeSheet);
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheet(); });
   // The phone's own share options, so people pick their app; with none, the greeting is copied.
   document.getElementById("send").addEventListener("click", function(){
-    if (navigator.share) { navigator.share({ text: message() }).catch(function(){}); return; }
-    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ toast("Greeting copied. Paste it anywhere."); }, function(){ toast(link()); });
+    if (navigator.share) { navigator.share({ text: message() }).then(closeSheet, function(){}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ closeSheet(); toast("Card link copied. Paste it anywhere."); }, function(){ toast(link()); });
   });
 
-  // The sky: stars, a warm glow over the hills, the Bethlehem star rising and settling, then gold stars drifting down.
+  // The sky: stars, a warm glow low down, the Bethlehem star rising and settling, then gold stars drifting down.
   var cv = document.getElementById("sky"), g = cv.getContext("2d"), W, H, dpr;
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var seed = 7, rnd = function(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -137,8 +196,9 @@ body.open .mute{opacity:1;pointer-events:auto}
   }
   function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   // The star settles in the gap between the wordmark and the greeting, whatever the screen height.
-  var markEl = document.querySelector(".mark"), gapEl = document.querySelector(".space");
-  function starY(){ var a = markEl.getBoundingClientRect().bottom, b = gapEl.getBoundingClientRect().bottom; return a + (b - a) * 0.42; }
+  var markEl = document.querySelector(".mark"), gapEl = document.querySelector(".space"), target = null;
+  function aim(){ var a = markEl.getBoundingClientRect().bottom, b = gapEl.getBoundingClientRect().bottom; target = { y: a + (b - a) * 0.5, start: b - 24 }; }
+  addEventListener("resize", aim); aim();
   var t0 = null, rung = false;
   // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
   var AUDIO = "https://audio.astarinus.com/";
@@ -187,20 +247,18 @@ body.open .mute{opacity:1;pointer-events:auto}
     neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
     for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(now / 625 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
     // the star's path: from the horizon on the right, up in an arc, settling above the words
-    var tx = W / 2, ty = starY(), p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
-    var sx = W * .95 + (tx - W * .95) * p, sy = H * .9 + (ty - H * .9) * p - Math.sin(Math.PI * p) * H * .14;
+    var tx = W / 2, ty = target.y, y0 = target.start, p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
+    var sx = W * 1.02 + (tx - W * 1.02) * p, sy = y0 + (ty - y0) * p - Math.sin(Math.PI * p) * H * .1;
     for (var k = 1; k < 16 && p < 1; k++){ var q = ease(Math.min(1, Math.max(0, (t - .5 - k * .045) / 3.4))); if (q <= 0) continue;
-      var qx = W * .95 + (tx - W * .95) * q, qy = H * .9 + (ty - H * .9) * q - Math.sin(Math.PI * q) * H * .14; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
+      var qx = W * 1.02 + (tx - W * 1.02) * q, qy = y0 + (ty - y0) * q - Math.sin(Math.PI * q) * H * .1; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
     var landed = t - 3.9;
     if (landed > 0 && !rung && !reduce) { rung = true; ring(); }
     if (landed > 0 && landed < 1.6){ var b = landed / 1.6; g.strokeStyle = "rgba(255,213,138," + .7 * (1 - b) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 12 + 90 * (1 - Math.pow(1 - b, 3)), 0, 7); g.stroke(); }
-    bethlehem(sx, sy, (p < 1 ? 13 : 22 + 1.5 * Math.sin(t * 2)) , Math.min(1, t * 1.5));
+    bethlehem(sx, sy, (p < 1 ? 12 : 19 + 1.3 * Math.sin(t * 2)) , Math.min(1, t * 1.5));
     if (landed > 0){ var fade = Math.min(1, landed / 1);
       for (var f = 0; f < flakes.length; f++){ var fl = flakes[f], y = ((fl.y0 + landed * fl.v) % 1.15) * H; if (y < -10) continue;
         g.save(); g.translate(fl.x * W + Math.sin(t * .8 + fl.p) * 14, y); g.rotate(t * fl.s + fl.p); g.globalAlpha = fl.o * fade; g.fillStyle = "#F5B041"; g.beginPath();
         for (var n = 0; n < 10; n++){ var a = -Math.PI / 2 + n * Math.PI / 5, rr = n % 2 ? fl.r * .45 : fl.r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); g.restore(); } }
-    // hills
-    g.fillStyle = "#05070c"; g.beginPath(); g.moveTo(0, H * .9); g.quadraticCurveTo(W * .3, H * .84, W * .56, H * .885); g.quadraticCurveTo(W * .82, H * .93, W, H * .87); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
     if (!reduce || t0 === null || t < 10) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

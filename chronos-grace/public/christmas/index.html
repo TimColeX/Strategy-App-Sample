@@ -28,8 +28,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 html,body{height:100%;overflow:hidden}
 main{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:34rem;margin:0 auto;overflow:hidden}
 /* The sky: the star settles above "Merry Christmas". */
-.sky{flex:0 0 37%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 16px clamp(18px,3.4vh,30px)}
-.sky h1{font:300 clamp(2.2rem,min(11vw,6.4vh),3.3rem)/1.05 Fraunces,Georgia,serif;color:#FFF3D6;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+.sky{flex:0 0 37%;position:relative}
+.sky h1{position:absolute;left:12px;right:12px;margin:0;font:300 clamp(2.2rem,min(11vw,6.4vh),3.3rem)/1.05 Fraunces,Georgia,serif;color:#FFF3D6;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 /* The torn page: a gold sheet under a cream page, both with ragged tops, and the card handwritten on it. */
 .torn{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;filter:drop-shadow(0 -5px 9px rgba(0,0,0,.55))}
 .torn .layer{position:absolute;left:0;right:0;bottom:0}
@@ -195,8 +195,10 @@ body.open .mute{opacity:1;pointer-events:auto}
   function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   // The star settles in the gap between the wordmark and the greeting, whatever the screen height.
   var titleEl = document.getElementById("title"), skyEl = document.getElementById("skyArea"), target = null;
-  function aim(){ var top = Math.max(20, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0) + 18, b = titleEl.getBoundingClientRect().top;
-    target = { y: top + (b - top) * 0.5, start: skyEl.getBoundingClientRect().bottom - 30 }; fit(); }
+  // The star sits in the upper part of the sky; "Merry Christmas" is centred between the star and the top of the page.
+  function aim(){ var S = skyEl.getBoundingClientRect().height, starY = Math.max(64, S * 0.3), starBottom = starY + 34;
+    titleEl.style.top = ((starBottom + S - 10) / 2 - titleEl.offsetHeight / 2) + "px";
+    target = { y: starY, start: S - 30 }; fit(); }
   function fit(){ var p = document.getElementById("paper"), fs = Math.min(18.5, Math.max(13, innerWidth / 21));
     p.style.setProperty("--fs", fs + "px");
     while (p.scrollHeight > p.clientHeight + 1 && fs > 10.5){ fs -= .5; p.style.setProperty("--fs", fs + "px"); } }

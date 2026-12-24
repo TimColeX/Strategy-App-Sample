@@ -28,9 +28,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 28px);max-width:30rem;margin:0 auto}
 .mark{font:500 13px 'DM Sans';letter-spacing:.32em}.mark .s{color:#E8C98A;font-weight:300}.mark .b{color:#FFF8E7}
 .space{height:min(34vh,300px);flex-shrink:0}
-.k{font:500 11px 'DM Sans';letter-spacing:.38em;text-transform:uppercase;color:var(--gold);padding-left:.38em}
 h1{font:300 clamp(2.5rem,12vw,3.4rem)/1.05 Fraunces,Georgia,serif;color:var(--star);margin-top:12px}
-.from{margin-bottom:14px;font:italic 300 17px Fraunces,Georgia,serif;color:var(--label)}.from:empty{display:none}
+.from{margin-bottom:2px;font:italic 300 20px Fraunces,Georgia,serif;color:var(--label)}.from:empty{display:none}
 .verse{margin-top:18px;font:italic 300 clamp(1.15rem,5vw,1.35rem)/1.5 Fraunces,Georgia,serif;color:rgba(243,227,188,.92)}
 .ref{margin-top:8px;font:500 11px 'DM Sans';letter-spacing:.22em;color:var(--sub)}
 .panel{margin-top:auto;width:100%;padding-top:28px}
@@ -79,7 +78,6 @@ body.open .mute{opacity:1;pointer-events:auto}
   <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
   <div class="space"></div>
   <p class="from" id="from"></p>
-  <div class="k">Christmas</div>
   <h1>Merry Christmas</h1>
   <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
   <p class="ref">LUKE 2:11 · KJV</p>
@@ -105,7 +103,7 @@ body.open .mute{opacity:1;pointer-events:auto}
   var params = new URLSearchParams(location.search);
   var clean = function(s){ return (s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 30); };
   var from = clean(params.get("from"));
-  if (from) { document.getElementById("from").textContent = from + " sent you a Christmas greeting ✦"; document.getElementById("who").textContent = from + " sent you a Christmas greeting"; }
+  if (from) { document.getElementById("from").textContent = from + " wishes you"; document.getElementById("who").textContent = from + " sent you a Christmas greeting"; }
   if (params.has("og")) document.body.classList.add("og");
 
   var input = document.getElementById("name");
@@ -138,9 +136,9 @@ body.open .mute{opacity:1;pointer-events:auto}
     g.moveTo(x, y - r * 1.25); g.quadraticCurveTo(x + b, y - b, x + r, y); g.quadraticCurveTo(x + b, y + b, x, y + r * 1.7); g.quadraticCurveTo(x - b, y + b, x - r, y); g.quadraticCurveTo(x - b, y - b, x, y - r * 1.25); g.fill(); g.globalAlpha = 1;
   }
   function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
-  // The star settles in the gap between the wordmark and "Christmas", whatever the screen height.
-  var markEl = document.querySelector(".mark"), kEl = document.querySelector(".k");
-  function starY(){ var a = markEl.getBoundingClientRect().bottom, b = kEl.getBoundingClientRect().top; return a + (b - a) * 0.42; }
+  // The star settles in the gap between the wordmark and the greeting, whatever the screen height.
+  var markEl = document.querySelector(".mark"), gapEl = document.querySelector(".space");
+  function starY(){ var a = markEl.getBoundingClientRect().bottom, b = gapEl.getBoundingClientRect().bottom; return a + (b - a) * 0.42; }
   var t0 = null, rung = false;
   // Sound: plain audio players (what iPhone plays reliably), started inside the tap.
   var AUDIO = "https://audio.astarinus.com/";

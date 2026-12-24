@@ -9,8 +9,10 @@ interface Spark { x: number; y: number; born: number; size: number; phase: numbe
  * arrives, with a long tapering tail that sheds a few twinkling sparkles.
  * With `ring`, a soft ring of light ripples out where it lands.
  */
-export function ArcStar({ from, to, bow = 0.32, ms = 2400, ring = false, onArrive, onDone }: {
+export function ArcStar({ from, to, bow = 0.32, ms = 2400, ring = false, bethlehem = false, onArrive, onDone }: {
   from: Pt; to: Pt;
+  /** Christmas: the head is the four-pointed Bethlehem star. */
+  bethlehem?: boolean;
   /** How far the path bows sideways, as a share of its length (negative bows the other way). */
   bow?: number;
   ms?: number;
@@ -97,6 +99,11 @@ export function ArcStar({ from, to, bow = 0.32, ms = 2400, ring = false, onArriv
         );
       })}
       {flying && <circle cx={head.x} cy={head.y} r={16 * (0.4 + 0.6 * fadeIn) * (t > 0.85 ? 1 - (t - 0.85) * 2.5 : 1)} fill="url(#arcstar-head)" opacity={fadeIn} />}
+      {flying && bethlehem && (() => {
+        const r = 13 * (0.5 + 0.5 * fadeIn) * (t > 0.88 ? 1 - (t - 0.88) * 3 : 1), b = r * 0.16;
+        return <path transform={`translate(${head.x} ${head.y})`} opacity={fadeIn} fill="#FFF6DE"
+          d={`M0 ${-r * 1.25} Q${b} ${-b} ${r} 0 Q${b} ${b} 0 ${r * 1.7} Q${-b} ${b} ${-r} 0 Q${-b} ${-b} 0 ${-r * 1.25}Z`} />;
+      })()}
       {ring && since >= 0 && [0, 260].map((d) => {
         const k = Math.max(0, Math.min(1, (since - d) / 1200));
         if (k <= 0 || k >= 1) return null;

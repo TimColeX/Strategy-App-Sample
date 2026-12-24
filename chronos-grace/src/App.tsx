@@ -70,6 +70,9 @@ import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } fr
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 import { RollingNumber, useCountMode, useCountText } from "./components/TimeCount";
+import { CHRISTMAS_VERSE, christmasOn, christmasSeen, christmasShareText, isChristmasDay, markChristmasSeen, renderChristmasCard } from "./lib/christmas";
+import { GoldSnow } from "./components/GoldSnow";
+import { ArcStar } from "./components/ArcStar";
 import { ChurchHomeCard, ChurchPostSheet, ChurchProfileCard, ChurchesPanel, FollowSheet, PastorWord } from "./components/ChurchFollow";
 import { cachedFeed, churchBySlug, followingOn, homePosts, loadFeed, pastorWord, pendingFollow, setPendingFollow, type ChurchInfo, type FeedPost, type FollowedChurch } from "./lib/churchFollow";
 
@@ -144,7 +147,8 @@ export default function App() {
   const [wordDay, setWordDay] = useState<string | null>(null);
   const [bibleMoment, setBibleMoment] = useState<BibleMilestone | null>(null);
   /** The star that flies home: today's first chapter sends a gold star into today's star (once a day). */
-  const [flight, setFlight] = useState<{ x: number; y: number } | null>(null);
+  const [flight, setFlight] = useState<{ x: number; y: number; christmas?: boolean } | null>(null);
+  const [snow, setSnow] = useState(false);
   const [landedOn, setLandedOn] = useState<string | null>(null);
   const [wordIntro, setWordIntro] = useState(false);
   const [wordCal, setWordCal] = useState(false);
@@ -402,9 +406,12 @@ export default function App() {
     }).catch(() => {});
     return () => { alive = false; };
   }, [published.versePick?.ref, published.versePick?.translation]);
-  const usePick = !!pickedVerse && !milestoneToday && !todayDay;
+  // Christmas Day: Luke 2:11, unless it's a milestone or a day that matters to this person.
+  const christmas = christmasOn(today);
+  const christmasVerse = christmas && !milestoneToday && !todayDay;
+  const usePick = !!pickedVerse && !milestoneToday && !todayDay && !christmasVerse;
   // On a day that matters, its own verse; on a milestone day, the milestone's; otherwise a pastor's pick or the day's verse.
-  const verse = todayDay ? { ...verseForDay(todayDay.name), tags: [] } : usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
+  const verse = todayDay ? { ...verseForDay(todayDay.name), tags: [] } : christmasVerse ? { ...CHRISTMAS_VERSE, tags: [] } : usePick ? { ref: pickedVerse!.ref, text: pickedVerse!.text, tags: [] } : scriptureForDay(dayNumber, age.years, milestoneToday);
   const verseTranslation = usePick ? pickedVerse!.translation : "KJV";
   const verseCredit = usePick ? pickedVerse!.credit : null;
 
@@ -416,8 +423,9 @@ export default function App() {
       const date = addDays(today, i), n = dayNumber + i;
       const ms = details.find((m) => m.daysRemaining === i);
       const own = myDays.find((d) => d.date === toISO(date));
-      const v = i === 0 ? verse : own ? verseForDay(own.name) : scriptureForDay(n, ageOn(birth, date).years, ms);
-      const title = own ? `Today: ${own.name} ✦` : showCount ? `Day ${fmt(n)} ✦${ms ? ` ${ms.title}` : ""}` : ms ? "A milestone day of grace ✦" : "Today's verse ✦";
+      const xmas = isChristmasDay(date) && !own && !ms;
+      const v = i === 0 ? verse : own ? verseForDay(own.name) : xmas ? { ...CHRISTMAS_VERSE, tags: [] } : scriptureForDay(n, ageOn(birth, date).years, ms);
+      const title = own ? `Today: ${own.name} ✦` : xmas ? "Merry Christmas ✦" : showCount ? `Day ${fmt(n)} ✦${ms ? ` ${ms.title}` : ""}` : ms ? "A milestone day of grace ✦" : "Today's verse ✦";
       const text = v.text.length > 170 ? v.text.slice(0, 168).replace(/\s\S*$/, "") + "…" : v.text;
       return { date: toISO(date), title, body: `“${text}” ${v.ref}` };
     });
@@ -834,6 +842,26 @@ export default function App() {
     if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
   };
 
+  const shareChristmas = async () => {
+    flash("Preparing your card…");
+    const blob = await renderChristmasCard({ sceneSnapshot: scene.current?.snapshot() ?? null });
+    const r = await shareOrDownload(blob, christmasShareText(), `christmas-${today.y}.png`);
+    if (r !== "cancelled") track("share", { kind: "verse_card" });
+    if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
+  };
+  // Christmas Day: once, on the first quiet moment on Home, the Bethlehem star rises and lands on today's star.
+  useEffect(() => {
+    if (!christmas || christmasSeen(today.y) || !profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe
+      || daySheet || dayEdit || wordDay || wordCal || flight || flightDue || bibleMoment || newYear || countdownSec || searchOpen || aboutOpen || expanded || found) return;
+    const t = setTimeout(() => {
+      markChristmasSeen(today.y);
+      const to = reducedMotion ? null : scene.current?.screenPos(todayIndex);
+      if (to) setFlight({ ...to, christmas: true }); else scene.current?.flare();
+    }, 1400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [christmas, !!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, !!bibleMoment, newYear, countdownSec, searchOpen, aboutOpen, expanded, !!found]);
+
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
     if (!profile || tab !== "home" || needsAccount || overlay || justOnboarded || tourSeen()) return;
@@ -1077,7 +1105,7 @@ export default function App() {
                   className="glass-soft grid h-11 w-11 place-items-center rounded-full text-slate-300 transition active:scale-95"><IconHeart width={21} height={21} /></button>
               </div>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
-                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">{found ? "Day" : count.label}</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">{found ? "Day" : christmas && count.mode === "day" ? "Christmas Day" : count.label}</p>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.p key={found ? `f${found.dayNumber}` : "today"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
                     className={`text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] tabular-nums transition-[color,text-shadow] duration-[1500ms] ${visiting && !found ? "text-[#FFF3D6] [text-shadow:0_0_28px_rgba(245,176,65,0.75),0_0_8px_rgba(255,243,214,0.6)]" : "text-[#F3E3BC] [text-shadow:0_0_24px_rgba(245,176,65,0.25)]"}`}>
@@ -1098,6 +1126,10 @@ export default function App() {
                   <div aria-hidden className="mt-1.5 flex justify-center gap-[5px]">
                     {count.modes.map((m) => <i key={m} className={`h-1 w-1 rounded-full transition-colors duration-300 ${m === count.mode ? "bg-gold" : "bg-white/20"}`} />)}
                   </div>
+                )}
+                {christmas && !found && (
+                  <motion.button initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} onClick={() => void shareChristmas()}
+                    className="pointer-events-auto mt-2 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ Share a Christmas card</motion.button>
                 )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}
                 {(found || view === "today" || skyMoved) && (
@@ -1433,7 +1465,12 @@ export default function App() {
           <WordIntro key="wintro" onClose={() => { markWordIntroSeen(); setWordIntro(false); }}
             onSee={() => { markWordIntroSeen(); setWordIntro(false); setWordCal(true); }} />
         )}
-        {flight && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => { setFlight(null); noteInstallMoment(); }} />}
+        {flight && !flight.christmas && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => { setFlight(null); noteInstallMoment(); }} />}
+        {flight?.christmas && (
+          <ArcStar key="xmas" from={{ x: window.innerWidth * 0.92, y: window.innerHeight * 0.86 }} to={flight} bow={0.38} ms={3800} ring bethlehem
+            onArrive={() => { scene.current?.flare(); arrive(); setSnow(true); }} onDone={() => setFlight(null)} />
+        )}
+        {snow && <GoldSnow key="snow" onDone={() => setSnow(false)} />}
         {bibleMoment && (
           <BibleMomentView key={`bm-${bibleMoment.key}`} moment={bibleMoment} percent={journey.percent} chapters={journey.chapters} reducedMotion={reducedMotion}
             onClose={() => { setBibleMoment(null); noteInstallMoment(); }}

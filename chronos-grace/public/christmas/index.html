@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090F">
+<title>Merry Christmas · aSTARinUS</title>
+<meta name="description" content="For unto you is born this day in the city of David a Saviour, which is Christ the Lord. Luke 2:11">
+<meta property="og:title" content="A Christmas greeting for you ✨">
+<meta property="og:description" content="“For unto you is born this day… a Saviour, which is Christ the Lord.” Luke 2:11">
+<meta property="og:image" content="https://astarinus.com/christmas/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://astarinus.com/christmas/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#F5B041;--cream:#F3E3BC;--star:#FFF3D6;--label:rgba(232,213,168,.78);--sub:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#07090F;color:var(--cream);font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100dvh}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 28px);max-width:30rem;margin:0 auto}
+.mark{font:500 13px 'DM Sans';letter-spacing:.32em}.mark .s{color:#E8C98A;font-weight:300}.mark .b{color:#FFF8E7}
+.space{height:min(34vh,300px);flex-shrink:0}
+.k{font:500 11px 'DM Sans';letter-spacing:.38em;text-transform:uppercase;color:var(--gold);padding-left:.38em}
+h1{font:300 clamp(2.5rem,12vw,3.4rem)/1.05 Fraunces,Georgia,serif;color:var(--star);margin-top:12px}
+.from{margin-top:10px;font:400 15px 'DM Sans';color:var(--label);min-height:1.4em}
+.verse{margin-top:18px;font:italic 300 clamp(1.15rem,5vw,1.35rem)/1.5 Fraunces,Georgia,serif;color:rgba(243,227,188,.92)}
+.ref{margin-top:8px;font:500 11px 'DM Sans';letter-spacing:.22em;color:var(--sub)}
+.panel{margin-top:auto;width:100%;padding-top:28px}
+.card{border-radius:24px;padding:18px 16px 16px;background:rgba(20,26,40,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.08)}
+.card h2{font:500 15px 'DM Sans';color:var(--star)}
+.card p{font:400 12.5px/1.45 'DM Sans';color:var(--sub);margin-top:4px}
+input{margin-top:12px;width:100%;height:46px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);padding:0 14px;font-size:16px;color:var(--star)}
+input::placeholder{color:rgba(148,163,184,.7)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;text-decoration:none}
+.gold{background:var(--gold);color:#07090F}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.14);color:var(--cream);font-weight:500}
+.more{background:none;border:0;color:var(--sub);font-size:13px;margin-top:8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.app{display:block;margin-top:14px;border-radius:20px;padding:14px 16px;text-decoration:none;border:1px solid rgba(245,176,65,.28);background:rgba(245,176,65,.07);text-align:left}
+.app b{display:block;font:500 14px 'DM Sans';color:var(--gold)}
+.app span{display:block;font:400 12px/1.4 'DM Sans';color:var(--sub);margin-top:3px}
+.foot{margin-top:16px;font:400 11px 'DM Sans';color:rgba(148,163,184,.6)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
+.toast.on{opacity:1}
+body.og main{display:none}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <div class="mark" aria-label="aSTARinUS"><span class="s">a</span><span class="b">STAR</span><span class="s">in</span><span class="b">US</span></div>
+  <div class="space"></div>
+  <div class="k">Christmas</div>
+  <h1>Merry Christmas</h1>
+  <p class="from" id="from"></p>
+  <p class="verse">“For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”</p>
+  <p class="ref">LUKE 2:11 · KJV</p>
+
+  <div class="panel">
+    <div class="card">
+      <h2>Send your own Christmas greeting</h2>
+      <p>Add your name and send this page to anyone.</p>
+      <label for="name" style="position:absolute;left:-9999px">Your name</label>
+      <input id="name" maxlength="30" autocomplete="given-name" placeholder="Your name">
+      <a class="btn gold" id="wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+      <button class="more" id="other" type="button">More ways to send</button>
+    </div>
+    <a class="app" href="/">
+      <b>See every day of your life as a star ✦</b>
+      <span>aSTARinUS lights up each day you've been given, with a verse and a blessing. Free, no download needed.</span>
+    </a>
+    <p class="foot">aSTARinUS by RADARLADE Solutions</p>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function(){
+  var params = new URLSearchParams(location.search);
+  var clean = function(s){ return (s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 30); };
+  var from = clean(params.get("from"));
+  if (from) document.getElementById("from").textContent = "from " + from;
+  if (params.has("og")) document.body.classList.add("og");
+
+  var input = document.getElementById("name"), wa = document.getElementById("wa");
+  try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
+  var link = function(){ var n = clean(input.value); return "https://astarinus.com/christmas/" + (n ? "?from=" + encodeURIComponent(n) : ""); };
+  var message = function(){ var n = clean(input.value); return (n ? "Merry Christmas from " + n + "! 🌟" : "Merry Christmas! 🌟") + "\nA Christmas greeting for you:\n" + link(); };
+  var update = function(){ wa.href = "https://wa.me/?text=" + encodeURIComponent(message()); try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} };
+  input.addEventListener("input", update); update();
+  var toast = function(t){ var el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); setTimeout(function(){ el.classList.remove("on"); }, 2200); };
+  document.getElementById("other").addEventListener("click", function(){
+    if (navigator.share) { navigator.share({ text: message() }).catch(function(){}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ toast("Copied. Paste it anywhere."); }, function(){ toast(link()); });
+  });
+
+  // The sky: stars, a warm glow over the hills, the Bethlehem star rising and settling, then gold stars drifting down.
+  var cv = document.getElementById("sky"), g = cv.getContext("2d"), W, H, dpr;
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var seed = 7, rnd = function(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var stars = [], flakes = [];
+  for (var i = 0; i < 220; i++) stars.push({ x: rnd(), y: rnd() * .85, r: rnd() * 1.1 + .25, o: rnd() * .6 + .2, p: rnd() * 6 });
+  for (var j = 0; j < 44; j++) flakes.push({ x: rnd(), v: .045 + rnd() * .06, p: rnd() * 6, r: 2.5 + rnd() * 3.5, o: .35 + rnd() * .5, s: (rnd() - .5) * 2, y0: -rnd() });
+  function size(){ dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  addEventListener("resize", size); size();
+  var ease = function(t){ return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
+  function bethlehem(x, y, r, o){
+    var gr = g.createRadialGradient(x, y, 0, x, y, r * 3.6); gr.addColorStop(0, "rgba(255,230,170," + .6 * o + ")"); gr.addColorStop(.35, "rgba(255,210,140," + .18 * o + ")"); gr.addColorStop(1, "rgba(255,200,120,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 3.6, 0, 7); g.fill();
+    var b = r * .16; g.globalAlpha = o; g.fillStyle = "#FFF6DE"; g.beginPath();
+    g.moveTo(x, y - r * 1.25); g.quadraticCurveTo(x + b, y - b, x + r, y); g.quadraticCurveTo(x + b, y + b, x, y + r * 1.7); g.quadraticCurveTo(x - b, y + b, x - r, y); g.quadraticCurveTo(x - b, y - b, x, y - r * 1.25); g.fill(); g.globalAlpha = 1;
+  }
+  function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  var t0 = performance.now();
+  function frame(now){
+    var t = reduce ? 10 : (now - t0) / 1000;
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#06080f"); bg.addColorStop(.65, "#0c1128"); bg.addColorStop(1, "#191030");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
+    for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(t * 1.6 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
+    // the star's path: from the horizon on the right, up in an arc, settling above the words
+    var tx = W / 2, ty = Math.min(H * .2, 190) + 40, p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
+    var sx = W * .95 + (tx - W * .95) * p, sy = H * .9 + (ty - H * .9) * p - Math.sin(Math.PI * p) * H * .14;
+    for (var k = 1; k < 16 && p < 1; k++){ var q = ease(Math.min(1, Math.max(0, (t - .5 - k * .045) / 3.4))); if (q <= 0) continue;
+      var qx = W * .95 + (tx - W * .95) * q, qy = H * .9 + (ty - H * .9) * q - Math.sin(Math.PI * q) * H * .14; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }
+    var landed = t - 3.9;
+    if (landed > 0 && landed < 1.6){ var b = landed / 1.6; g.strokeStyle = "rgba(255,213,138," + .7 * (1 - b) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 12 + 90 * (1 - Math.pow(1 - b, 3)), 0, 7); g.stroke(); }
+    bethlehem(sx, sy, (p < 1 ? 13 : 22 + 1.5 * Math.sin(t * 2)) , Math.min(1, t * 1.5));
+    if (landed > 0){ var fade = Math.min(1, landed / 1);
+      for (var f = 0; f < flakes.length; f++){ var fl = flakes[f], y = ((fl.y0 + landed * fl.v) % 1.15) * H; if (y < -10) continue;
+        g.save(); g.translate(fl.x * W + Math.sin(t * .8 + fl.p) * 14, y); g.rotate(t * fl.s + fl.p); g.globalAlpha = fl.o * fade; g.fillStyle = "#F5B041"; g.beginPath();
+        for (var n = 0; n < 10; n++){ var a = -Math.PI / 2 + n * Math.PI / 5, rr = n % 2 ? fl.r * .45 : fl.r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); g.restore(); } }
+    // hills
+    g.fillStyle = "#05070c"; g.beginPath(); g.moveTo(0, H * .9); g.quadraticCurveTo(W * .3, H * .84, W * .56, H * .885); g.quadraticCurveTo(W * .82, H * .93, W, H * .87); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -72,6 +72,7 @@ import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 import { RollingNumber, useCountMode, useCountText } from "./components/TimeCount";
 import { CHRISTMAS_VERSE, christmasOn, christmasSeen, christmasShareText, isChristmasDay, markChristmasSeen, renderChristmasCard } from "./lib/christmas";
 import { GoldSnow } from "./components/GoldSnow";
+import { sendChristmasGreeting } from "./components/GroupInvite";
 import { ArcStar } from "./components/ArcStar";
 import { ChurchHomeCard, ChurchPostSheet, ChurchProfileCard, ChurchesPanel, FollowSheet, PastorWord } from "./components/ChurchFollow";
 import { cachedFeed, churchBySlug, followingOn, homePosts, loadFeed, pastorWord, pendingFollow, setPendingFollow, type ChurchInfo, type FeedPost, type FollowedChurch } from "./lib/churchFollow";
@@ -1128,12 +1129,15 @@ export default function App() {
                   </div>
                 )}
                 {christmas && !found && (
-                  <motion.button initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} onClick={() => void shareChristmas()}
-                    className="pointer-events-auto mt-2 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ Share a Christmas card</motion.button>
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex justify-center gap-1.5">
+                    <button onClick={() => void shareChristmas()} className="whitespace-nowrap rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11.5px] text-gold">✦ Christmas card</button>
+                    <button onClick={() => { sendChristmasGreeting(profile?.name ?? ""); track("share", { kind: "sent_to_someone" }); }}
+                      aria-label="Send a Christmas greeting on WhatsApp" className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11.5px] text-slate-200">Greet on WhatsApp</button>
+                  </motion.div>
                 )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}
                 {(found || view === "today" || skyMoved) && (
-                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex flex-wrap justify-center gap-1.5">
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex justify-center gap-1.5">
                     {found && foundMilestone && (
                       <button onClick={() => openMilestone(foundMilestone)} className="rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ {foundMilestone.title}</button>
                     )}

@@ -17,8 +17,24 @@ const MESSAGES = {
   everyone: `I'm reading the Bible a chapter a day on ${APP_NAME} ✨ Every day you read, your star turns gold. Join me!\n${SITE}`,
 };
 
+/** Festive days: from 20 to 31 December the app is shared with the Christmas greeting page; in New Year week with a New Year line. */
+function festiveMessage(now = new Date()): string | null {
+  const m = now.getMonth() + 1, d = now.getDate();
+  if (m === 12 && d >= 20) return `Merry Christmas! 🌟 Here's a Christmas greeting for you, and ${APP_NAME}, where every day of your life is a star:\n${SITE}/christmas/`;
+  if (m === 1 && d <= 7) return `Happy New Year! ✨ I'm starting the year on ${APP_NAME}: every day of your life as a star, and a chapter of the Bible a day if you like. Join me!\n${SITE}`;
+  return null;
+}
+
 /** Send someone the app itself (no Circle invite): Profile's "Share aSTARinUS", and Church and Work groups. */
-export function shareApp(kind: "church" | "work" | "everyone" = "everyone") { return share(MESSAGES[kind]); }
+export function shareApp(kind: "church" | "work" | "everyone" = "everyone") { return share((kind === "everyone" && festiveMessage()) || MESSAGES[kind]); }
+
+/** Christmas: open WhatsApp with a greeting link signed with the person's first name. */
+export function sendChristmasGreeting(name: string) {
+  const first = name.trim().split(/\s+/)[0]?.slice(0, 30) ?? "";
+  const link = `${SITE}/christmas/${first ? `?from=${encodeURIComponent(first)}` : ""}`;
+  const text = `${first ? `Merry Christmas from ${first}! 🌟` : "Merry Christmas! 🌟"}\nA Christmas greeting for you:\n${link}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
 
 async function share(text: string) {
   if ("share" in navigator) {

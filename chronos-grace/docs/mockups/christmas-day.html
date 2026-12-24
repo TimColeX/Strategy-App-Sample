@@ -1,0 +1,137 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Christmas Day mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200;9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05070c;font-family:'DM Sans',sans-serif}
+#stage{width:540px;height:1060px;position:relative;overflow:hidden;background:#05070c}
+canvas{position:absolute;left:0;top:0;width:540px;height:960px}
+.ui{position:absolute;inset:0;pointer-events:none}
+.cap{position:absolute;left:0;right:0;top:960px;height:100px;padding-top:16px;text-align:center;background:#0b0e16;border-top:1px solid rgba(255,255,255,.06)}
+.cap .k{font:500 10px 'DM Sans';letter-spacing:.35em;text-transform:uppercase;color:rgba(232,213,168,.7)}
+.cap .t{font:400 19px 'DM Sans';color:#F3E3BC;margin-top:6px}
+.cap .n{font:400 13px/1.4 'DM Sans';color:#94a3b8;margin:4px 40px 0}
+</style></head><body><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><div class="ui" id="ui"></div>
+<div class="cap"><div class="k" id="ck"></div><div class="t" id="ct"></div><div class="n" id="cn"></div></div></div>
+<script>
+const W=540,H=960, cv=document.getElementById('c'), g=cv.getContext('2d'); g.scale(2,2);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), win=(t,a,b)=>clamp((t-a)/(b-a)), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, lerp=(a,b,t)=>a+(b-a)*t;
+let s=11; const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647};
+const CL=[...Array(900)].map(()=>{const a=rnd()*Math.PI*2, r=Math.pow(rnd(),.6)*150; const age=r/150; return {x:Math.cos(a)*r, y:Math.sin(a)*r*.9, z:rnd(), c:age<.3?'#E9A46B':age<.6?'#D9A0C8':age<.85?'#A6A8F0':'#D6E4FF'}});
+const BG=[...Array(160)].map(()=>({x:rnd()*W,y:rnd()*H,r:rnd()*1+.2,o:rnd()*.6+.2}));
+const FLAKES=[...Array(70)].map(()=>({x:rnd()*W,v:20+rnd()*40,ph:rnd()*10,r:2+rnd()*3.5,o:.4+rnd()*.5}));
+const SCENES=[
+ {t:0,  k:'Idea 1 · Christmas morning', ti:'The Bethlehem star rises over your sky', n:'On 25 December only. It lands on today\'s star, and gold stars drift down.'},
+ {t:8,  k:'Idea 2 · A Christmas card', ti:'Send a card with a voice message', n:'Pick people from your Circle. Add 15 seconds in your own voice, or the aSTARinUS blessing.'},
+ {t:16, k:'Idea 3 · What they receive', ti:'Their star lights up as it opens', n:'The star flies to their name, the card unfolds, and your voice plays.'},
+];
+const END=24;
+
+function star4(x,y,R,o,col='#FFF3D6'){ // four-point Bethlehem star with glow
+  const gr=g.createRadialGradient(x,y,0,x,y,R*3.2); gr.addColorStop(0,`rgba(255,226,160,${.55*o})`); gr.addColorStop(1,'rgba(255,200,120,0)');
+  g.fillStyle=gr; g.beginPath(); g.arc(x,y,R*3.2,0,7); g.fill();
+  g.fillStyle=col; g.globalAlpha=o; g.beginPath();
+  const a=R, b=R*.16, l=R*1.0; // long vertical, shorter horizontal
+  g.moveTo(x,y-a*1.25); g.quadraticCurveTo(x+b,y-b,x+l,y); g.quadraticCurveTo(x+b,y+b,x,y+a*1.6); g.quadraticCurveTo(x-b,y+b,x-l,y); g.quadraticCurveTo(x-b,y-b,x,y-a*1.25); g.fill();
+  g.globalAlpha=1;
+}
+function sky(t,dim=1){
+  g.fillStyle='#06080f'; g.fillRect(0,0,W,H);
+  const neb=(x,y,r,c)=>{const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,c);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)};
+  neb(150,520,300,`rgba(110,60,180,${.45*dim})`); neb(420,470,280,`rgba(40,80,180,${.4*dim})`); neb(300,780,300,`rgba(220,110,50,${.3*dim})`);
+  for(const b of BG){g.fillStyle=`rgba(255,255,255,${b.o*dim*(.7+.3*Math.sin(t*2+b.x))})`;g.fillRect(b.x,b.y,b.r,b.r)}
+}
+function cluster(cx,cy,t,dim=1,rot=0){
+  for(const p of CL){const a=rot, x=p.x*Math.cos(a)-p.y*Math.sin(a)*.2, y=p.y; g.fillStyle=p.c; g.globalAlpha=(.35+.5*p.z)*dim*(.92+.08*Math.sin(t*1.05)); g.fillRect(cx+x,cy+y,1.3,1.3)}
+  g.globalAlpha=1;
+}
+function rr(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function txt(s,x,y,font,col,align='center',ls=0){g.font=font;g.fillStyle=col;g.textAlign=align;g.letterSpacing=ls+'px';g.fillText(s,x,y);g.letterSpacing='0px'}
+function wave(x,y,w,h,t,prog){ const n=34; for(let i=0;i<n;i++){const a=.25+.75*Math.abs(Math.sin(i*1.7+.5)*Math.cos(i*.6)); const on=i/n<prog; const hh=h*a*(on?.9+.1*Math.sin(t*12+i):1); g.fillStyle=on?'#F5B041':'rgba(255,255,255,.25)'; rr(x+i*(w/n),y-hh/2,w/n-2.4,hh,2); g.fill()} }
+
+function card(x,y,w,h,name,t,open=1){ // the Christmas card
+  g.save(); g.globalAlpha=open;
+  const gr=g.createLinearGradient(0,y,0,y+h); gr.addColorStop(0,'#0b1124'); gr.addColorStop(1,'#1a1030'); g.fillStyle=gr; rr(x,y,w,h,22); g.fill();
+  g.strokeStyle='rgba(245,176,65,.35)'; g.lineWidth=1; rr(x+.5,y+.5,w-1,h-1,22); g.stroke();
+  g.save(); rr(x,y,w,h,22); g.clip();
+  for(let i=0;i<40;i++){g.fillStyle=`rgba(255,255,255,${.2+.4*((i*37)%10)/10})`; g.fillRect(x+(i*53)%w, y+(i*29)%(h*.6), 1.2,1.2)}
+  const gr2=g.createRadialGradient(x+w/2,y+h,0,x+w/2,y+h,w*.7); gr2.addColorStop(0,'rgba(220,120,60,.35)'); gr2.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr2; g.fillRect(x,y,w,h);
+  // hills
+  g.fillStyle='#05070c'; g.beginPath(); g.moveTo(x,y+h*.86); g.quadraticCurveTo(x+w*.3,y+h*.78,x+w*.55,y+h*.84); g.quadraticCurveTo(x+w*.8,y+h*.9,x+w,y+h*.82); g.lineTo(x+w,y+h); g.lineTo(x,y+h); g.fill();
+  g.restore();
+  star4(x+w/2,y+h*.2,16*Math.min(1,w/300)*(1+.05*Math.sin(t*3)),1);
+  txt('CHRISTMAS · LUKE 2:11',x+w/2,y+h*.38,"500 9px 'DM Sans'",'rgba(245,176,65,.9)','center',3);
+  txt(`Merry Christmas, ${name}`,x+w/2,y+h*.48,"300 "+Math.round(w/12)+"px Fraunces",'#FFF3D6');
+  const lines=['“For unto you is born this day','in the city of David a Saviour,','which is Christ the Lord.”'];
+  lines.forEach((l,i)=>txt(l,x+w/2,y+h*.58+i*(w/18),"italic 300 "+Math.round(w/22)+"px Fraunces",'rgba(243,227,188,.85)'));
+  txt('aSTARinUS',x+w/2,y+h*.95,"500 9px 'DM Sans'",'rgba(232,213,168,.6)','center',3);
+  g.restore();
+}
+
+function draw(t){
+  t=t%END;
+  const sc=SCENES.filter(x=>x.t<=t).pop(); document.getElementById('ck').textContent=sc.k; document.getElementById('ct').textContent=sc.ti; document.getElementById('cn').textContent=sc.n;
+  if(t<8){ // ---- Scene 1: Home on Christmas morning
+    sky(t); const cx=270, cy=470; cluster(cx,cy,t,1,t*.02);
+    // today's star
+    const land=win(t,4.2,4.9);
+    // header
+    txt('CHRISTMAS DAY',cx,74,"500 10px 'DM Sans'",'rgba(232,213,168,.8)','center',5);
+    txt('18,486',cx,122,"200 44px 'DM Sans'",'#F3E3BC');
+    txt('50 years, 224 days',cx,146,"400 11px 'DM Sans'",'#94a3b8');
+    // Bethlehem star rises from the horizon on an arc and lands on today's star
+    const p=ease(win(t,.8,4.4)); const sx=lerp(470,cx+60,p), sy=lerp(900,cy-40,p)-Math.sin(Math.PI*p)*160;
+    // trail
+    for(let k=1;k<14;k++){const q=ease(win(t-k*.05,.8,4.4)); if(q<=0||q>=1)continue; const tx=lerp(470,cx+60,q), ty=lerp(900,cy-40,q)-Math.sin(Math.PI*q)*160; g.fillStyle=`rgba(255,226,160,${.35*(1-k/14)})`; g.beginPath(); g.arc(tx,ty,3*(1-k/14)+.5,0,7); g.fill()}
+    if(t<4.4) star4(sx,sy,14,win(t,.6,1.2));
+    // landing bloom
+    if(t>=4.2){const b=win(t,4.2,5.6); g.strokeStyle=`rgba(255,226,160,${.6*(1-b)})`; g.lineWidth=2; g.beginPath(); g.arc(cx+60,cy-40,10+90*b,0,7); g.stroke(); star4(cx+60,cy-40,16+4*Math.sin(t*2.2),1)}
+    else { g.fillStyle='#fff'; g.beginPath(); g.arc(cx+60,cy-40,3,0,7); g.fill(); }
+    // gold star flakes
+    if(t>4.6){for(const f of FLAKES){const yy=((t-4.6)*f.v+f.ph*60)%H; const o=f.o*win(t,4.6,5.4); g.save(); g.translate(f.x+Math.sin(t+f.ph)*12,yy); g.rotate(t*.8+f.ph); g.globalAlpha=o; g.fillStyle='#F5B041'; g.beginPath(); for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5, r=i%2?f.r*.45:f.r; g.lineTo(Math.cos(a)*r,Math.sin(a)*r)} g.fill(); g.restore()}}
+    // Christmas pill + verse card
+    const pi=win(t,5.2,5.8); g.globalAlpha=pi; g.fillStyle='rgba(245,176,65,.12)'; rr(cx-112,170,224,28,14); g.fill(); g.strokeStyle='rgba(245,176,65,.4)'; rr(cx-112,170,224,28,14); g.stroke();
+    txt('✦ Send Christmas cards to your Circle',cx,188,"500 11.5px 'DM Sans'",'#F5B041'); g.globalAlpha=1;
+    g.fillStyle='rgba(34,40,52,.62)'; rr(24,770,492,70,22); g.fill(); g.fillStyle='#F5B041'; g.beginPath(); g.arc(62,805,20,0,7); g.fill();
+    g.fillStyle='#07090F'; g.beginPath(); g.moveTo(57,796); g.lineTo(70,805); g.lineTo(57,814); g.fill();
+    txt('TODAY · LUKE 2:11',94,798,"500 9.5px 'DM Sans'",'rgba(232,213,168,.8)','left',2.5);
+    txt('“For unto you is born this day…”',94,820,"italic 300 15px Fraunces",'#F3E3BC','left');
+  } else if(t<16){ // ---- Scene 2: compose and send
+    sky(t,.45); cluster(270,300,t,.35,t*.02);
+    const up=ease(win(t,8,8.7)); const top=lerp(H,150,up);
+    g.fillStyle='rgba(16,20,30,.96)'; rr(0,top,W,H,28); g.fill(); g.fillStyle='rgba(255,255,255,.18)'; rr(W/2-20,top+10,40,4,2); g.fill();
+    txt('Christmas card',W/2,top+46,"500 16px 'DM Sans'",'#F3E3BC');
+    card(110,top+70,320,330,'Ayo',t,1);
+    // voice row
+    const vy=top+430; g.fillStyle='rgba(255,255,255,.06)'; rr(24,vy,492,64,18); g.fill();
+    const rec=win(t,10,13.2); const recording=t>=10&&t<13.2;
+    g.fillStyle=recording?'#E25555':'#F5B041'; g.beginPath(); g.arc(58,vy+32,18,0,7); g.fill();
+    if(recording){g.fillStyle='#fff'; rr(52,vy+26,12,12,3); g.fill()} else {g.fillStyle='#07090F'; g.beginPath(); g.arc(58,vy+32,6,0,7); g.fill()}
+    if(t<10) txt('Add a voice message (up to 15 s)',90,vy+37,"400 13px 'DM Sans'",'#cbd5e1','left');
+    else { wave(90,vy+32,330,30,t,recording?rec:1); txt(`0:${String(Math.round(12*rec)).padStart(2,'0')}`,490,vy+37,"500 12px 'DM Sans'",'#94a3b8','right'); }
+    // who
+    const wy=vy+86; txt('SEND TO',24,wy,"500 9.5px 'DM Sans'",'rgba(232,213,168,.7)','left',3);
+    const people=['Ayo','Mum','Daniel','Grace','+ 4 more']; let px=24;
+    people.forEach((n,i)=>{const on=i<4&&t>13.4+i*.25; g.font="500 12.5px 'DM Sans'"; const w=g.measureText(n).width+26; g.fillStyle=on?'rgba(245,176,65,.16)':'rgba(255,255,255,.06)'; rr(px,wy+12,w,32,16); g.fill(); if(on){g.strokeStyle='rgba(245,176,65,.5)'; rr(px,wy+12,w,32,16); g.stroke()} txt(n,px+w/2,wy+33,"500 12.5px 'DM Sans'",on?'#F5B041':'#cbd5e1'); px+=w+8;});
+    const ready=win(t,14.6,15); g.fillStyle=`rgba(245,176,65,${.35+.65*ready})`; rr(24,wy+64,492,50,25); g.fill();
+    txt(ready>.5?'Send to 4 people':'Send',W/2,wy+95,"600 15px 'DM Sans'",'#07090F');
+  } else { // ---- Scene 3: what they receive
+    sky(t,.9); cluster(270,640,t,.6,t*.02);
+    const open=ease(win(t,17.6,18.6));
+    // star flies in and settles over the name
+    const p=ease(win(t,16,17.6)); const sx=lerp(500,270,p), sy=lerp(80,250,p)+Math.sin(Math.PI*p)*-60;
+    if(t<18.2) star4(sx,sy,14,1);
+    txt('From Grace',270,90,"500 10px 'DM Sans'",'rgba(232,213,168,.8)','center',4);
+    txt('A Christmas card for you',270,124,"300 24px Fraunces",'#FFF3D6');
+    if(open>0){ g.save(); g.translate(270,430); g.scale(.85+.15*open,.85+.15*open); card(-170,-200,340,360,'Ayo',t,open); g.restore(); }
+    // voice playing
+    const vy=820, play=win(t,19,23.5); g.globalAlpha=win(t,18.6,19); g.fillStyle='rgba(34,40,52,.7)'; rr(24,vy-12,492,56,18); g.fill();
+    g.fillStyle='#F5B041'; g.beginPath(); g.arc(56,vy+16,16,0,7); g.fill(); g.fillStyle='#07090F'; rr(50,vy+9,4,14,1); g.fill(); rr(58,vy+9,4,14,1); g.fill();
+    wave(84,vy+16,340,26,t,play); txt('Grace · 0:12',500,vy+21,"500 11px 'DM Sans'",'#94a3b8','right'); g.globalAlpha=1;
+    // little stars celebrate
+    if(t>18.6){for(const f of FLAKES.slice(0,30)){const yy=((t-18.6)*f.v*.7+f.ph*40)%H; g.globalAlpha=f.o*.6*win(t,18.6,19.4); g.fillStyle='#F5B041'; g.beginPath(); g.arc(f.x,yy,f.r*.45,0,7); g.fill()} g.globalAlpha=1;}
+  }
+}
+window.draw=draw; window.END=END;
+if(location.hash==='#still') draw(6); else {const t0=performance.now(); const loop=()=>{draw((performance.now()-t0)/1000); requestAnimationFrame(loop)}; loop();}
+</script></body></html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home screen widgets</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200;9..40,300;9..40,400;9..40,500;9..40,600&family=Fraunces:ital,opsz,wght@1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#F5B041; --cream:#F3E3BC; --label:rgba(232,213,168,.75); --sub:#94a3b8; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#05070c; color:#e2e8f0; font-family:'DM Sans',system-ui,sans-serif; padding:28px 16px 40px; }
+  h1 { font-weight:400; font-size:20px; text-align:center; color:var(--cream); }
+  .intro { text-align:center; color:var(--sub); font-size:13px; margin:6px auto 26px; max-width:46rem; }
+  .row { display:flex; flex-wrap:wrap; justify-content:center; gap:26px; }
+  .col h2 { font-size:14px; font-weight:500; color:var(--cream); margin-bottom:3px; }
+  .col p.d { font-size:12px; color:var(--sub); margin-bottom:10px; max-width:300px; line-height:1.4; }
+  .phone { position:relative; width:300px; height:620px; border-radius:44px; overflow:hidden; border:6px solid #1c1f27; }
+  .wall-a { background: radial-gradient(70% 45% at 20% 85%, #3b5b8f, transparent 70%), radial-gradient(60% 40% at 90% 30%, #8a6a9e, transparent 70%), linear-gradient(#2b3b5e, #50607e 55%, #8a7c8f); }
+  .wall-b { background: radial-gradient(60% 40% at 50% 70%, #24365e, transparent 70%), linear-gradient(#0a0f1c, #121a30 70%, #1d2440); }
+  .wall-c { background: radial-gradient(70% 50% at 80% 80%, #2f6a6a, transparent 70%), linear-gradient(#18322f, #2a4a4a 60%, #3d5f55); }
+  .status { display:flex; justify-content:space-between; padding:14px 26px 0; font-size:13px; font-weight:600; color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(4, 54px); gap:16px 14px; justify-content:center; padding:18px 0 0; }
+  .app { width:54px; height:54px; border-radius:14px; background:rgba(255,255,255,.22); }
+  .app.round { border-radius:50%; }
+  .app.ours { display:grid; place-items:center; background:linear-gradient(160deg,#141a2c,#07090F); border:1px solid rgba(255,255,255,.08); }
+  .span2 { grid-column:span 2; grid-row:span 2; }
+  .span4 { grid-column:span 4; grid-row:span 2; }
+  .dock { position:absolute; left:14px; right:14px; bottom:14px; height:78px; border-radius:30px; background:rgba(255,255,255,.18); display:flex; justify-content:space-around; align-items:center; padding:0 10px; }
+  .dock .app { background:rgba(255,255,255,.3); }
+  /* widget */
+  .w { position:relative; overflow:hidden; border-radius:22px; color:#fff;
+    background: radial-gradient(70% 60% at 15% 100%, rgba(120,70,190,.55), transparent 70%), radial-gradient(60% 50% at 100% 80%, rgba(40,90,190,.45), transparent 70%), radial-gradient(50% 40% at 60% 110%, rgba(245,140,60,.35), transparent 70%), linear-gradient(#070a14, #0c1226); }
+  .w .stars { position:absolute; inset:0; }
+  .w .in { position:relative; height:100%; }
+  .lab { font-size:8.5px; font-weight:500; letter-spacing:.45em; text-transform:uppercase; color:var(--label); }
+  .num { font-weight:200; color:var(--cream); text-shadow:0 0 18px rgba(245,176,65,.3); font-variant-numeric:tabular-nums; letter-spacing:.01em; line-height:1; }
+  .sub { font-size:10px; color:var(--sub); white-space:nowrap; }
+  .verse { font-family:'Fraunces',Georgia,serif; font-style:italic; font-weight:300; color:#FFF3D6; line-height:1.35; }
+  .ref { font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+  .mark { position:absolute; }
+  /* lock screen */
+  .lock-date { text-align:center; color:rgba(255,255,255,.85); font-size:15px; font-weight:500; margin-top:30px; }
+  .lock-time { text-align:center; color:#fff; font-size:86px; font-weight:600; line-height:1; letter-spacing:-.02em; }
+  .lock-row { display:flex; justify-content:center; gap:10px; margin-top:12px; }
+  .lw { border-radius:18px; background:rgba(255,255,255,.14); backdrop-filter:blur(10px); color:#fff; }
+  .lw.circle { width:58px; height:58px; border-radius:50%; display:grid; place-items:center; text-align:center; }
+  .lw.rect { width:156px; height:58px; padding:9px 12px; }
+  .inline { text-align:center; color:rgba(255,255,255,.85); font-size:13px; margin-top:8px; }
+  .note { position:absolute; left:0; right:0; bottom:20px; text-align:center; font-size:10.5px; color:rgba(255,255,255,.6); }
+  .bar { position:absolute; left:50%; bottom:8px; width:110px; height:4px; margin-left:-55px; border-radius:3px; background:rgba(255,255,255,.7); }
+  .foot { text-align:center; color:#64748b; font-size:11px; margin-top:26px; }
+  .sizes { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; margin-top:34px; }
+  .sizes .s { text-align:center; font-size:11px; color:var(--sub); }
+  .sizes .s .w { margin-bottom:8px; text-align:left; }
+</style>
+</head>
+<body>
+<h1>aSTARinUS widgets: a mockup</h1>
+<p class="intro">Same look as Home: dark sky, thin gold numbers, the small spaced label. Tapping any widget opens the app on Home. Everything is worked out on the phone, so the widgets work offline.</p>
+
+<div class="row">
+  <div class="col">
+    <h2>iPhone Home Screen</h2>
+    <p class="d">Small: the day number. Medium: day number, age and today's verse.</p>
+    <div class="phone wall-a">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="grid">
+        <div class="span2" id="small1"></div>
+        <div class="app"></div><div class="app"></div>
+        <div class="app"></div><div class="app ours" id="icon1"></div>
+        <div class="span4" id="medium1"></div>
+        <div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div>
+      </div>
+      <div class="dock"><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>iPhone Lock Screen</h2>
+    <p class="d">A line above the time, a round day count and the next milestone.</p>
+    <div class="phone wall-b">
+      <div class="status"><span></span><span>●●● ▮</span></div>
+      <div class="lock-date"><span style="opacity:.9">✦ Day 18,483</span> · Tue 22 Dec</div>
+      <div class="lock-time">9:41</div>
+      <div class="lock-row">
+        <div class="lw circle"><div><div style="font-size:9px;opacity:.75;letter-spacing:.2em">DAY</div><div style="font-size:12px;font-weight:600">18.5k</div></div></div>
+        <div class="lw rect"><div style="font-size:9.5px;opacity:.75">✦ Next milestone</div><div style="font-size:12.5px;font-weight:600;margin-top:2px">19,000 days</div><div style="font-size:10px;opacity:.75">in 517 days</div></div>
+      </div>
+      <div class="note">Lock Screen widgets take the system's own colours.</div>
+      <div class="bar"></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>Android Home Screen</h2>
+    <p class="d">One widget that can be resized: wide shows the verse, small shows the day.</p>
+    <div class="phone wall-c">
+      <div class="status"><span>9:41</span><span>▾ ▮</span></div>
+      <div style="padding:22px 18px 0" id="android1"></div>
+      <div class="grid" style="padding-top:22px">
+        <div class="app round"></div><div class="app round"></div><div class="app round"></div><div class="app round ours" id="icon2"></div>
+        <div class="span2" id="small2"></div>
+        <div class="app round"></div><div class="app round"></div>
+        <div class="app round"></div><div class="app round"></div>
+      </div>
+      <div class="dock" style="background:rgba(255,255,255,.12)"><div class="app round"></div><div class="app round"></div><div class="app round"></div><div class="app round"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="sizes" id="sizes"></div>
+<p class="foot">Mockup only. Nothing in the app has changed.</p>
+
+<script>
+const STAR = (s, c = "#F5B041") => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 1.5l2.4 7.6 7.6 2.9-7.6 2.9L12 22.5l-2.4-7.6L2 12l7.6-2.9z" fill="${c}"/></svg>`;
+function stars(w, h, seed, n) {
+  let s = seed, o = "";
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < n; i++) o += `<circle cx="${(r()*w).toFixed(1)}" cy="${(r()*h).toFixed(1)}" r="${(r()*0.8+0.2).toFixed(2)}" fill="#fff" opacity="${(r()*0.6+0.2).toFixed(2)}"/>`;
+  return `<svg class="stars" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${o}</svg>`;
+}
+const small = (w, h, seed) => `<div class="w" style="width:${w}px;height:${h}px">${stars(w, h, seed, 26)}
+  <div class="in" style="padding:14px 14px">
+    <div class="mark" style="top:12px;right:12px">${STAR(13)}</div>
+    <div class="lab">Day</div>
+    <div class="num" style="font-size:${Math.round(w*0.24)}px;margin-top:${Math.round(h*0.18)}px">18,483</div>
+    <div class="sub" style="margin-top:6px">50 years, 221 days</div>
+  </div></div>`;
+const medium = (w, h, seed) => `<div class="w" style="width:${w}px;height:${h}px">${stars(w, h, seed, 40)}
+  <div class="in" style="display:flex;padding:14px 16px;gap:14px">
+    <div style="flex:0 0 42%;border-right:1px solid rgba(255,255,255,.08);padding-right:10px">
+      <div class="lab">Day</div>
+      <div class="num" style="font-size:30px;margin-top:22px">18,483</div>
+      <div class="sub" style="margin-top:6px;font-size:9px">50 yrs, 221 days</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+      <div class="ref" style="margin-bottom:6px">${STAR(9)}&nbsp; Psalm 116:12</div>
+      <div class="verse" style="font-size:12.5px">“What shall I render unto the LORD for all his benefits toward me?”</div>
+    </div>
+  </div></div>`;
+const icon = () => `<div style="transform:scale(1.3)">${STAR(22, "#F3E3BC")}</div>`;
+
+document.getElementById("small1").innerHTML = small(124, 124, 3);
+document.getElementById("medium1").innerHTML = medium(258, 124, 7);
+document.getElementById("icon1").innerHTML = icon();
+document.getElementById("icon2").innerHTML = icon();
+document.getElementById("android1").innerHTML = medium(252, 120, 11).replace('border-radius:22px', '');
+document.getElementById("small2").innerHTML = small(124, 124, 13);
+
+document.getElementById("sizes").innerHTML =
+  `<div class="s">${small(150, 150, 21)}Small</div>` +
+  `<div class="s">${medium(320, 150, 23)}Medium</div>` +
+  `<div class="s"><div class="w" style="width:320px;height:150px">${stars(320,150,29,40)}<div class="in" style="padding:16px 18px">
+     <div class="mark" style="top:14px;right:16px">${STAR(13)}</div>
+     <div class="lab">Coming up</div>
+     <div style="font-size:15px;color:#FFF3D6;margin-top:16px">Nineteen Thousand Days of Grace</div>
+     <div class="num" style="font-size:30px;margin-top:8px">517 <span style="font-size:13px;color:var(--sub)">days to go</span></div>
+     <div class="sub" style="margin-top:6px">Our wedding anniversary · in 6 months</div>
+   </div></div>Medium, next milestone (an option)</div>`;
+</script>
+</body>
+</html>

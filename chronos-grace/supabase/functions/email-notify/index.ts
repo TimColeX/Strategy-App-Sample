@@ -201,7 +201,40 @@ function compose(d: Due): { subject: string; html: string } {
   };
 }
 
+/** Next Sunday, 9:00 UTC: when the Sunday letter goes out. */
+function nextSunday(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 9));
+  d.setUTCDate(d.getUTCDate() + ((7 - d.getUTCDay()) % 7 || 7));
+  return d;
+}
+
+/**
+ * A test send, off unless EMAIL_TEST_SECRET is set (set it, send, then unset it).
+ * Sends one email of `kind` to `to`, using that person's real details for next Sunday when they have an account,
+ * else sample details. Nothing is logged, so the real send still goes out.
+ */
+async function testSend(req: Request, key: string): Promise<Response> {
+  const { to, kind = "weekly" } = await req.json().catch(() => ({}));
+  if (typeof to !== "string" || !to.includes("@")) return new Response("to required", { status: 400 });
+  const { data: due } = await db.rpc("email_due", { p_now: nextSunday().toISOString() });
+  const mine = ((due ?? []) as Due[]).find((d) => d.kind === kind && d.email.toLowerCase() === to.toLowerCase());
+  const d: Due = mine ?? { user_id: "", email: to, name: "Friend", kind, key: "test", data: { today_n: 18483, date: nextSunday().toISOString().slice(0, 10), unsubscribe: "test" } };
+  const { subject, html } = compose(d);
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM, to: [to], subject: `[Test] ${subject}`, html }),
+  });
+  return Response.json({ ok: res.ok, status: res.status, real_details: !!mine, error: res.ok ? undefined : (await res.text()).slice(0, 300) });
+}
+
 Deno.serve(async (req) => {
+  const test = Deno.env.get("EMAIL_TEST_SECRET");
+  if (test && test.length >= 24 && req.headers.get("x-test-secret") === test) {
+    const key = Deno.env.get("RESEND_API_KEY");
+    if (!key || !FROM) return Response.json({ skipped: "email not configured" });
+    return testSend(req, key);
+  }
   const secret = Deno.env.get("CRON_SECRET");
   if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
   const key = Deno.env.get("RESEND_API_KEY");

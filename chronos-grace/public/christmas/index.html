@@ -152,7 +152,9 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
   // A message: plain words only, no web links, at most 120 letters.
   var LINKISH = /(https?:\/\/|www\.)\S*|\b[\w-]+(\.[\w-]+)*\.(com|net|org|info|biz|io|co|uk|ng|gh|ke|za|us|ca|app|me|ly|xyz|link|site|online|shop|tk|ru|cn)\b\S*/gi;
   var cleanMsg = function(s){ return (s || "").replace(/<[^>]*>?/g, " ").replace(/[<>{}\[\]\\\u0000-\u001f]/g, " ").replace(LINKISH, "").replace(/\s+/g, " ").trim().slice(0, 120); };
-  var from = clean(params.get("from")), note = cleanMsg(params.get("msg"));
+  // The message rides after "#" (link previews fetch only the part before it, so the address they ask for stays short).
+  var hashMsg = function(){ var h = location.hash.replace(/^#/, ""); if (h.slice(0, 2) !== "m=") return ""; try { return decodeURIComponent(h.slice(2).replace(/\+/g, " ")); } catch (e) { return ""; } };
+  var from = clean(params.get("from")), note = cleanMsg(hashMsg() || params.get("msg"));
   if (from) document.getElementById("who").textContent = from + " sent you a Christmas card";
   if (params.has("og")) document.body.classList.add("og");
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -329,8 +331,8 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
   var input = document.getElementById("name"), msgIn = document.getElementById("msg"), count = document.getElementById("count");
   try { input.value = localStorage.getItem("astarinus:greeting-name") || ""; } catch (e) {}
   var link = function(){ var n = clean(input.value), m = cleanMsg(msgIn.value), q = [];
-    if (n) q.push("from=" + encodeURIComponent(n)); if (m) q.push("msg=" + encodeURIComponent(m));
-    return "https://astarinus.com/christmas/" + (q.length ? "?" + q.join("&") : ""); };
+    var enc = function(x){ return encodeURIComponent(x.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')).replace(/%20/g, "+").replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/%3F/g, "?").replace(/%2F/g, "/").replace(/%40/g, "@"); };
+    return "https://astarinus.com/christmas/" + (n ? "?from=" + enc(n) : "") + (m ? "#m=" + enc(m) : ""); };
   var message = function(){ var n = clean(input.value); return (n ? n + " sent you a Christmas card 🌟" : "A Christmas card for you 🌟") + "\n" + link(); };
   input.addEventListener("input", function(){ try { localStorage.setItem("astarinus:greeting-name", clean(input.value)); } catch (e) {} });
   msgIn.addEventListener("input", function(){

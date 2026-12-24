@@ -60,9 +60,18 @@ body.sending .scrim{opacity:1;pointer-events:auto}body.sending .sheet{transform:
 .sheet ::placeholder{color:rgba(148,163,184,.7)}
 .count{text-align:right;font:400 11px 'DM Sans';color:#64748b;margin-top:4px}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;border-radius:25px;border:0;margin-top:10px;font:600 15px 'DM Sans';cursor:pointer;background:var(--gold);color:#07090F}
+/* Preview: the sender sees their own card on the page before sending it. */
+.pv-tag{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 16px);left:14px;height:30px;padding:0 12px;border-radius:15px;display:flex;align-items:center;background:rgba(245,176,65,.16);border:1px solid rgba(245,176,65,.5);color:var(--gold);font:600 11px 'DM Sans';letter-spacing:.16em;opacity:0;pointer-events:none;transition:opacity .3s}
+.pv-bar{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:34rem;margin:0 auto;background:#141a28;border-radius:22px 22px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -14px 34px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);text-align:center}
+.pv-bar p{font:400 12.5px 'DM Sans';color:var(--sub)}
+.pv-row{display:flex;gap:10px;margin-top:10px}
+.pv-row button{flex:1;height:48px;border-radius:24px;font:600 15px 'DM Sans';cursor:pointer}
+.pv-edit{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--cream)}
+.pv-send{background:var(--gold);border:0;color:#07090F}
+body.previewing .pv-tag{opacity:1}body.previewing .pv-bar{transform:none}body.previewing .foot,body.previewing .who-wrote{display:none}body.previewing .paper{padding-bottom:calc(env(safe-area-inset-bottom) + 124px)}
 .later{background:none;border:0;color:var(--sub);font:400 13px 'DM Sans';margin-top:10px;padding:6px 14px;cursor:pointer}
 .app{display:block;margin-top:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);font:500 13px 'DM Sans';color:var(--gold);text-decoration:none}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,26,40,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .3s;z-index:5;pointer-events:none}
 .toast.on{opacity:1}
 body.og main,body.og .cover{display:none}
 main{transition:opacity 1.4s ease .6s}
@@ -118,9 +127,14 @@ body.open .mute{opacity:1;pointer-events:auto}
   <label for="msg" style="position:absolute;left:-9999px">A message (optional)</label>
   <textarea id="msg" maxlength="120" placeholder="Add a message (optional)"></textarea>
   <div class="count" id="count">120 letters</div>
-  <button class="btn" id="send" type="button">Send this card</button>
+  <button class="btn" id="send" type="button">Preview my card</button>
   <button class="later" id="later" type="button">Not now</button>
   <a class="app" href="/">See every day of your life as a star ✦</a>
+</div>
+<div class="pv-tag" aria-hidden="true">PREVIEW</div>
+<div class="pv-bar" id="pvbar" role="region" aria-label="Preview of your card">
+  <p>This is how your card will look</p>
+  <div class="pv-row"><button class="pv-edit" id="pvedit" type="button">Edit</button><button class="pv-send" id="pvsend" type="button">Send</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -131,11 +145,16 @@ body.open .mute{opacity:1;pointer-events:auto}
   var LINKISH = /(https?:\/\/|www\.)\S*|\b[\w-]+(\.[\w-]+)*\.(com|net|org|info|biz|io|co|uk|ng|gh|ke|za|us|ca|app|me|ly|xyz|link|site|online|shop|tk|ru|cn)\b\S*/gi;
   var cleanMsg = function(s){ return (s || "").replace(/<[^>]*>?/g, " ").replace(/[<>{}\[\]\\\u0000-\u001f]/g, " ").replace(LINKISH, "").replace(/\s+/g, " ").trim().slice(0, 120); };
   var from = clean(params.get("from")), note = cleanMsg(params.get("msg"));
-  if (from) { document.getElementById("sign").innerHTML = "with love,<br>"; document.getElementById("sign").appendChild(document.createTextNode(from)); document.getElementById("who").textContent = from + " sent you a Christmas card"; }
-  if (note) {
-    document.getElementById("note").textContent = note;
-    var wrote = document.getElementById("wrote"); wrote.hidden = false; wrote.textContent = from ? "The message was written by " + from + "." : "The message was written by the sender.";
+  if (from) document.getElementById("who").textContent = from + " sent you a Christmas card";
+  // Writes a card's name and message on the page (the one received, or the sender's draft in preview).
+  function render(name, msg){
+    var sign = document.getElementById("sign"), noteEl = document.getElementById("note"), wroteEl = document.getElementById("wrote");
+    sign.textContent = ""; if (name) { sign.innerHTML = "with love,<br>"; sign.appendChild(document.createTextNode(name)); }
+    noteEl.textContent = msg || "";
+    wroteEl.hidden = !msg; wroteEl.textContent = msg ? (name ? "The message was written by " + name + "." : "The message was written by the sender.") : "";
+    if (window.__fit) window.__fit();
   }
+  render(from, note);
   if (params.has("og")) document.body.classList.add("og");
 
   // The ragged tops of the gold sheet and the page, made fresh for each card.
@@ -171,9 +190,17 @@ body.open .mute{opacity:1;pointer-events:auto}
   document.getElementById("scrim").addEventListener("click", closeSheet);
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheet(); });
   // The phone's own share options, so people pick their app; with none, the greeting is copied.
+  // "Preview my card": the sheet closes and the page shows their card as the other person will see it.
+  function endPreview(){ document.body.classList.remove("previewing"); render(from, note); }
   document.getElementById("send").addEventListener("click", function(){
-    if (navigator.share) { navigator.share({ text: message() }).then(closeSheet, function(){}); return; }
-    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ closeSheet(); toast("Card link copied. Paste it anywhere."); }, function(){ toast(link()); });
+    closeSheet(); document.body.classList.add("previewing");
+    render(clean(input.value), cleanMsg(msgIn.value));
+    setTimeout(function(){ document.getElementById("pvsend").focus({ preventScroll: true }); }, 360);
+  });
+  document.getElementById("pvedit").addEventListener("click", function(){ endPreview(); openSheet(); });
+  document.getElementById("pvsend").addEventListener("click", function(){
+    if (navigator.share) { navigator.share({ text: message() }).then(function(){ endPreview(); toast("Card sent ✦"); }, function(){}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ endPreview(); toast("Card link copied. Paste it anywhere."); }, function(){ toast(link()); });
   });
 
   // The sky: stars, a warm glow low down, the Bethlehem star rising and settling, then gold stars drifting down.
@@ -199,6 +226,7 @@ body.open .mute{opacity:1;pointer-events:auto}
   function aim(){ var S = skyEl.getBoundingClientRect().height, starY = Math.max(64, S * 0.3), starBottom = starY + 34;
     titleEl.style.top = ((starBottom + S - 10) / 2 - titleEl.offsetHeight / 2) + "px";
     target = { y: starY, start: S - 30 }; fit(); }
+  window.__fit = function(){ fit(); };
   function fit(){ var p = document.getElementById("paper"), fs = Math.min(18.5, Math.max(13, innerWidth / 21));
     p.style.setProperty("--fs", fs + "px");
     while (p.scrollHeight > p.clientHeight + 1 && fs > 10.5){ fs -= .5; p.style.setProperty("--fs", fs + "px"); } }

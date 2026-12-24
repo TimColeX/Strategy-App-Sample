@@ -117,6 +117,9 @@ body.og main{display:none}
     g.moveTo(x, y - r * 1.25); g.quadraticCurveTo(x + b, y - b, x + r, y); g.quadraticCurveTo(x + b, y + b, x, y + r * 1.7); g.quadraticCurveTo(x - b, y + b, x - r, y); g.quadraticCurveTo(x - b, y - b, x, y - r * 1.25); g.fill(); g.globalAlpha = 1;
   }
   function neb(x, y, r, c){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  // The star settles in the gap between the wordmark and "Christmas", whatever the screen height.
+  var markEl = document.querySelector(".mark"), kEl = document.querySelector(".k");
+  function starY(){ var a = markEl.getBoundingClientRect().bottom, b = kEl.getBoundingClientRect().top; return a + (b - a) * 0.42; }
   var t0 = performance.now();
   function frame(now){
     var t = reduce ? 10 : (now - t0) / 1000;
@@ -125,7 +128,7 @@ body.og main{display:none}
     neb(W * .15, H * .55, W * .8, "rgba(110,60,180,.28)"); neb(W * .9, H * .45, W * .7, "rgba(40,80,180,.25)"); neb(W * .5, H * 1.02, W * .95, "rgba(225,125,60,.38)");
     for (var i = 0; i < stars.length; i++){ var s = stars[i]; g.fillStyle = "rgba(255,255,255," + s.o * (.75 + .25 * Math.sin(t * 1.6 + s.p)) + ")"; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
     // the star's path: from the horizon on the right, up in an arc, settling above the words
-    var tx = W / 2, ty = Math.min(H * .2, 190) + 40, p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
+    var tx = W / 2, ty = starY(), p = ease(Math.min(1, Math.max(0, (t - .5) / 3.4)));
     var sx = W * .95 + (tx - W * .95) * p, sy = H * .9 + (ty - H * .9) * p - Math.sin(Math.PI * p) * H * .14;
     for (var k = 1; k < 16 && p < 1; k++){ var q = ease(Math.min(1, Math.max(0, (t - .5 - k * .045) / 3.4))); if (q <= 0) continue;
       var qx = W * .95 + (tx - W * .95) * q, qy = H * .9 + (ty - H * .9) * q - Math.sin(Math.PI * q) * H * .14; g.fillStyle = "rgba(255,226,160," + .35 * (1 - k / 16) + ")"; g.beginPath(); g.arc(qx, qy, 3 * (1 - k / 16) + .4, 0, 7); g.fill(); }

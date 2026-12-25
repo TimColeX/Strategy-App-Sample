@@ -1,0 +1,146 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- New Year card mockups. ?d=1 Midnight envelope, ?d=2 The first star of the year, ?d=3 Dawn.
+     window.draw(t) draws the opening at t seconds (the tap is at about 1.4 s). -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Homemade+Apple&display=swap" rel="stylesheet">
+<style>*{margin:0}body{background:#000}canvas{display:block;width:304px;height:638px}</style></head><body>
+<canvas id="c" width="608" height="1276"></canvas>
+<script>
+const W=304,H=638,mid=W/2,D=+(new URLSearchParams(location.search).get('d')||1);
+let seed=3;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const clamp=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2,eo=x=>1-Math.pow(1-x,3),lerp=(a,b,k)=>a+(b-a)*k;
+const CARDS={
+  1:{verse:'“Behold, I will do a new thing; now it shall spring forth; shall ye not know it?”',ref:'ISAIAH 43:19 · KJV',note:'Wishing you and the family a blessed and fruitful 2027! ✨',line:'rgba(200,150,60,.85)'},
+  2:{verse:'“So teach us to number our days, that we may apply our hearts unto wisdom.”',ref:'PSALM 90:12 · KJV',note:'May every day of 2027 shine for you. Happy New Year! ✨',line:'rgba(200,150,60,.85)'},
+  3:{verse:'“His compassions fail not. They are new every morning: great is thy faithfulness.”',ref:'LAMENTATIONS 3:22–23 · KJV',note:'May His mercies meet you every morning this year. ✨',line:'rgba(214,120,96,.8)'},
+};
+const CC=CARDS[D];
+function wrapT(g,t,w){const out=[];let l='';for(const x of t.split(' ')){const s=l?l+' '+x:x;if(g.measureText(s).width>w&&l){out.push(l);l=x}else l=s}out.push(l);return out}
+function starShape(g,x,y,R,col){const b=R*.16;g.fillStyle=col;g.beginPath();g.moveTo(x,y-R*1.25);g.quadraticCurveTo(x+b,y-b,x+R,y);g.quadraticCurveTo(x+b,y+b,x,y+R*1.6);g.quadraticCurveTo(x-b,y+b,x-R,y);g.quadraticCurveTo(x-b,y-b,x,y-R*1.25);g.fill()}
+function glowStar(g,x,y,R,o=1){const gl=g.createRadialGradient(x,y,0,x,y,R*3.6);gl.addColorStop(0,`rgba(255,230,170,${.6*o})`);gl.addColorStop(.35,`rgba(255,210,140,${.18*o})`);gl.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=gl;g.beginPath();g.arc(x,y,R*3.6,0,7);g.fill();g.globalAlpha=o;starShape(g,x,y,R,'#FFF6DE');g.globalAlpha=1}
+function grain(g,x,y,w,h,n=2200){for(let i=0;i<n;i++){g.fillStyle=`rgba(90,64,32,${r()*.06})`;g.fillRect(x+r()*w,y+r()*h,1,1)}}
+function deckle(x,y,w,h,amp){const p=[];const side=(x0,y0,x1,y1)=>{const n=Math.round(Math.hypot(x1-x0,y1-y0)/2.4);for(let i=0;i<n;i++){const t=i/n,nx=-(y1-y0),ny=x1-x0,l=Math.hypot(nx,ny),o=(r()-.5)*amp;p.push([x0+(x1-x0)*t+nx/l*o,y0+(y1-y0)*t+ny/l*o])}};side(x,y,x+w,y);side(x+w,y,x+w,y+h);side(x+w,y+h,x,y+h);side(x,y+h,x,y);return p}
+function paper(g,w,h,line){const p=deckle(0,0,w,h,2.3);const path=()=>{g.beginPath();p.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath()};
+  g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=20;g.shadowOffsetY=8;path();g.fillStyle='#f8f1e2';g.fill();g.restore();
+  path();g.fillStyle='#faf4e6';g.fill();g.save();path();g.clip();grain(g,0,0,w,h,2600);const v=g.createRadialGradient(w/2,h/2,40,w/2,h/2,h*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(90,64,32,.13)');g.fillStyle=v;g.fillRect(0,0,w,h);g.restore();
+  g.strokeStyle=line;g.lineWidth=.9;g.strokeRect(9,9,w-18,h-18)}
+function cardFace(g,w,h){paper(g,w,h,CC.line);let y=62,fs=13.2;g.textAlign='center';g.fillStyle='#7a5a32';g.font=`italic 300 ${fs}px Fraunces`;
+  let vw=w-46;const n0=wrapT(g,CC.verse,vw).length;while(vw>120&&wrapT(g,CC.verse,vw-4).length===n0)vw-=4;for(const l of wrapT(g,CC.verse,vw)){g.fillText(l,w/2,y);y+=fs*1.5}
+  g.fillStyle=D===3?'#b0583f':'#a8742a';g.font=`600 ${fs*.62}px 'DM Sans'`;g.letterSpacing='2px';g.fillText(CC.ref,w/2,y+2);g.letterSpacing='0px';y+=fs*.62+30;
+  g.fillStyle='#2a1d12';g.font="12px 'Homemade Apple'";for(const l of wrapT(g,CC.note,w-42)){g.fillText(l,w/2,y);y+=24}
+  g.textAlign='right';g.font="12.3px 'Homemade Apple'";g.fillText('with love,',w-24,y+8);g.fillText('Rotimi',w-24,y+31);
+  g.textAlign='center';g.fillStyle='rgba(46,34,24,.5)';g.font="500 7.5px 'DM Sans'";g.letterSpacing='2.5px';g.fillText('aSTARinUS',w/2,h-22);g.letterSpacing='0px'}
+function nightSky(g,k=0){ // k: 0 night → 1 dawn
+  const bg=g.createLinearGradient(0,0,0,H);
+  const mix=(a,b)=>`rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],k))).join(',')})`;
+  bg.addColorStop(0,mix([6,8,15],[34,46,98]));bg.addColorStop(.55,mix([12,17,40],[150,96,140]));bg.addColorStop(.8,mix([22,16,46],[240,150,110]));bg.addColorStop(1,mix([25,16,48],[255,196,130]));
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const neb=(x,y,R,c)=>{const q=g.createRadialGradient(x,y,0,x,y,R);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,W,H)};
+  neb(30,260,240,`rgba(110,60,180,${.28*(1-k)})`);neb(280,200,220,`rgba(40,80,180,${.24*(1-k)})`);neb(150,H,300,`rgba(225,125,60,${.35+.3*k})`);
+  let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<170;i++){g.fillStyle=`rgba(255,255,255,${(.2+rr()*.6)*(1-k*.9)})`;const z=rr()*1.1+.3;g.fillRect(rr()*W,rr()*H,z,z)}}
+function hills(g,col,top=H-112){g.fillStyle=col;g.beginPath();g.moveTo(0,H);g.lineTo(0,top+22);g.bezierCurveTo(60,top-6,110,top+4,160,top+18);g.bezierCurveTo(210,top+30,250,top-4,W,top+12);g.lineTo(W,H);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.moveTo(0,H);g.lineTo(0,top+64);g.bezierCurveTo(90,top+40,170,top+70,W,top+46);g.lineTo(W,H);g.closePath();g.fill()}
+function flakes(g,t,col='#F5B041'){if(t<=0)return;let s2=99;const rr=()=>(s2=(s2*16807)%2147483647)/2147483647;
+  for(let i=0;i<34;i++){const x0=rr()*W,v=24+rr()*34,ph=rr()*6,f=2.2+rr()*2.8,o=.35+rr()*.5,y0=-rr()*160,sp=(rr()-.5)*2;const y=y0+t*v;if(y>H||y<-10)continue;
+    g.save();g.translate(x0+Math.sin(t*.8+ph)*10,y);g.rotate(t*sp+ph);g.globalAlpha=o*Math.min(1,t);g.fillStyle=col;g.beginPath();for(let n=0;n<10;n++){const a=-Math.PI/2+n*Math.PI/5,q=n%2?f*.45:f;g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}g.fill();g.restore()}}
+function burst(g,t,x,y,n,seedB,cols,speed=95){if(t<=0||t>2.6)return;let s=seedB;const rr=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<n;i++){const a=rr()*Math.PI*2,v=speed*(.55+rr()*.5),col=cols[i%cols.length];const k=1-Math.exp(-t*2.2);const px=x+Math.cos(a)*v*k,py=y+Math.sin(a)*v*k+18*t*t;
+    const o=clamp(1-t/2.6)*(.7+.3*Math.sin(t*20+i));for(let j=0;j<4;j++){const kk=1-Math.exp(-(t-j*.04)*2.2);if(kk<0)continue;g.fillStyle=col;g.globalAlpha=o*(1-j/4)*.9;g.beginPath();g.arc(x+Math.cos(a)*v*kk,y+Math.sin(a)*v*kk+18*(t-j*.04)**2,1.6-j*.3,0,7);g.fill()}
+    g.globalAlpha=o;g.fillStyle='#fff8e6';g.beginPath();g.arc(px,py,1.1,0,7);g.fill()}g.globalAlpha=1}
+function button(g,y,col='#F5B041',fg='#07090F'){const w=148,h=34,x=mid-w/2;g.save();g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=12;g.shadowOffsetY=4;g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,17);g.fill();g.restore();g.fillStyle=fg;g.font="500 12px 'DM Sans'";g.textAlign='center';g.fillText('✦ Make your own card',mid,y+21.5)}
+function coverText(g,a,lines,hint,hy){if(a<=0)return;g.globalAlpha=a;g.textAlign='center';g.fillStyle='#FFF3D6';g.font="italic 300 21px Fraunces";lines.forEach((l,i)=>g.fillText(l,mid,lines.y+i*28));
+  g.fillStyle='#F5B041';g.font="600 11px 'DM Sans'";g.letterSpacing='4px';g.globalAlpha=a*(.6+.4*Math.sin(T*3));g.fillText(hint,mid+2,hy);g.letterSpacing='0px';
+  g.globalAlpha=a;g.fillStyle='#94a3b8';g.font="12px 'DM Sans'";g.fillText('Best with sound on',mid,hy+24);g.globalAlpha=1}
+function tapRing(g,t,x,y){const k=seg(t,1.35,1.95);if(k>0&&k<1){g.strokeStyle=`rgba(255,255,255,${.8*(1-k)})`;g.lineWidth=2;g.beginPath();g.arc(x,y,14+40*eo(k),0,7);g.stroke();g.fillStyle=`rgba(255,255,255,${.35*(1-k)})`;g.beginPath();g.arc(x,y,16,0,7);g.fill()}}
+function title(g,a,y,col='#FFF3D6'){if(a<=0)return;g.globalAlpha=a;g.textAlign='center';g.fillStyle=col;g.font="300 36px Fraunces";g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=14;g.fillText('Happy New Year',mid,y+6*(1-a));g.shadowBlur=0;g.globalAlpha=1}
+function yearTag(g,a,y,col='#F5B041'){if(a<=0)return;g.globalAlpha=a;g.textAlign='center';g.fillStyle=col;g.font="600 11px 'DM Sans'";g.letterSpacing='7px';g.fillText('2027',mid+3.5,y);g.letterSpacing='0px';g.globalAlpha=1}
+
+const off=(w,h)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d');g.scale(2,2);return [c,g]};
+const CW=256,CH=346;let SKY,CARD,SEAL,OUTSIDE,FOLD;
+function liner(g,pts,col,starCol){g.save();g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=col;g.fill();g.clip();
+  for(let y=0;y<H;y+=16)for(let x=(y/16%2)*9;x<W;x+=18){g.save();g.translate(x,y);g.fillStyle=starCol;g.beginPath();for(let n=0;n<10;n++){const a=-Math.PI/2+n*Math.PI/5,q=n%2?1.6:3.6;g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}g.fill();g.restore()}g.restore()}
+function silverSeal(g,sx,sy,R=17){g.save();g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=8;g.shadowOffsetY=3;g.fillStyle='#aab2c2';g.beginPath();
+  for(let i=0;i<=44;i++){const a=i/44*Math.PI*2,q=R*1.28+Math.sin(a*7)*1.4+(r()-.5)*1.1;g.lineTo(sx+Math.cos(a)*q,sy+Math.sin(a)*q)}g.fill();g.restore();
+  const sg=g.createRadialGradient(sx-6,sy-6,2,sx,sy,R*1.1);sg.addColorStop(0,'#f4f6fa');sg.addColorStop(1,'#8a93a6');g.fillStyle=sg;g.beginPath();g.arc(sx,sy,R,0,7);g.fill();
+  g.strokeStyle='rgba(60,70,96,.45)';g.lineWidth=1;g.beginPath();g.arc(sx,sy,R*.8,0,7);g.stroke();
+  g.fillStyle='#3c4660';g.font="600 9.5px 'DM Sans'";g.textAlign='center';g.letterSpacing='.5px';g.fillText('2027',sx+.3,sy+3.5);g.letterSpacing='0px';starShape(g,sx,sy-8.5,2.4,'#3c4660')}
+function prep(){
+  seed=13;{const [c,g]=off(W,H);nightSky(g,0);SKY=c}
+  FOLD=off(W,H);
+  seed=21;{const [c,g]=off(CW+60,CH+60);g.translate(30,30);cardFace(g,CW,CH);CARD=c}
+  seed=5;{const [c,g]=off(60,60);silverSeal(g,30,30,17);SEAL=c}
+  seed=8;{const [c,g]=off(CW+60,CH/2+60);g.translate(30,30);paper(g,CW,CH/2,CC.line);g.fillStyle='#b0583f';g.textAlign='center';g.font="300 30px Fraunces";g.fillText('2027',CW/2,CH/4+4);
+    g.font="600 7.5px 'DM Sans'";g.letterSpacing='3px';g.fillText('A NEW YEAR CARD',CW/2+1.5,CH/4+26);g.letterSpacing='0px';starShape(g,CW/2,CH/4-34,6,'#d9a84a');OUTSIDE=c}
+}
+
+// 1 · Midnight envelope: navy envelope, silver 2027 seal; the card rises, then 3, 2, 1 and a burst of gold.
+const EC={body:'#121a36',flapOut:'#24325e',flapIn:'#1a2548',front:'#1f2b55',shade:'#18214a',lining:'#c9ced8',stars:'rgba(255,255,255,.7)',edge:'rgba(205,214,235,.55)'};
+function d1(g,t){
+  g.drawImage(SKY,0,0,W,H);
+  const open=seg(t,2.3,3.1),move=ease(seg(t,3.0,4.8));
+  g.fillStyle=`rgba(7,9,15,${.3*(1-move)})`;g.fillRect(0,0,W,H);
+  const ex=lerp(26,8,move),ew=lerp(W-52,W-16,move),ey=lerp(232,H-160,move),eh=lerp(176,168,move);
+  const lines=['Rotimi sent you a','New Year card'];lines.y=150;coverText(g,1-seg(t,1.7,2.3),lines,'TAP THE SEAL TO OPEN',ey+eh+56);
+  g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=24;g.shadowOffsetY=10;g.fillStyle=EC.body;g.beginPath();g.roundRect(ex,ey,ew,eh,6);g.fill();g.restore();
+  const apexClosed=ey+eh*.58,apex=lerp(apexClosed,ey-eh*.55,ease(open)),flapUp=apex<ey;
+  if(flapUp){g.fillStyle=EC.flapIn;g.beginPath();g.moveTo(ex,ey);g.lineTo(mid,apex);g.lineTo(ex+ew,ey);g.fill();liner(g,[[ex+7,ey-1],[mid,apex+10*(ey-apex)/(eh*.55)],[ex+ew-7,ey-1]],EC.lining,EC.stars)}
+  if(flapUp){const cw=lerp(ew-34,CW,move),k=cw/CW,cy=lerp(ey+18,196,ease(seg(t,3.0,4.9)));g.save();g.beginPath();g.rect(0,0,W,ey+eh-2);g.clip();g.drawImage(CARD,mid-cw/2-30*k,cy-30*k,(CW+60)*k,(CH+60)*k);g.restore()}
+  g.save();g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=14;g.shadowOffsetY=-3;g.fillStyle=EC.front;g.beginPath();g.moveTo(ex,ey+eh*.1);g.lineTo(mid,ey+eh*.5);g.lineTo(ex+ew,ey+eh*.1);g.lineTo(ex+ew,ey+eh);g.lineTo(ex,ey+eh);g.closePath();g.fill();g.restore();
+  g.fillStyle=EC.shade;g.beginPath();g.moveTo(ex,ey+eh);g.lineTo(mid,ey+eh*.5);g.lineTo(ex+ew,ey+eh);g.closePath();g.fill();
+  g.strokeStyle=EC.edge;g.lineWidth=1;g.beginPath();g.moveTo(ex,ey+eh*.1);g.lineTo(mid,ey+eh*.5);g.lineTo(ex+ew,ey+eh*.1);g.stroke();
+  if(!flapUp){g.save();g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=8;g.shadowOffsetY=3;g.fillStyle=EC.flapOut;g.beginPath();g.moveTo(ex,ey);g.lineTo(mid,apex);g.lineTo(ex+ew,ey);g.fill();g.restore();g.strokeStyle=EC.edge;g.beginPath();g.moveTo(ex,ey);g.lineTo(mid,apex);g.lineTo(ex+ew,ey);g.stroke()}
+  const sx=mid,sy=apexClosed;
+  if(t<2.9){const crack=seg(t,1.75,2.9);
+    if(crack===0){const gl=g.createRadialGradient(sx,sy,0,sx,sy,64);gl.addColorStop(0,`rgba(215,225,255,${.22+.12*Math.sin(t*3)})`);gl.addColorStop(1,'rgba(215,225,255,0)');g.fillStyle=gl;g.fillRect(0,0,W,H);const pul=1+.04*Math.sin(t*3);g.drawImage(SEAL,sx-34.5*pul,sy-34.5*pul,69*pul,69*pul)}
+    else for(const side of [-1,1]){g.save();g.globalAlpha=1-seg(t,2.3,2.9);g.translate(sx+side*(4+crack*26),sy+crack*crack*120);g.rotate(side*crack*.9);g.beginPath();side<0?g.rect(-40,-40,39,80):g.rect(1,-40,40,80);g.clip();g.drawImage(SEAL,-34.5,-34.5,69,69);g.restore()}}
+  tapRing(g,t,sx,sy);
+  // 3, 2, 1
+  [3,2,1].forEach((n,i)=>{const a=t-(5.0+i);if(a<0||a>1)return;const k=eo(clamp(a/.35));g.globalAlpha=Math.min(k,1-seg(a,.7,1));g.textAlign='center';g.fillStyle='#FFF3D6';g.font=`300 ${lerp(84,62,k)}px Fraunces`;g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=16;g.fillText(n,mid,128);g.shadowBlur=0;g.globalAlpha=1});
+  // midnight: the burst, then the words
+  const b=t-8.0;burst(g,b,mid,96,110,7,['#F5B041','#ffd98a','#fff1cf'],130);burst(g,b-.35,60,74,60,19,['#c9d4ff','#F5B041'],85);burst(g,b-.6,246,80,60,31,['#F5B041','#e7c3ff'],85);burst(g,b-1.0,110,50,45,43,['#ffd98a','#fff1cf'],70);
+  if(b>0&&b<.5){g.fillStyle=`rgba(255,236,190,${.22*(1-b/.5)})`;g.fillRect(0,0,W,H)}
+  yearTag(g,seg(t,8.3,9.1),118);title(g,seg(t,8.3,9.3),162);flakes(g,t-8.4);
+  const bA=seg(t,10.2,10.9);if(bA>0){g.globalAlpha=bA;button(g,H-50+8*(1-bA));g.globalAlpha=1}
+}
+// 2 · The first star of the year: no envelope; the tap lights one new star over the hills, then the card rises.
+function d2(g,t){
+  g.drawImage(SKY,0,0,W,H);
+  const lines=['Rotimi sent you a','New Year card'];lines.y=236;coverText(g,1-seg(t,1.6,2.2),lines,'TAP TO LIGHT THE FIRST STAR',380);
+  tapRing(g,t,mid,330);
+  // little stars appearing one by one, a day at a time
+  if(t>3.3){let s=41;const rr=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<60;i++){const x=rr()*W,y=20+rr()*170,at=3.3+i*.05;const a=seg(t,at,at+.4);if(a<=0)continue;g.globalAlpha=a*(.55+.3*Math.sin(t*2+i));starShape(g,x,y,1.7,'#ffe9b8');g.globalAlpha=1}}
+  // the spark rising from the hills to the top, becoming the star
+  const p=ease(seg(t,1.8,3.3)),tx=mid,ty=78,y0=H-118;
+  if(t>1.8){const pos=q=>[tx+Math.sin(q*Math.PI)*22,lerp(y0,ty,q)];
+    if(p<1)for(let k=1;k<18;k++){const q=ease(seg(t-k*.035,1.8,3.3));if(q<=0)continue;const [qx,qy]=pos(q);g.fillStyle=`rgba(255,226,160,${.45*(1-k/18)})`;g.beginPath();g.arc(qx,qy,2.4*(1-k/18)+.4,0,7);g.fill()}
+    const [x,y]=pos(p);glowStar(g,x,y,p<1?lerp(3,9,p):16+1.2*Math.sin(t*2));
+    const land=t-3.3;if(land>0&&land<1.6){const b=land/1.6;g.strokeStyle=`rgba(255,213,138,${.75*(1-b)})`;g.lineWidth=2;g.beginPath();g.arc(tx,ty,10+80*eo(b),0,7);g.stroke()}}
+  yearTag(g,seg(t,3.6,4.4),124);title(g,seg(t,3.6,4.6),164);
+  // the card rises from behind the hills
+  const c=ease(seg(t,4.2,6.0));if(c>0){seed=21;g.drawImage(CARD,mid-CW/2-30,lerp(H+20,196,c)-30,CW+60,CH+60)}
+  hills(g,'#0b0d1c');
+  const glow=g.createLinearGradient(0,H-130,0,H-100);glow.addColorStop(0,'rgba(245,176,65,0)');glow.addColorStop(1,'rgba(245,176,65,.12)');g.fillStyle=glow;g.fillRect(0,H-130,W,30);
+  const bA=seg(t,6.6,7.3);if(bA>0){g.globalAlpha=bA;button(g,H-52+8*(1-bA));g.globalAlpha=1}
+}
+// 3 · Dawn: the tap turns night to sunrise; a folded card opens.
+function d3(g,t){
+  const k=ease(seg(t,1.7,5.2));nightSky(g,k);
+  // the sun rising behind the hills
+  if(k>0){const sy=lerp(H-60,H-150,k),gl=g.createRadialGradient(mid,sy,0,mid,sy,200);gl.addColorStop(0,`rgba(255,220,150,${.75*k})`);gl.addColorStop(.18,`rgba(255,190,120,${.4*k})`);gl.addColorStop(1,'rgba(255,170,110,0)');g.fillStyle=gl;g.fillRect(0,0,W,H);
+    g.fillStyle=`rgba(255,236,190,${k})`;g.beginPath();g.arc(mid,sy,26,0,7);g.fill()}
+  hills(g,`rgb(${Math.round(lerp(11,64,k))},${Math.round(lerp(13,34,k))},${Math.round(lerp(28,62,k))})`);
+  const lines=['Rotimi sent you a','New Year card'];lines.y=236;coverText(g,1-seg(t,1.6,2.2),lines,'TAP TO WELCOME THE DAWN',380);
+  tapRing(g,t,mid,330);
+  // the folded card: first its outside (2027), then it opens downwards
+  const top=196,hinge=top+CH/2,x0=mid-CW/2-30;const a=seg(t,3.0,3.6),f=ease(seg(t,3.8,5.0));
+  if(a>0){const [fc,fg]=FOLD;fg.setTransform(2,0,0,2,0,0);fg.clearRect(0,0,W,H);const g0=g;g=fg;const s=Math.cos(f*Math.PI);
+    g.drawImage(CARD,0,0,(CW+60)*2,(CH/2+30)*2,x0,top-30,CW+60,CH/2+30);
+    if(s>0){const hh=(CH/2+30)*s;g.drawImage(OUTSIDE,0,0,(CW+60)*2,(CH/2+30)*2,x0,hinge-hh,CW+60,hh)}
+    else{const hh=(CH/2+30)*-s;g.drawImage(CARD,0,(CH/2+30)*2,(CW+60)*2,(CH/2+30)*2,x0,hinge,CW+60,hh)}
+    g=g0;g.globalAlpha=a;g.drawImage(fc,0,lerp(14,0,eo(a)),W,H);g.globalAlpha=1}
+  title(g,seg(t,5.0,6.0),150,'#fff7ea');yearTag(g,seg(t,5.0,5.8),108,'#fff1d0');
+  const bA=seg(t,6.4,7.1);if(bA>0){g.globalAlpha=bA;button(g,H-52+8*(1-bA),'#fff3dc','#3a2230');g.globalAlpha=1}
+}
+let T=0;window.draw=function(t){T=t;const g=document.getElementById('c').getContext('2d');g.setTransform(2,0,0,2,0,0);seed=17;[0,d1,d2,d3][D](g,t)};
+Promise.all(["12px 'Homemade Apple'","italic 300 14px Fraunces","italic 300 21px Fraunces","300 37px Fraunces","500 12px 'DM Sans'","600 11px 'DM Sans'"].map(f=>document.fonts.load(f))).then(()=>{prep();draw(0);document.body.dataset.ready=1});
+</script></body></html>

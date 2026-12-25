@@ -149,6 +149,10 @@ export default function App() {
   /** The star that flies home: today's first chapter sends a gold star into today's star (once a day). */
   const [flight, setFlight] = useState<{ x: number; y: number; christmas?: boolean } | null>(null);
   const [snow, setSnow] = useState(false);
+  // Christmas Day: "Merry Christmas" over the sky as the Bethlehem star lands; whether it has been seen; whether it was replayed.
+  const [xmasWords, setXmasWords] = useState(false);
+  const [xmasSeen, setXmasSeen] = useState(() => christmasSeen(new Date().getFullYear()));
+  const [xmasReplayed, setXmasReplayed] = useState(false);
   const [landedOn, setLandedOn] = useState<string | null>(null);
   const [wordIntro, setWordIntro] = useState(false);
   const [wordCal, setWordCal] = useState(false);
@@ -848,18 +852,32 @@ export default function App() {
     const url = `/christmas/?make=1${first ? `&name=${encodeURIComponent(first)}` : ""}`;
     if (!window.open(url, "_blank")) location.href = url;
   };
-  // Christmas Day: once, on the first quiet moment on Home, the Bethlehem star rises and lands on today's star.
+  // Christmas Day: the Bethlehem star rises from the horizon and lands on today's star. Once by itself, on the first
+  // quiet moment on Home (after 3 seconds, with the app on screen); it counts as seen only once it has landed.
+  // Tapping "Christmas Day" plays it again at any time that day.
+  const playChristmasStar = (manual: boolean) => {
+    if (flight || !christmas) return;
+    if (manual) setXmasReplayed(true);
+    const to = reducedMotion ? null : scene.current?.screenPos(todayIndex);
+    if (to) { setFlight({ ...to, christmas: true }); return; }
+    scene.current?.flare(); if (manual) playChime(); setXmasWords(true); markChristmasSeen(today.y); setXmasSeen(true);
+  };
+  const christmasLanded = () => {
+    scene.current?.flare(); arrive(); setSnow(true); setXmasWords(true);
+    markChristmasSeen(today.y); setXmasSeen(true);
+  };
   useEffect(() => {
-    if (!christmas || christmasSeen(today.y) || !profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe
+    if (!xmasWords) return;
+    const t = setTimeout(() => setXmasWords(false), 3600);
+    return () => clearTimeout(t);
+  }, [xmasWords]);
+  useEffect(() => {
+    if (!christmas || xmasSeen || !profile || tab !== "home" || needsAccount || overlay || justOnboarded || touring || composer || notify || keepSafe
       || daySheet || dayEdit || wordDay || wordCal || flight || flightDue || bibleMoment || newYear || countdownSec || searchOpen || aboutOpen || expanded || found) return;
-    const t = setTimeout(() => {
-      markChristmasSeen(today.y);
-      const to = reducedMotion ? null : scene.current?.screenPos(todayIndex);
-      if (to) setFlight({ ...to, christmas: true }); else scene.current?.flare();
-    }, 1400);
+    const t = setTimeout(() => { if (document.visibilityState === "visible") playChristmasStar(false); }, 3000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [christmas, !!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, !!bibleMoment, newYear, countdownSec, searchOpen, aboutOpen, expanded, !!found]);
+  }, [christmas, xmasSeen, !!profile, tab, needsAccount, overlay, justOnboarded, touring, !!composer, !!notify, keepSafe, !!daySheet, !!dayEdit, wordDay, wordCal, !!flight, flightDue, !!bibleMoment, newYear, countdownSec, searchOpen, aboutOpen, expanded, !!found]);
 
   // The welcome tour starts once, on Home, after the first reveal has settled.
   useEffect(() => {
@@ -1104,7 +1122,10 @@ export default function App() {
                   className="glass-soft grid h-11 w-11 place-items-center rounded-full text-slate-300 transition active:scale-95"><IconHeart width={21} height={21} /></button>
               </div>
               <motion.div ref={dayRef} className="relative pt-1 text-center before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-[160%] before:w-[min(18rem,100%)] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[radial-gradient(closest-side,rgba(7,9,15,0.6),transparent)]">
-                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">{found ? "Day" : christmas && count.mode === "day" ? "Christmas Day" : count.label}</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.5em] text-[#E8D5A8]/75">{found ? "Day" : christmas && count.mode === "day" ? (
+                  <button type="button" onClick={() => playChristmasStar(true)} aria-label="Christmas Day. Tap to see the Christmas star"
+                    className="pointer-events-auto uppercase tracking-[0.5em] text-[#F5D79A]">Christmas Day <span className="tracking-normal text-gold">✦</span></button>
+                ) : count.label}</p>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.p key={found ? `f${found.dayNumber}` : "today"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}
                     className={`text-[clamp(2.1rem,10.5vw,2.75rem)] font-extralight leading-[1.05] tracking-[0.02em] tabular-nums transition-[color,text-shadow] duration-[1500ms] ${visiting && !found ? "text-[#FFF3D6] [text-shadow:0_0_28px_rgba(245,176,65,0.75),0_0_8px_rgba(255,243,214,0.6)]" : "text-[#F3E3BC] [text-shadow:0_0_24px_rgba(245,176,65,0.25)]"}`}>
@@ -1130,6 +1151,10 @@ export default function App() {
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex justify-center gap-1.5">
                     <button onClick={makeChristmasCard} className="whitespace-nowrap rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ Send a Christmas card</button>
                   </motion.div>
+                )}
+                {christmas && !found && count.mode === "day" && xmasSeen && !xmasReplayed && !flight && (
+                  <motion.button type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => playChristmasStar(true)}
+                    className="pointer-events-auto mx-auto mt-1.5 block text-[11px] text-slate-300/80">Tap “Christmas Day” to see the star again</motion.button>
                 )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}
                 {(found || view === "today" || skyMoved) && (
@@ -1467,8 +1492,19 @@ export default function App() {
         )}
         {flight && !flight.christmas && <StarFlight key="flight" to={flight} onLand={landFlight} onDone={() => { setFlight(null); noteInstallMoment(); }} />}
         {flight?.christmas && (
-          <ArcStar key="xmas" from={{ x: window.innerWidth * 0.92, y: window.innerHeight * 0.86 }} to={flight} bow={0.38} ms={3800} ring bethlehem
-            onArrive={() => { scene.current?.flare(); arrive(); setSnow(true); }} onDone={() => setFlight(null)} />
+          <motion.div key="xmas-dim" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 1.2 } }} transition={{ duration: 0.8 }}
+            className="pointer-events-none fixed inset-0 z-20 bg-[#05070d]/35" />
+        )}
+        {flight?.christmas && (
+          <ArcStar key="xmas" from={{ x: window.innerWidth * 0.92, y: window.innerHeight * 0.86 }} to={flight} bow={0.38} ms={4600} ring bethlehem
+            onArrive={christmasLanded} onDone={() => setFlight(null)} />
+        )}
+        {xmasWords && (
+          <motion.div key="xmas-words" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 1 } }} transition={{ duration: 0.9 }}
+            className="pointer-events-none fixed inset-x-0 top-[44%] z-30 text-center">
+            <p className="font-serif text-[clamp(2.2rem,11vw,3rem)] font-light text-[#FFF3D6] [text-shadow:0_2px_22px_rgba(0,0,0,0.7)]">Merry Christmas</p>
+            <p className="mt-2 text-[10.5px] font-medium uppercase tracking-[0.3em] text-gold/90 [text-shadow:0_1px_10px_rgba(0,0,0,0.8)]">Luke 2:11</p>
+          </motion.div>
         )}
         {snow && <GoldSnow key="snow" onDone={() => setSnow(false)} />}
         {bibleMoment && (

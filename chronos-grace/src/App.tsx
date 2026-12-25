@@ -70,9 +70,8 @@ import { BibleMomentView, StarFlight, WordCalendar, WordDaySheet, WordIntro } fr
 import { NEW_YEAR_LINES, NEW_YEAR_VERSE, inNewYearWeek, isNewYearsEve, lastYearRange, markNewYearSeen, msToMidnight, newYearBlessingText, newYearSeen } from "./lib/newYear";
 import { NewYearCountdown, NewYearMoment } from "./components/NewYear";
 import { RollingNumber, useCountMode, useCountText } from "./components/TimeCount";
-import { CHRISTMAS_VERSE, christmasOn, christmasSeen, christmasShareText, isChristmasDay, markChristmasSeen, renderChristmasCard } from "./lib/christmas";
+import { CHRISTMAS_VERSE, christmasOn, christmasSeen, isChristmasDay, markChristmasSeen } from "./lib/christmas";
 import { GoldSnow } from "./components/GoldSnow";
-import { sendChristmasGreeting } from "./components/GroupInvite";
 import { ArcStar } from "./components/ArcStar";
 import { ChurchHomeCard, ChurchPostSheet, ChurchProfileCard, ChurchesPanel, FollowSheet, PastorWord } from "./components/ChurchFollow";
 import { cachedFeed, churchBySlug, followingOn, homePosts, loadFeed, pastorWord, pendingFollow, setPendingFollow, type ChurchInfo, type FeedPost, type FollowedChurch } from "./lib/churchFollow";
@@ -843,12 +842,11 @@ export default function App() {
     if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
   };
 
-  const shareChristmas = async () => {
-    flash("Preparing your card…");
-    const blob = await renderChristmasCard({ sceneSnapshot: scene.current?.snapshot() ?? null });
-    const r = await shareOrDownload(blob, christmasShareText(), `christmas-${today.y}.png`);
-    if (r !== "cancelled") track("share", { kind: "verse_card" });
-    if (r === "downloaded") flash("Card saved. Share it to your Status or Story."); else setToast("");
+  // Christmas Day: one button opens the Christmas card page ready to make a card, with their first name filled in.
+  const makeChristmasCard = () => {
+    const first = (profile?.name ?? "").trim().split(/\s+/)[0] ?? "";
+    const url = `/christmas/?make=1${first ? `&name=${encodeURIComponent(first)}` : ""}`;
+    if (!window.open(url, "_blank")) location.href = url;
   };
   // Christmas Day: once, on the first quiet moment on Home, the Bethlehem star rises and lands on today's star.
   useEffect(() => {
@@ -1130,9 +1128,7 @@ export default function App() {
                 )}
                 {christmas && !found && (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="pointer-events-auto mt-2 flex justify-center gap-1.5">
-                    <button onClick={() => void shareChristmas()} className="whitespace-nowrap rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11.5px] text-gold">✦ Christmas card</button>
-                    <button onClick={() => void sendChristmasGreeting(profile?.name ?? "").then((r) => { if (r === "shared" || r === "copied") track("share", { kind: "sent_to_someone" }); if (r === "copied") flash("Greeting copied. Paste it anywhere."); })}
-                      aria-label="Send a Christmas greeting" className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11.5px] text-slate-200">Send a greeting</button>
+                    <button onClick={makeChristmasCard} className="whitespace-nowrap rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] text-gold">✦ Send a Christmas card</button>
                   </motion.div>
                 )}
                 {/* Parked on one star (a found day, or today's star), or the sky moved by hand: offer the way back out. */}

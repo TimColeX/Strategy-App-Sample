@@ -207,8 +207,8 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
     C = { ex: (W - cw) / 2, ew: cw, eh: ch, ey: Math.round(H * .5 - ch * .42) };
     var card = $("card"); card.style.width = cardW + "px"; card.style.height = L.cardH + "px"; $("content").style.height = L.visible + "px";
     var title = $("title"); title.style.top = ((starY + 34 + cardTop - 8) / 2 - title.offsetHeight / 2) + "px";
-    var who = $("who"); who.style.top = (C.ey - 40 - who.offsetHeight) + "px";
-    $("tapHint").style.top = (C.ey + C.eh + 46) + "px"; $("sndHint").style.top = (C.ey + C.eh + 72) + "px";
+    var who = $("who"); if (who) { who.style.top = (C.ey - 40 - who.offsetHeight) + "px";
+    $("tapHint").style.top = (C.ey + C.eh + 46) + "px"; $("sndHint").style.top = (C.ey + C.eh + 72) + "px"; }
     fit(); place(lastT);
   }
   function fit(){ var p = $("content"); if (!p) return; var fs = Math.min(18.5, Math.max(13, innerWidth / 21));
@@ -375,6 +375,15 @@ body.og .el,body.og #cardClip,body.og .cover,body.og .title,body.og #seal,body.o
     (navigator.clipboard ? navigator.clipboard.writeText(message()) : Promise.reject()).then(function(){ endPreview(); toast("Card link copied. Paste it anywhere."); }, function(){ toast(link()); });
   });
 
+  // From the app's "Send a Christmas card" (?make=1&name=First): no envelope to open, the card maker straight away.
+  if (params.has("make")) {
+    var given = clean(params.get("name"));
+    if (given && !input.value) { input.value = given; try { localStorage.setItem("astarinus:greeting-name", given); } catch (e) {} }
+    history.replaceState(null, "", location.pathname);
+    tap = performance.now() - 20000; rung = true;
+    cover.remove(); document.body.classList.add("open", "done");
+    setTimeout(openSheet, 250);
+  }
 })();
 </script>
 </body>

@@ -92,7 +92,11 @@ export async function loadClips(texts: string[], gender: VoiceGender, timeoutMs 
   if (!voice) return null;
   try {
     const clips = await Promise.all(texts.map(async (t) => {
-      const res = await fetchWithTimeout(clipUrl(await clipFingerprint(t, v.model, voice)), timeoutMs);
+      const url = clipUrl(await clipFingerprint(t, v.model, voice));
+      let res = await fetchWithTimeout(url, timeoutMs);
+      // "Not found" answers are remembered for hours (by the phone and by Cloudflare), so a clip
+      // recorded since then would still look missing: ask once more at an address no cache has seen.
+      if (res.status === 404) res = await fetchWithTimeout(`${url}?fresh=${Date.now()}`, timeoutMs);
       if (!res.ok) throw new Error(`missing ${res.status}`);
       const data = await res.arrayBuffer();
       return new Promise<AudioBuffer>((ok, fail) => ac.decodeAudioData(data, ok, fail));
